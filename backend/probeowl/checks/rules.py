@@ -5,7 +5,7 @@ Every lookup the probe can run is checked: its entity's location lookups and fal
 (fan-out included) and each identifier's resolution lookup.
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 
 import yaml
@@ -108,20 +108,23 @@ def draft_checks(
         return entity, [_fail("Connectors", f"no connector named {', '.join(unknown)}")]
     checks = [_expectations(probe, entity), *_environments(app, probe, entity)]
     if draft_entity is not None:
-        others = _probes_on(app, draft_entity, probe.probe)
+        others = _probes_on(app, draft_entity, {}, skip=probe.probe)
         checks += [c for c in others if c.status is CheckStatus.FAIL]
     return entity, checks + _entity_checks(app, entity)
 
 
-def entity_checks(app: LoadedApplication, entity: Entity) -> list[SaveCheck]:
-    """Every check that needs no database, of an entity saved on its own, new or changed.
+def entity_checks(
+    app: LoadedApplication, entity: Entity, edited: Mapping[str, Probe] | None = None
+) -> list[SaveCheck]:
+    """Every check that needs no database, of an entity saved without a probe open, new or changed.
 
-    An entity that exists is checked with each of its probes, as they would read it.
+    An entity that exists is checked with each of its probes, as they would read it. edited: the
+    probes saved with it, by name, checked as sent in place of their files.
     """
     unknown = sorted({using for _, using in _locations(entity) if using not in app.connectors})
     if unknown:
         return [_fail("Connectors", f"no connector named {', '.join(unknown)}")]
-    return _probes_on(app, entity) + _entity_checks(app, entity)
+    return _probes_on(app, entity, edited or {}) + _entity_checks(app, entity)
 
 
 def folder_failures(app: LoadedApplication) -> list[str]:
@@ -297,15 +300,20 @@ def _entity_checks(app: LoadedApplication, entity: Entity) -> list[SaveCheck]:
 
 
 def _probes_on(
-    app: LoadedApplication, entity: Entity, editing: str | None = None
+    app: LoadedApplication,
+    entity: Entity,
+    edited: Mapping[str, Probe],
+    skip: str | None = None,
 ) -> list[SaveCheck]:
     # An entity is shared: saving it must not break the probes not being edited, which would
-    # stop owl serve from loading at its next start. Each failure or warning names its probe;
-    # editing: the probe saved with the entity, checked on its own. No location or environment:
-    # an editor reads those fields as being about the probe it has open.
+    # stop owl serve from loading at its next start. Each failure or warning names its probe.
+    # edited: probes saved with the entity, checked as sent in place of their files. skip: the
+    # probe open in the editor, which it checks on its own. No location or environment: an
+    # editor reads those fields as being about the probe it has open.
+    loaded = {name: p for name, p in app.probes.items() if p.entity == entity.entity}
     found = []
-    for name, other in sorted(app.probes.items()):
-        if other.entity != entity.entity or name == editing:
+    for name, other in sorted({**loaded, **edited}.items()):
+        if name == skip:
             continue
         for check in (_expectations(other, entity), *_environments(app, other, entity)):
             if check.status is not CheckStatus.PASS:

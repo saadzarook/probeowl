@@ -63,18 +63,21 @@ def test_the_preview_shows_both_files_and_writes_neither(both: Both) -> None:
     assert both.events() == []
 
 
-def test_confirming_writes_both_and_audits_once(both: Both) -> None:
+def test_confirming_writes_both_and_audits_each_file_as_one_change(both: Both) -> None:
     base = both.save_both().json()["base"]
     change = both.save_both(base).json()
     assert change["written"] and change["entity_change"]["written"]
     assert MARK in both.entity_path.read_text(encoding="utf-8")
     assert "# with its entity" in both.path.read_text(encoding="utf-8")
-    [event] = both.events()
-    assert event.actor.name == "s.khan"
-    assert event.details["entity"] == "topup"
-    assert event.details["entity_path"] == "wallet/entities/topup.yaml"
-    assert event.details["entity_after"] == change["entity_change"]["after"]
-    assert event.details["entity_created"] is False
+    # One event per file, linked by one change id (#174).
+    [probe] = both.events()
+    [entity] = both.events("entity_saved")
+    assert probe.actor.name == entity.actor.name == "s.khan"
+    assert probe.details["change_id"] == entity.details["change_id"]
+    assert entity.details["entity"] == "topup"
+    assert entity.details["path"] == "wallet/entities/topup.yaml"
+    assert entity.details["after"] == change["entity_change"]["after"]
+    assert entity.details["created"] is False
 
 
 def test_the_saved_entity_is_the_one_that_runs_without_a_restart(both: Both) -> None:
@@ -255,8 +258,8 @@ def test_a_new_entity_gets_a_file_in_its_applications_entities_folder(both: Both
     assert preview["entity_change"]["base"] == "absent"
     assert both.api.put(url, json=body | {"base": preview["base"]}).status_code == 200
     assert (both.root / "wallet" / "entities" / "refund.yaml").exists()
-    [event] = both.events()
-    assert event.details["entity_created"] is True
+    [event] = both.events("entity_created")
+    assert event.details["created"] is True
 
 
 def test_a_probe_alone_keeps_the_files_own_hash_as_its_base(both: Both) -> None:

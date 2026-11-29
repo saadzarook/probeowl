@@ -351,7 +351,17 @@ paths:
         changed in between. A new entity gets its own file in its application''s entities
         folder.
 
-        Never commits or pushes; audited.'
+        Never commits or pushes; audited.
+
+
+        With `probes`, the probes of the entity it would break are saved with it,
+        as one change:
+
+        each is checked against the new entity as sent, the others as they are. One
+        `base` covers
+
+        every file, every file is written or none is, and each file is audited with
+        one change id.'
       operationId: save_entity
       parameters:
       - name: application
@@ -4268,6 +4278,13 @@ components:
           title: Written
         report:
           $ref: '#/components/schemas/SaveCheckReport'
+        probe_changes:
+          items:
+            $ref: '#/components/schemas/CatalogChange'
+          type: array
+          title: Probe Changes
+          description: Each probe's change, in the order of their names, when probes
+            were sent.
       additionalProperties: false
       type: object
       required:
@@ -4278,8 +4295,12 @@ components:
       - written
       - report
       title: EntityChange
-      description: An entity's YAML file, new or existing, and the save checks it
+      description: 'An entity''s YAML file, new or existing, and the save checks it
         passed.
+
+
+        With probes, `base` covers every file and every change, and is what to confirm
+        with.'
     EnvironmentDraft:
       properties:
         name:
@@ -6433,6 +6454,17 @@ components:
           minLength: 1
           title: Entity
           description: The entity's YAML.
+        probes:
+          patternProperties:
+            ^[a-z][a-z0-9_]*$:
+              type: string
+          propertyNames:
+            maxLength: 64
+          type: object
+          title: Probes
+          description: 'Probes of this entity edited with it, by name: each one''s
+            YAML, as in the editor. Each must already exist; every file is written
+            or none is. Probes not sent are checked as they are.'
         environment:
           type: string
           maxLength: 64
@@ -6445,8 +6477,8 @@ components:
           - type: 'null'
           title: Base
           description: 'The base of the preview being confirmed. Omitted: nothing
-            is written and the change is returned. Given: written only if the file
-            and the change are still as they were then.'
+            is written and the change is returned. Given: written only if every file
+            and every change are still as they were then.'
         save_without_plan_check:
           type: boolean
           title: Save Without Plan Check
@@ -6459,8 +6491,11 @@ components:
       - entity
       - environment
       title: SaveEntity
-      description: 'An entity, new or existing, to save alone. Without base: preview
-        it. With it: write it.'
+      description: 'An entity, new or existing, to save: alone, or with probes it
+        would otherwise break.
+
+
+        Without base: preview it. With it: write it.'
     SaveProbe:
       properties:
         probe:

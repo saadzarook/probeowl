@@ -223,6 +223,7 @@ def test_the_audit_records_who_where_and_both_hashes_and_no_lookup_or_data(
     assert event.application == "wallet"
     assert event.environment == "uat"
     assert event.run_id is None
+    assert len(event.details.pop("change_id")) == 32  # links the files of one change (#174)
     assert event.details == {
         "path": "wallet/entities/topup.yaml",
         "entity": "topup",

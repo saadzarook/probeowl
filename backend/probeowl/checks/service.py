@@ -2,6 +2,7 @@
 """Check a draft probe, and prepare it for a test run. Nothing here saves a file."""
 
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from probeowl.checks.plans import PlanOpener, plan_checks
@@ -60,15 +61,27 @@ def check_entity(
     environment: str | None = None,
     plans: PlanOpener | None = None,
     columns: ColumnTypes | None = None,
+    probes: Mapping[str, str] | None = None,
 ) -> SaveCheckReport:
-    """Every save check of a new entity, saved without a probe; one that cannot be read fails."""
+    """Every save check of an entity saved without a probe open; one that cannot be read fails.
+
+    probes: the YAML of probes saved with it, by name, checked with it as sent.
+    """
     try:
         entity = parse_entity(entity_yaml)
     except ConfigError as err:
         return _report(
             None, None, [SaveCheck(check="Entity", status=CheckStatus.FAIL, message=str(err))]
         )
-    checks = entity_checks(app, entity)
+    edited: dict[str, Probe] = {}
+    for name, text in sorted((probes or {}).items()):
+        try:
+            edited[name] = parse_draft(text)
+        except ConfigError as err:
+            message = f"probe {name}: {err}"
+            failed = SaveCheck(check="Probe", status=CheckStatus.FAIL, message=message)
+            return _report(None, entity, [failed])
+    checks = entity_checks(app, entity, edited)
     if columns is not None and not _failed(checks, "Connectors"):
         checks += offset_checks(app, entity, columns)
     if plans is not None and not _failed(checks, "Connectors"):
