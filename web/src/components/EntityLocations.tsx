@@ -4,7 +4,8 @@ import { useState } from "react";
 import type { CatalogTable } from "../api/client";
 import { DEFAULT_MAX_FANOUT, DEFAULT_MAX_ROWS, isRest, sourceText, type DraftLocation } from "../entityDraft";
 import { linkedLocation, reasonText, suggestedLinks, tableReference, type ImportedTable, type Link } from "../followKeys";
-import { linkFix, masked, type Failure } from "../locationChecks";
+import type { BoxFix } from "../boxFixes";
+import { masked, type Failure } from "../locationChecks";
 import { restLinks } from "../restLookup";
 import { LocationFailures } from "./LocationFailures";
 import { RestLookupForm } from "./RestLookupForm";
@@ -22,7 +23,6 @@ export interface ChecksState {
 }
 
 interface EntityLocationsProps {
-  application: string;
   locations: DraftLocation[];
   rootKey: string;
   tables: ImportedTable[];
@@ -31,11 +31,15 @@ interface EntityLocationsProps {
   /** Fields other parts of the draft use, by location: they stay selected. */
   inUse: ReadonlyMap<string, Set<string>>;
   checks: ChecksState;
+  /** Each box's fix, by location. */
+  fixes: ReadonlyMap<string, BoxFix>;
+  /** Selects a location's box, where its fix is written. */
+  onShowFix: (location: string) => void;
   onChange: (locations: DraftLocation[]) => void;
 }
 
 /** The entity's locations, each with its save checks. */
-export function EntityLocations({ application, locations, rootKey, tables, catalog, rowCeilings, inUse, checks, onChange }: EntityLocationsProps) {
+export function EntityLocations({ locations, rootKey, tables, catalog, rowCeilings, inUse, checks, fixes, onShowFix, onChange }: EntityLocationsProps) {
   const update = (name: string, change: Partial<DraftLocation>) => onChange(locations.map((l) => (l.name === name ? { ...l, ...change } : l)));
   const keyedFrom = (name: string) => locations.filter((l) => l.keyFrom?.location === name).map((l) => l.name);
 
@@ -90,13 +94,13 @@ export function EntityLocations({ application, locations, rootKey, tables, catal
                 </FormGrid>
               )}
               <LocationFailures
-                application={application}
                 location={location.name}
                 failures={failures}
-                linkFix={linkFix(location, failures, catalog, tables)}
+                boxFix={fixes.get(location.name)?.kind === "link" ? fixes.get(location.name)?.title : undefined}
                 rowCeiling={ceiling}
                 onLowerMaxRows={(maxRows) => update(location.name, { maxRows })}
                 onMaskPii={() => update(location.name, { columns: masked(location, catalog, tables).columns })}
+                onShowFix={() => onShowFix(location.name)}
               />
               <fieldset className="wizard-columns">
                 <legend className="mb-1 p-0 text-sm font-medium text-foreground">{isRest(location) ? "Fields to show (exposes)" : "Columns to select"}</legend>
@@ -131,7 +135,7 @@ export function EntityLocations({ application, locations, rootKey, tables, catal
   );
 }
 
-interface FollowKeysProps extends Omit<EntityLocationsProps, "application" | "inUse" | "checks"> {
+interface FollowKeysProps extends Omit<EntityLocationsProps, "inUse" | "checks" | "fixes" | "onShowFix"> {
   /** The selected box: the tables offered share a key with it. */
   selected: DraftLocation;
   /** The application's REST connectors, which a key can be looked up in. */

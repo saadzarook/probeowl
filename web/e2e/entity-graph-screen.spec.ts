@@ -211,9 +211,9 @@ test("the screen calls itself the entity graph, never a wizard", async ({ page }
   await start(page, /Wallet/, "uat");
   await page.getByRole("combobox", { name: "Root table" }).selectOption({ label: "wallet_db · wallets" });
   await page.getByRole("region", { name: "Follow a key" }).getByRole("button", { name: "Add topups" }).click();
-  await expect(page.getByRole("region", { name: "Save checks failed for topups" })).toContainText("The entity graph followed it as a link");
+  await expect(page.getByRole("region", { name: /^Fix for / })).toContainText("The entity graph followed it as a link");
   await expect(page.getByLabel("wallets.yaml", { exact: true })).toContainText("# Written by the entity graph.");
-  await expect(page.getByRole("region", { name: "Identifiers" })).toContainText("the entity graph reads no data");
+  await expect(page.getByRole("region", { name: "Identifiers" })).toContainText("suggested from the sample's value");
   await expect(page.getByRole("main")).not.toContainText(/wizard/i);
 });
 
@@ -449,9 +449,14 @@ test("a Transaction table read by a column the catalog does not call a key: the 
   await page.getByLabel("Reference", { exact: true }).fill("WALLET-482");
   await page.getByRole("button", { name: "Check sample" }).click();
   await expect(lastCheck(page)).toHaveText("Last check: not looked up: a save check fails. Fix it below first.");
-  await failed.getByRole("button", { name: "Mark topups.user_id as a link to wallets.user_id" }).click();
-  await expect(failed.getByLabel("Diff of wallet/catalog.yaml")).toContainText("links_to: {connector: wallet_db, table: wallets, column: user_id}");
-  await failed.getByRole("button", { name: "Confirm in catalog.yaml" }).click();
+  // The fix is on topups' box: the failure says so, and selects it.
+  await failed.getByRole("button", { name: "Fix on its box: Mark user_id as a link" }).click();
+  await expect(graph(page).getByRole("button", { name: /^Topups / })).toHaveAccessibleDescription(/fix: Mark user_id as a link/);
+  const fix = page.getByRole("region", { name: "Fix for Topups" });
+  await expect(fix).toContainText("Writes catalog.yaml: wallet_db.topups user_id link to wallet_db.wallets.user_id");
+  await fix.getByRole("button", { name: "Mark user_id as a link" }).click();
+  await expect(fix.getByLabel("Diff of wallet/catalog.yaml")).toContainText("links_to: {connector: wallet_db, table: wallets, column: user_id}");
+  await fix.getByRole("button", { name: "Confirm in catalog.yaml" }).click();
   // ... and allowed once the catalog's link is confirmed, though the entity itself didn't change.
   await expect(lastCheck(page)).toHaveText("Last check: Not checked yet.");
   await page.getByRole("button", { name: "Check sample" }).click();
@@ -603,3 +608,109 @@ test("a key looked up in a REST API: nothing sent while typing, the first reques
   expect((sent[2]?.postDataJSON() as { entity: string }).entity).toMatch(/exposes:\n\s+- status/);
   expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
 });
+
+// Fixes on the box and identifiers by ticking (#166).
+
+/** The catalog writes the page sends: a preview has no base, a write has one. */
+function catalogWrites(page: Page): { base?: string }[] {
+  const seen: { base?: string }[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "PUT" && request.url().includes("/catalog/tables/")) seen.push(request.postDataJSON() as { base?: string });
+  });
+  return seen;
+}
+
+test("a table with no confirmed label: its box offers the suggested label, says what it writes, and writes it only after its preview", async ({ page }) => {
+  const writes = catalogWrites(page);
+  await start(page, /Wallet/, "uat");
+  await page.getByRole("combobox", { name: "Root table" }).selectOption({ label: "wallet_db · wallets" });
+  const box = graph(page).getByRole("button", { name: /^Wallets / });
+  await expect(box).toHaveAccessibleDescription(/fix: Confirm label: Master/);
+  const fix = page.getByRole("region", { name: "Fix for Wallets" });
+  await expect(fix).toContainText("wallets has no confirmed label. Suggested: Master (one row per wallet, keyed by id; no time column).");
+  await expect(fix).toContainText("Writes catalog.yaml: wallet_db.wallets label master, id primary_key, user_id link");
+  expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
+  await fix.getByRole("button", { name: "Confirm label: Master" }).click();
+  await expect(fix.getByLabel("Diff of wallet/catalog.yaml")).toContainText("label: master");
+  expect(writes.filter((w) => w.base !== undefined)).toHaveLength(0);
+  await fix.getByRole("button", { name: "Confirm in catalog.yaml" }).click();
+  // Confirmed: the catalog has its label, so the box has no fix left.
+  await expect(box).not.toHaveAccessibleDescription(/fix:/);
+  await expect(fix).toHaveCount(0);
+  expect(writes.filter((w) => w.base !== undefined)).toHaveLength(1);
+});
+
+test("a fix's preview is dropped with Cancel, and nothing is written", async ({ page }) => {
+  const writes = catalogWrites(page);
+  await start(page, /Wallet/, "uat");
+  await page.getByRole("combobox", { name: "Root table" }).selectOption({ label: "wallet_db · wallets" });
+  const fix = page.getByRole("region", { name: "Fix for Wallets" });
+  await fix.getByRole("button", { name: "Confirm label: Master" }).click();
+  await fix.getByRole("button", { name: "Cancel" }).click();
+  await expect(fix.getByRole("button", { name: "Confirm label: Master" })).toBeVisible();
+  expect(writes).toHaveLength(1);
+  expect(writes[0]?.base).toBeUndefined();
+});
+
+test("a confirmed table's box has no fix", async ({ page }) => {
+  await start(page, /Wallet/, "uat");
+  await page.getByRole("combobox", { name: "Root table" }).selectOption({ label: "wallet_db · topups" });
+  await expect(graph(page).getByRole("button", { name: /^Topups / })).not.toHaveAccessibleDescription(/fix:/);
+  await expect(page.getByRole("region", { name: /^Fix for / })).toHaveCount(0);
+});
+
+test("a pattern is suggested from the sample's value, used only when pressed, and a typed one is checked against the sample", async ({ page }) => {
+  await start(page, /Wallet/, "uat");
+  await page.getByRole("combobox", { name: "Root table" }).selectOption({ label: "wallet_db · topups" });
+  const identifiers = page.getByRole("region", { name: "Identifiers" });
+  // Nothing is suggested before the sample is looked up: the browser reads no data of its own.
+  await expect(identifiers).not.toContainText("Suggested from the sample");
+  await page.getByLabel("Sample", { exact: true }).fill("tp_91f2c7");
+  await expect(lastCheck(page)).toHaveText(/^Last check: 1 location: 1 Found\.$/);
+  await expect(identifiers).toContainText("Suggested from the sample's tp_91f2c7: ^tp_[0-9a-z]{6}$");
+  await expect(identifiers.getByRole("textbox", { name: "Pattern for topups_id" })).toHaveValue("");
+  await identifiers.getByRole("button", { name: "Use ^tp_[0-9a-z]{6}$ as the pattern for topups_id" }).click();
+  await expect(identifiers.getByRole("textbox", { name: "Pattern for topups_id" })).toHaveValue("^tp_[0-9a-z]{6}$");
+  await expect(identifiers).toContainText("Matches the sample's tp_91f2c7.");
+  await expect(page.getByLabel("topups.yaml", { exact: true })).toContainText("pattern: ^tp_[0-9a-z]{6}$");
+  await identifiers.getByRole("textbox", { name: "Pattern for topups_id" }).fill("^TP[0-9]+$");
+  await expect(identifiers.getByRole("alert")).toHaveText("The sample's topups_id, tp_91f2c7, does not match this pattern.");
+  expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
+});
+
+test("a ticked identifier gets its pattern from the sample's row; a PII one never does", async ({ page }) => {
+  await start(page, /Wallet/, "uat");
+  await page.getByRole("combobox", { name: "Root table" }).selectOption({ label: "wallet_db · topups" });
+  await page.getByLabel("Sample", { exact: true }).fill("tp_91f2c7");
+  await expect(lastCheck(page)).toHaveText(/Found/);
+  const identifiers = page.getByRole("region", { name: "Identifiers" });
+  const ledger = identifiers.getByRole("listitem").filter({ hasText: "Find by topups.ledger_txn_id" });
+  await ledger.getByRole("checkbox", { name: "Find by topups.ledger_txn_id" }).check();
+  await expect(ledger).toContainText("Suggested from the sample's lt_4m8x2c: ^lt_[0-9a-z]{6}$");
+  // Marked PII: no pattern from its value, which the run masks anyway.
+  await ledger.getByRole("checkbox", { name: "PII" }).check();
+  await expect(ledger).toContainText("PII: no pattern is suggested from its value, and it is masked in every result.");
+  await expect(ledger).not.toContainText("lt_4m8x2c");
+  await expect(lastCheck(page)).toHaveText(/Found/);
+  await expect(ledger).not.toContainText("lt_4m8x2c");
+});
+
+for (const theme of ["light", "dark"] as const) {
+  for (const width of [1440, 390]) {
+    test(`a fix on its box and a suggested pattern at ${width}, ${theme}: axe clean, nothing scrolls sideways`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width, height: 900 });
+      await start(page, /Wallet/, "uat");
+      await page.getByRole("combobox", { name: "Root table" }).selectOption({ label: "wallet_db · wallets" });
+      await page.getByLabel("Sample", { exact: true }).fill("w_5k2m8p");
+      await expect(page.getByRole("region", { name: "Identifiers" })).toContainText("Suggested from the sample's w_5k2m8p: ^w_[0-9a-z]{6}$");
+      await expect(page.getByRole("region", { name: "Fix for Wallets" })).toContainText("Writes catalog.yaml: wallet_db.wallets label master");
+      // The box says it too: in the graph, and in the Outline below 1024 px.
+      const box = width < 1024 ? page.getByRole("list", { name: "Outline of wallets" }).getByRole("button", { name: /^Wallets / }) : graph(page).getByRole("button", { name: /^Wallets / });
+      await expect(box).toHaveAccessibleDescription(/fix: Confirm label: Master/);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+      expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/fix-${theme}-${width}.png`, fullPage: true });
+    });
+  }
+}

@@ -96,10 +96,11 @@ export function boxOutcome(location: string, state: SampleState): BoxOutcome {
   return reason ? { tone, label, detail: reason } : { tone, label };
 }
 
-/** The draft as the graph draws it: a box per location with its outcome, an arrow per key. */
-export function graphOf(draft: EntityDraft, state: SampleState): { locations: GraphLocation[]; keys: GraphKey[] } {
+/** The draft as the graph draws it: a box per location with its outcome and fix, an arrow per key. */
+export function graphOf(draft: EntityDraft, state: SampleState, fixes: ReadonlyMap<string, string> = new Map()): { locations: GraphLocation[]; keys: GraphKey[] } {
   const locations = draft.locations.map((location, index): GraphLocation => {
     const outcome = boxOutcome(location.name, state);
+    const fix = fixes.get(location.name);
     return {
       id: location.name,
       title: location.title || location.name,
@@ -110,6 +111,7 @@ export function graphOf(draft: EntityDraft, state: SampleState): { locations: Gr
       ...(location.maxFanout !== undefined ? { fanOut: true } : {}),
       outcome: { tone: outcome.tone, label: outcome.label },
       ...(outcome.detail ? { detail: outcome.detail } : {}),
+      ...(fix ? { fix } : {}),
     };
   });
   // A location with no key_from is looked up by the root key itself: its arrow comes from the root.

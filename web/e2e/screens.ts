@@ -87,6 +87,18 @@ export const SCREENS: Screen[] = [
       await page.getByRole("listitem", { name: "Location payments" }).getByLabel("status", { exact: true }).waitFor();
     },
   },
+  {
+    // #166: wallets has no confirmed label, so its box offers one; the sample suggests the root key's pattern.
+    name: "the entity graph with a fix on its box",
+    path: "/probes/new-entity",
+    ready: async (page) => {
+      await page.getByRole("button", { name: "Application" }).click();
+      await page.getByRole("button", { name: /Wallet/ }).last().click();
+      await page.getByRole("combobox", { name: "Root table" }).selectOption({ label: "wallet_db · wallets" });
+      await page.getByLabel("Sample", { exact: true }).fill("w_5k2m8p");
+      await page.getByRole("region", { name: "Identifiers" }).getByText("Suggested from the sample's w_5k2m8p").waitFor();
+    },
+  },
   { name: "Setup", path: "/setup" },
 ];
 
