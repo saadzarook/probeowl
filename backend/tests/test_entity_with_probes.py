@@ -45,7 +45,7 @@ class Broken(Existing):
     def both(self) -> dict[str, str]:
         return {name: self.fixed(name) for name in ("topup_completed", "topup_webhooked")}
 
-    def events(self) -> list[Any]:
+    def change_events(self) -> list[Any]:
         with self.store.connect() as conn:
             return [
                 e
@@ -82,7 +82,7 @@ def test_one_preview_shows_every_files_change_and_writes_nothing(broken: Broken)
         assert probe["written"] is False
     assert change["report"]["can_save"] is True
     assert broken.untouched()
-    assert broken.events() == []
+    assert broken.change_events() == []
 
 
 def test_confirmed_every_file_is_written_served_and_the_folder_still_loads(broken: Broken) -> None:
@@ -106,7 +106,7 @@ def test_each_file_is_audited_once_all_linked_by_one_change_id(broken: Broken) -
     preview = broken.save_with(broken.both()).json()
     broken.save_with(broken.both(), preview["base"])
     # Written in one transaction, at one time: in the order of their paths here.
-    events = sorted(broken.events(), key=lambda e: str(e.details["path"]))
+    events = sorted(broken.change_events(), key=lambda e: str(e.details["path"]))
     assert [(e.action, e.details["path"]) for e in events] == [
         ("entity_saved", "wallet/entities/topup.yaml"),
         ("probe_saved", "wallet/probes/topup_completed.yaml"),
@@ -135,7 +135,7 @@ def test_the_entity_alone_is_refused_and_one_probe_fixed_is_not_enough(broken: B
     assert any(m.startswith("probe topup_webhooked: ") for m in messages), messages
     assert not any(m.startswith("probe topup_completed: ") for m in messages), messages
     assert broken.untouched()
-    assert broken.events() == []
+    assert broken.change_events() == []
 
 
 def test_a_probe_sent_still_broken_is_refused_naming_it(broken: Broken) -> None:
@@ -166,7 +166,7 @@ def test_a_probe_cannot_be_renamed_created_or_moved_to_another_entity(broken: Br
     assert "has no probe topup_new" in response.json()["detail"]
     assert response.json()["errors"][0]["field"] == "probes.topup_new"
     assert broken.untouched()
-    assert broken.events() == []
+    assert broken.change_events() == []
 
 
 def test_a_probe_of_another_entity_is_refused(broken: Broken) -> None:
@@ -185,7 +185,7 @@ def test_any_file_changing_since_the_preview_is_a_conflict_naming_it(broken: Bro
     assert "topup_webhooked.yaml" in response.json()["detail"]
     assert broken.unchanged()
     assert broken.path.read_text(encoding="utf-8") == broken.text
-    assert broken.events() == []
+    assert broken.change_events() == []
 
 
 def test_the_base_covers_every_change_not_only_the_files(broken: Broken) -> None:
@@ -207,9 +207,9 @@ def test_an_audit_that_cannot_be_written_puts_every_file_back(
         audit_fails(patch, probeowl.checks.saving, "probe_saved")
         assert broken.save_with(broken.both(), preview["base"]).status_code == 500
     assert broken.untouched()
-    assert broken.events() == []
+    assert broken.change_events() == []
     assert broken.save_with(broken.both(), preview["base"]).status_code == 200
-    assert len(broken.events()) == 3
+    assert len(broken.change_events()) == 3
 
 
 def test_without_probes_the_save_is_as_before(broken: Broken) -> None:
@@ -218,7 +218,7 @@ def test_without_probes_the_save_is_as_before(broken: Broken) -> None:
     assert preview["probe_changes"] == []
     assert preview["base"] == hashlib.sha256(broken.entity_path.read_bytes()).hexdigest()
     assert broken.save_entity(edited, preview["base"]).status_code == 200
-    [event] = broken.events()
+    [event] = broken.change_events()
     assert event.action == "entity_saved"
 
 
@@ -229,7 +229,7 @@ def test_a_probe_saved_with_its_entity_is_now_one_event_per_file(broken: Broken)
     body = {"probe": broken.fixed("topup_completed"), "entity": entity, "environment": "uat"}
     preview = broken.api.put(url, json=body)
     assert broken.api.put(url, json=body | {"base": preview.json()["base"]}).status_code == 200
-    events = sorted(broken.events(), key=lambda e: str(e.details["path"]))
+    events = sorted(broken.change_events(), key=lambda e: str(e.details["path"]))
     assert [(e.action, e.details["path"]) for e in events] == [
         ("entity_saved", "wallet/entities/topup.yaml"),
         ("probe_saved", "wallet/probes/topup_completed.yaml"),
