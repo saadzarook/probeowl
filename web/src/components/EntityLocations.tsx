@@ -73,7 +73,10 @@ export function EntityLocations({ locations, rootKey, tables, catalog, rowCeilin
                   </Button>
                 )}
               </header>
-              {index > 0 && (
+              {location.kept !== undefined && (
+                <p className="hint">Kept as written: {location.kept}. It is looked up as it is and saved unchanged; edit it in a probe's Entity YAML.</p>
+              )}
+              {index > 0 && location.kept === undefined && (
                 <FormGrid className="xl:grid-cols-2">
                   <Field id={`${location.name}-cardinality`} label="Records per subject">
                     <Select value={location.cardinality} onChange={(e) => update(location.name, e.target.value === "many" ? { cardinality: "many", maxRows: Math.min(DEFAULT_MAX_ROWS, ceiling ?? DEFAULT_MAX_ROWS) } : { cardinality: "one", maxRows: undefined })}>
@@ -112,9 +115,9 @@ export function EntityLocations({ locations, rootKey, tables, catalog, rowCeilin
                   </p>
                 )}
                 {location.columns.map((c) => {
-                  const locked = (!isRest(location) && c.column === location.keyColumn) || used.has(c.field);
+                  const locked = location.kept !== undefined || (!isRest(location) && c.column === location.keyColumn) || used.has(c.field);
                   return (
-                    <label key={c.column} title={locked ? "Used by the key graph or an identifier" : undefined}>
+                    <label key={c.column} title={location.kept !== undefined ? "Kept as written" : locked ? "Used by the key graph or an identifier" : undefined}>
                       <input
                         type="checkbox"
                         checked={c.selected}

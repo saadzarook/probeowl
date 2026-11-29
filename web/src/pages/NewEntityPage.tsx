@@ -2,23 +2,25 @@
 import { Button, buttonClass, EntityGraph, EntityOutline, Field, FormGrid, Input, Select, useMediaQuery } from "../ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Link as RouterLink } from "react-router-dom";
+import { Link as RouterLink, useParams } from "react-router-dom";
 import { DraftRefusedError, saveEntity, SaveError, type EntityChange, type EnvironmentSummary, type Reason, type TableReview } from "../api/client";
 import { notImported, useCatalog, useCatalogReview, useSchemas } from "../api/useCatalog";
 import { useConnectors } from "../api/useConnectors";
-import { useEntities } from "../api/useEntities";
+import { useEntities, useEntityYaml } from "../api/useEntities";
 import { useEntityCheck } from "../api/useEntityCheck";
 import { useSampleRuns, type SampleRequest } from "../api/useSampleRuns";
 import { boxFix, type BoxFix } from "../boxFixes";
 import { BoxFixPanel } from "../components/BoxFixPanel";
+import { BrokenProbes, brokenProbes } from "../components/BrokenProbes";
 import { ChangePreview } from "../components/ChangePreview";
 import { EmptyState } from "../components/EmptyState";
 import { EntityIdentifiers } from "../components/EntityIdentifiers";
 import { EntityLocations, FollowKeys } from "../components/EntityLocations";
 import { SaveChecksPanel } from "../components/SaveChecksPanel";
 import { checkedName, draftProblems, entityTitle, entityYaml, isRest, sourceText, withFanOuts, type DraftIdentifier, type DraftLocation, type EntityDraft } from "../entityDraft";
-import { defaultRootKey, identifierCandidates, importedTables, pretickedIdentifiers, rootLocation, tableReference } from "../followKeys";
+import { defaultRootKey, identifierCandidates, importedTables, pretickedIdentifiers, rootLocation, tableOf, tableReference } from "../followKeys";
 import { failuresByLocation } from "../locationChecks";
+import { editedYaml, openEntity } from "../openEntity";
 import { sampleValue } from "../patterns";
 import { REASON_LABELS, REFERENCE_PLACEHOLDER } from "../reasons";
 import { restLookups, withFieldsSeen } from "../restLookup";
@@ -89,7 +91,21 @@ export function NewEntityPage() {
   return <EntityGraphScreen key={application?.name ?? ""} />;
 }
 
-function EntityGraphScreen() {
+/** An existing entity opened in the entity graph, to change and save (#167). */
+export function EntityGraphPage() {
+  const { application } = useSelection();
+  const { entity = "" } = useParams();
+  return <EntityGraphScreen key={`${application?.name ?? ""} ${entity}`} opening={entity} />;
+}
+
+/** The entity as it was opened: its file's text, and that text as the graph's draft. */
+interface Opened {
+  text: string;
+  draft: EntityDraft;
+}
+
+/** opening: an existing entity's id, opened from its file; without it, a new entity. */
+function EntityGraphScreen({ opening }: { opening?: string }) {
   const { application, environment, selectEnvironment } = useSelection();
   const connectors = useConnectors(application?.name, environment?.name);
   // An entity that exists is opened from its probes, so its id is refused here, as it is typed.
@@ -116,6 +132,34 @@ function EntityGraphScreen() {
   // REST paths whose first request has gone, by Check sample: only those are looked up live.
   const [sent, setSent] = useState<ReadonlySet<string>>(new Set());
   const client = useQueryClient();
+  // An existing entity: its file as opened, and the probes fixed with it, by name.
+  const file = useEntityYaml(opening === undefined ? undefined : application?.name, opening);
+  const [fromFile, setFromFile] = useState<Opened>();
+  const [openError, setOpenError] = useState<string>();
+  const [probeEdits, setProbeEdits] = useState<Readonly<Record<string, string>>>({});
+  const ready = opening !== undefined && file.data !== undefined && connectors.data !== undefined && !catalog.isPending && tables.length > 0;
+  const fileText = file.data?.text;
+  const restNames = restConnectors.join(" ");
+  useEffect(() => {
+    if (!ready || fromFile !== undefined || fileText === undefined) return;
+    // From a timer, not the effect itself: the draft is state the person then edits.
+    const timer = setTimeout(() => {
+      try {
+        const loaded = openEntity(fileText, tables, restNames.split(" ").filter(Boolean));
+        const root = loaded.locations[0];
+        const table = root ? tableOf(root, tables) : undefined;
+        setFromFile({ text: fileText, draft: loaded });
+        setDraft(loaded);
+        setRoot(table ? `${table.connector}.${table.table}` : "");
+        setSelected(root?.name ?? "");
+        // Its REST paths have been looked up before: they are live from the start.
+        setSent(new Set(restLookups(loaded.locations)));
+      } catch (error) {
+        setOpenError(error instanceof Error ? error.message : String(error));
+      }
+    });
+    return () => clearTimeout(timer);
+  }, [ready, fromFile, fileText, tables, restNames]);
 
   // The graph opens in the application's first environment outside Production, once.
   const opened = useRef(false);
@@ -129,14 +173,17 @@ function EntityGraphScreen() {
 
   const owner = draft.owner || (application?.owner ?? "");
   const current: EntityDraft = { ...draft, owner };
-  const yaml = entityYaml(current);
+  // An existing entity is written back into its file, changed only where the graph changed it.
+  const yaml = fromFile ? editedYaml(fromFile.text, fromFile.draft, current) : entityYaml(current);
   const problems = draftProblems(current);
-  const taken = (existing.data ?? []).some((e) => e.entity === current.entity);
+  const taken = opening === undefined && (existing.data ?? []).some((e) => e.entity === current.entity);
+  const probes = opening !== undefined && Object.keys(probeEdits).length > 0 ? probeEdits : undefined;
+  const unchanged = fromFile !== undefined && yaml === fromFile.text && probes === undefined;
   const production = environment?.production === true;
 
   // Every change is checked as it would be saved, so a failing location shows where it is. The
   // catalog counts by its content: its query refetches whenever the tab is returned to.
-  const draftNow = { entity: current.entity, yaml, environment: environment?.name ?? "", catalogVersion: JSON.stringify(catalog.data ?? null) };
+  const draftNow = { entity: current.entity, yaml, environment: environment?.name ?? "", catalogVersion: JSON.stringify(catalog.data ?? null), ...(probes ? { probes } : {}) };
   const [created, setCreated] = useState(false);
   const checkable = !created && current.locations.length > 0 && problems.length === 0;
   const check = useEntityCheck(application?.name ?? "", draftNow, application !== undefined && environment !== undefined && checkable, !production);
@@ -148,11 +195,14 @@ function EntityGraphScreen() {
         environment: environment?.name ?? "",
         save_without_plan_check: base !== undefined && acknowledged,
         ...(base ? { base } : {}),
+        ...(probes ? { probes: { ...probes } } : {}),
       }),
     onSuccess: (change) => {
       if (change.written) {
         setCreated(true);
         void client.invalidateQueries({ queryKey: ["entities", application?.name] });
+        void client.invalidateQueries({ queryKey: ["entity-yaml", application?.name] });
+        void client.invalidateQueries({ queryKey: ["probe-yaml", application?.name] });
       } else {
         setPreview({ change, yaml });
         if (production) check.record({ report: change.report, failures: [] });
@@ -319,8 +369,23 @@ function EntityGraphScreen() {
   const refusal = lookups.error instanceof DraftRefusedError ? lookups.error : undefined;
 
   let body;
-  if (connectors.isPending || catalog.isPending) {
-    body = <p aria-busy="true">Loading the imported tables…</p>;
+  if (opening !== undefined && file.isError) {
+    body = (
+      <div className="error-state" role="alert">
+        <p>{file.error.message}</p>
+        <Button type="button" onClick={() => void file.refetch()}>
+          Retry
+        </Button>
+      </div>
+    );
+  } else if (openError !== undefined) {
+    body = (
+      <p className="form-error" role="alert">
+        {opening}'s file could not be opened in the graph: {openError} Edit it in a probe's Entity YAML instead.
+      </p>
+    );
+  } else if (connectors.isPending || catalog.isPending || (opening !== undefined && file.isPending)) {
+    body = <p aria-busy="true">{opening === undefined ? "Loading the imported tables…" : `Opening ${opening}…`}</p>;
   } else if (connectors.isError) {
     body = (
       <div className="error-state" role="alert">
@@ -332,10 +397,19 @@ function EntityGraphScreen() {
     );
   } else if (created && save.data) {
     body = (
-      <section className="card" role="status" aria-label="Entity created">
-        <h2>{current.entity} was created</h2>
+      <section className="card" role="status" aria-label={opening === undefined ? "Entity created" : "Entity saved"}>
+        <h2>
+          {current.entity} was {opening === undefined ? "created" : "saved"}
+        </h2>
         <p>
-          Written to <code>{save.data.path}</code>. Now write its first probe.
+          Written to <code>{save.data.path}</code>
+          {(save.data.probe_changes ?? []).map((c) => (
+            <span key={c.path}>
+              {", "}
+              <code>{c.path}</code>
+            </span>
+          ))}
+          . {opening === undefined ? "Now write its first probe." : "Review and commit the files with git."}
         </p>
         {/* Validate, as the guide's first application goes on to (#101); the kind can be changed there. */}
         <RouterLink className={buttonClass()} to={`/probes?new=validate&entity=${encodeURIComponent(current.entity)}`}>
@@ -366,6 +440,8 @@ function EntityGraphScreen() {
         <RouterLink to="/tables">Tables: Import from replica</RouterLink>
       </EmptyState>
     );
+  } else if (opening !== undefined && fromFile === undefined) {
+    body = <p aria-busy="true">Opening {opening}…</p>;
   } else {
     const rootTable = current.locations[0];
     body = (
@@ -374,7 +450,7 @@ function EntityGraphScreen() {
           <h2 id="start-title">Root table and sample</h2>
           <FormGrid>
             <Field id="root-table" label="Root table" help="The table one subject is a row of. Lookups start from its key.">
-              <Select value={root} onChange={(e) => chooseRoot(e.target.value)}>
+              <Select value={root} disabled={opening !== undefined} onChange={(e) => chooseRoot(e.target.value)}>
                 <option value="">Choose…</option>
                 {tables.map((t) => (
                   <option key={`${t.connector}.${t.table}`} value={`${t.connector}.${t.table}`}>
@@ -384,7 +460,7 @@ function EntityGraphScreen() {
               </Select>
             </Field>
             <Field id="entity-id" label="Entity id" error={taken ? `${current.entity} already exists` : undefined}>
-              <Input value={current.entity} placeholder="from the root table" onChange={(e) => update({ entity: e.target.value.trim() })} />
+              <Input value={current.entity} placeholder="from the root table" disabled={opening !== undefined} onChange={(e) => update({ entity: e.target.value.trim() })} />
             </Field>
             <Field
               id="sample"
@@ -395,14 +471,15 @@ function EntityGraphScreen() {
             </Field>
             {rootTable && (
               <Field id="root-key" label={`Root key, the name ${rootTable.keyColumn} goes by`}>
-                <Input value={current.rootKey} onChange={(e) => renameRootKey(e.target.value.trim())} />
+                {/* An existing entity's probes and runs read its root key: renamed in its YAML, with them. */}
+                <Input value={current.rootKey} disabled={opening !== undefined} onChange={(e) => renameRootKey(e.target.value.trim())} />
               </Field>
             )}
           </FormGrid>
           {taken && (
             // The field says so as an alert; this says what to do about it.
             <p className="hint" id="entity-taken">
-              <RouterLink to={`/probes?new=inspect&entity=${encodeURIComponent(current.entity)}`}>Open {current.entity}</RouterLink>, or choose another name.
+              <RouterLink to={`/probes/entities/${encodeURIComponent(current.entity)}`}>Open {current.entity} in the entity graph</RouterLink>, or choose another name.
             </p>
           )}
           {production && (
@@ -496,6 +573,11 @@ function EntityGraphScreen() {
                         ", the root key"
                       )}
                     </p>
+                    {focus.kept !== undefined && (
+                      <p className="hint">
+                        Kept as written: {focus.kept}. The graph draws it and looks it up, and saves it unchanged; edit it in a probe's Entity YAML.
+                      </p>
+                    )}
                     {/* Keyed by the box and the entry, so a preview never outlives the fix it was made for. */}
                     {focusFix && <BoxFixPanel key={`${focus.name} ${JSON.stringify(focusFix.entry)}`} application={application.name} box={focus.title || focus.name} fix={focusFix} />}
                   </section>
@@ -536,9 +618,23 @@ function EntityGraphScreen() {
           </div>
         )}
 
+        {opening !== undefined && (
+          <BrokenProbes
+            application={application.name}
+            entity={current.entity}
+            broken={brokenProbes([...(check.data?.failures ?? []), ...(saveError?.errors ?? [])])}
+            edits={probeEdits}
+            onEdit={(probe, text) => {
+              const rest = Object.fromEntries(Object.entries(probeEdits).filter(([name]) => name !== probe));
+              setProbeEdits(text === undefined ? rest : { ...rest, [probe]: text });
+              setPreview(undefined);
+            }}
+          />
+        )}
+
         {rootTable && (
           <section className="card" aria-labelledby="create-title">
-            <h2 id="create-title">Create</h2>
+            <h2 id="create-title">{opening === undefined ? "Create" : "Save"}</h2>
             <FormGrid>
               <Field id="entity-title" label="Title">
                 <Input value={current.title} placeholder={entityTitle({ entity: current.entity, title: "" }) || "such as Visitor"} onChange={(e) => update({ title: e.target.value })} />
@@ -566,13 +662,21 @@ function EntityGraphScreen() {
               <>
                 {preview === undefined || stale ? (
                   // Outside Production a failing check is already known; in Production this press runs them.
-                  <Button type="button" disabled={taken || save.isPending || (!production && checked && !passed)} onClick={() => save.mutate(undefined)}>
-                    Create {current.entity}
+                  <Button
+                    type="button"
+                    disabled={taken || unchanged || save.isPending || (!production && checked && !passed)}
+                    disabledReason={unchanged ? "Nothing has changed since it was opened" : undefined}
+                    onClick={() => save.mutate(undefined)}
+                  >
+                    {opening === undefined ? `Create ${current.entity}` : `Save ${current.entity}`}
                   </Button>
                 ) : (
                   <>
                     <SaveChecksPanel report={preview.change.report} loading={save.isPending} error={save.error?.message} onCheck={() => save.mutate(undefined)} />
                     <ChangePreview change={preview.change} stale={stale} />
+                    {(preview.change.probe_changes ?? []).map((c) => (
+                      <ChangePreview key={c.path} change={c} stale={stale} />
+                    ))}
                     {saveError?.needsAcknowledgement && (
                       <label>
                         <input type="checkbox" checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} /> Save without the plan check, recorded in
@@ -580,7 +684,7 @@ function EntityGraphScreen() {
                       </label>
                     )}
                     <Button type="button" disabled={!preview.change.report.can_save || save.isPending} onClick={() => save.mutate(preview.change.base)}>
-                      Write {preview.change.path}
+                      {(preview.change.probe_changes ?? []).length > 0 ? `Write ${1 + (preview.change.probe_changes ?? []).length} files` : `Write ${preview.change.path}`}
                     </Button>
                   </>
                 )}
@@ -610,7 +714,7 @@ function EntityGraphScreen() {
     <>
       <div className="page-header">
         <div>
-          <h1>New entity</h1>
+          <h1>{opening === undefined ? "New entity" : `${opening} in the entity graph`}</h1>
           <p className="hint">
             {application.title} · tables imported in {environment.title}
           </p>

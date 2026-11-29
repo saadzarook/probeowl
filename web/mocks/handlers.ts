@@ -247,6 +247,24 @@ function answer(found: Problem) {
 }
 
 /** A draft refused for its failed save checks, shaped as the backend's refuse_failures shapes it. */
+/**
+ * As the backend checks an existing entity with each of its probes (#161, #174), simplified: a probe
+ * reads every location its entity has on disk, so one the change removes breaks it, unless the probe
+ * is sent fixed with the entity, its YAML no longer counting that location.
+ */
+function brokenBy(application: string, entity: string, text: string, probes: Record<string, string>): SaveCheck[] {
+  const stored = entitiesOf(application).find((e) => e.entity === entity);
+  if (!stored) return [];
+  const now = Object.keys((parse(text) as { locations?: Record<string, unknown> }).locations ?? {});
+  const gone = Object.keys(stored.locations).filter((l) => !now.includes(l));
+  const known = (application === "wallet" ? walletProbes : application === "card_access" ? cardAccessProbes : []).filter((p) => p.entity === entity);
+  return known.flatMap((probe) =>
+    gone
+      .filter((location) => probes[probe.name] === undefined || probes[probe.name]?.includes(`count(${location})`))
+      .map((location): SaveCheck => ({ check: "Expectations", status: "fail", message: `probe ${probe.name}: an expectation reads location ${location}, which ${entity} no longer has`, plan_not_run: false })),
+  );
+}
+
 function refused(instance: string, failed: SaveCheck[]) {
   const errors = failed.map((c) => ({ field: c.location ? `${c.check}: ${c.location}` : c.check, message: c.message, check: c.check, ...(c.location ? { location: c.location } : {}) }));
   return answer({ type: "about:blank", title: "Unprocessable Entity", status: 422, detail: `the draft does not pass its save checks: ${failed[0]?.message ?? ""}`, instance, errors });
@@ -489,8 +507,14 @@ export const handlers = [
 
   http.get("/api/applications/:application/entities/:entity/yaml", ({ params }) => {
     const application = String(params["application"]);
-    const found = entitiesOf(application).find((e) => e.entity === params["entity"]);
-    if (!found) return problem(404, "Not Found", "No such entity.");
+    const stored = entitiesOf(application).find((e) => e.entity === params["entity"]);
+    if (!stored) return problem(404, "Not Found", "No such entity.");
+    // mock-entity-joined-ledger: a lookup the entity graph can't edit, which it keeps as written (#167).
+    const ledger = stored.locations["ledger"];
+    const found =
+      localStorage.getItem("mock-entity-joined-ledger") !== null && ledger
+        ? { ...stored, locations: { ...stored.locations, ledger: { ...ledger, lookup: "SELECT e.account, e.amount FROM ledger_entries e JOIN accounts a ON a.id = e.account WHERE e.txn_id = :ledger_txn_id" } } }
+        : stored;
     const text = `${KEPT_COMMENT}\n${stringify(found, { lineWidth: 0 })}`;
     return json({ path: `${application}/entities/${found.entity}.yaml`, text });
   }),
@@ -548,6 +572,8 @@ export const handlers = [
     if (!applications.some((a) => a.name === application)) return problem(404, "Not Found", "No such application.");
     const refusal = entityRefusal(application, body.entity);
     if (refusal) return answer(refusal);
+    const broken = brokenBy(application, entity, body.entity, body.probes ?? {});
+    if (broken.length > 0) return refused(`/api/applications/${application}/entities/${entity}`, broken);
     const path = `${application.replace(/_/g, "-")}/entities/${entity}.yaml`;
     const report = { ...passingReport(null), entity };
     // As the backend: an entity that exists is previewed against its file's hash (#161).
