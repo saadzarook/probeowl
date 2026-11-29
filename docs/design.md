@@ -375,7 +375,7 @@ The platform holds read access to every production system, so it must be the mos
 - **Read-only by construction.** DB connectors use read-only roles on replicas; API connectors allow only GET and declared search endpoints. No write path exists in the engine.
 - **Parameterised lookups only.** Keys are bound as parameters, never interpolated into SQL or log queries, so a pasted ID cannot become an injection.
 - **Secrets in a vault.** Configs reference `vault://` paths; the runner fetches credentials at run time and never returns them.
-- **Field masking.** Each location declares sensitive fields (email, phone, card data); results show masked values unless the viewer's role allows more.
+- **Field masking.** Each location declares sensitive fields (email, phone, card data); a REST location declares instead what may be shown, in `exposes`, and every other field of its answer is masked. Results show masked values unless the viewer's role allows more.
 - **Access by entity and connector.** Support can run `topup_completed`; only payments engineers see raw ledger rows; nobody runs free-form queries on `ledger_db` without approval.
 - **Audit everything.** Every run stores who ran it, which IDs, which connectors, and what was returned (masked).
 - **Load guardrails.** Statement timeouts, row caps, rate budgets per connector, and a global kill switch.

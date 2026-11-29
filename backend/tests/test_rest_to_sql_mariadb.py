@@ -132,7 +132,7 @@ def test_mariadb_a_ledger_is_looked_up_by_the_id_a_rest_api_returned(
         "ledger_db": open_connector(sql, "uat", secrets=lambda _ref: password),
     }
     try:
-        result = run_probe(probe, entity, "pay_77", connectors)
+        result = run_probe(probe, entity, "pay_77", connectors, rest_connectors={"checkout_api"})
     finally:
         for connector in connectors.values():
             if connector is not None:

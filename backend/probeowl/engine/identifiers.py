@@ -7,7 +7,7 @@ field. The rows found give the root keys; one is the subject, several are Ambigu
 """
 
 import re
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -211,6 +211,7 @@ def resolve(
     value: str,
     lookup: str,
     connector: Connector,
+    rest_connectors: Collection[str],
 ) -> Resolution:
     """Look the value up through the identifier's via location. Never raises for the lookup."""
     via = entity.identifiers[identifier].via
@@ -233,7 +234,7 @@ def resolve(
     # (#66), and the same lookup again gives the same numbers.
     rows_by_subject = dict(sorted(rows_by_subject.items()))
     subjects = list(rows_by_subject)
-    hidden = masked_fields(entity, location)
+    hidden = masked_fields(entity, location, rest_connectors)
     evidence = Evidence(
         connector=location.using,
         query=found.query,

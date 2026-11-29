@@ -11,7 +11,7 @@ most max_fanout rows, and each of those lookups has its own outcome.
 
 import threading
 import time
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -116,6 +116,7 @@ def read_locations(
     entity: Entity,
     subject: str,
     connectors: Mapping[str, Connector | None],
+    rest_connectors: Collection[str],
     on_read: Callable[[LocationResult], None] | None = None,
     deadline: float | None = None,
     replica_lag: Mapping[str, ReplicaLag] | None = None,
@@ -125,6 +126,7 @@ def read_locations(
 
     A connector given as None has no binding in this environment: its locations are Not
     configured, with no lookup, and those keyed from them are Blocked (#25).
+    rest_connectors: the names of the REST connectors, whose locations show only what they expose.
 
     deadline: a time.monotonic() value; locations not read by then are Error.
     replica_lag: per connector, its replica's lag measured for this run. A Missing record
@@ -133,7 +135,15 @@ def read_locations(
     carries UNKNOWN_LAG_CAVEAT.
     """
     _check(entity, connectors)
-    reader = _Reader(entity, subject, connectors, deadline, replica_lag or {}, caveat_unknown_lag)
+    reader = _Reader(
+        entity,
+        subject,
+        connectors,
+        rest_connectors,
+        deadline,
+        replica_lag or {},
+        caveat_unknown_lag,
+    )
     done: dict[str, LocationRead] = {}
 
     def finish(read: LocationRead) -> None:
@@ -208,11 +218,13 @@ class _Reader:
         entity: Entity,
         subject: str,
         connectors: Mapping[str, Connector | None],
+        rest_connectors: Collection[str],
         deadline: float | None,
         replica_lag: Mapping[str, ReplicaLag],
         caveat_unknown_lag: bool,
     ):
         self._entity = entity
+        self._rest = rest_connectors
         self._subject = subject
         self._connectors = connectors
         self._deadline = deadline
@@ -366,7 +378,7 @@ class _Reader:
     def _evidence(
         self, location: Location | FanOutLocation, result: LookupResult, parent: str | None
     ) -> Evidence:
-        masked = masked_fields(self._entity, location)
+        masked = masked_fields(self._entity, location, self._rest)
         hidden = self._hidden(location, result.parameters, parent)
         parameters = mask_rows([dict(result.parameters)], hidden)[0]
         rows = mask_rows(result.rows, masked)
@@ -403,12 +415,14 @@ class _Reader:
         if isinstance(location, Location) and location.key_from is not None:
             source, key = split_field_ref(location.key_from)
             upstream = self._entity.locations[source]
-            if key.lower() in masked_fields(self._entity, upstream):
+            if key.lower() in masked_fields(self._entity, upstream, self._rest):
                 hidden.add(key)
         if parent is not None:
             # A fan-out lookup's parameters come from its parent's row: masked there, here too.
             upstream = self._entity.locations[parent]
-            hidden.update(f for f in names if f.lower() in masked_fields(self._entity, upstream))
+            hidden.update(
+                f for f in names if f.lower() in masked_fields(self._entity, upstream, self._rest)
+            )
         return hidden
 
     def _hidden_values(

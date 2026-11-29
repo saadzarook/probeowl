@@ -21,6 +21,7 @@ from tests.wallet_fakes import (
     ENTITY,
     PROBE,
     TOPUPS,
+    WALLET_REST,
     Fake,
     connectors,
     ledger,
@@ -33,7 +34,7 @@ from tests.wallet_fakes import (
 def run(
     subject: str, entity: Entity = ENTITY, probe: Probe = PROBE, **changes: Connector | None
 ) -> ProbeResult:
-    return run_probe(probe, entity, subject, connectors(**changes))
+    return run_probe(probe, entity, subject, connectors(**changes), rest_connectors=WALLET_REST)
 
 
 def outcomes(result: ProbeResult) -> dict[str, Outcome]:
@@ -115,7 +116,7 @@ def test_a_refused_query_is_an_error_too() -> None:
 
 def test_locations_take_their_keys_from_the_record() -> None:
     fakes = connectors()
-    run_probe(PROBE, ENTITY, "tp_91f2c7", fakes)
+    run_probe(PROBE, ENTITY, "tp_91f2c7", fakes, rest_connectors=WALLET_REST)
     ledger_db = fakes["ledger_db"]
     assert isinstance(ledger_db, Fake)
     assert ledger_db.calls[0][1] == {"topup_id": "tp_91f2c7", "ledger_txn_id": "lt_55e1a0"}
@@ -170,7 +171,7 @@ def test_more_than_one_record_for_a_one_location_is_ambiguous() -> None:
 def test_a_location_with_no_binding_is_not_configured_and_its_checks_not_applicable() -> None:
     # The engine's part of #25; the run service refuses this in Production before it gets here.
     fakes = connectors(checkout_api=None)
-    result = run_probe(PROBE, ENTITY, "tp_91f2b9", fakes)
+    result = run_probe(PROBE, ENTITY, "tp_91f2b9", fakes, rest_connectors=WALLET_REST)
     payment = next(r for r in result.locations if r.location == "payment")
     assert (payment.outcome, payment.reason, payment.evidence) == (
         Outcome.NOT_CONFIGURED,
@@ -190,7 +191,12 @@ def test_a_location_with_no_binding_is_not_configured_and_its_checks_not_applica
 def test_each_location_is_reported_as_it_is_read() -> None:
     seen: list[str] = []
     run_probe(
-        PROBE, ENTITY, "tp_91f2b9", connectors(), on_location=lambda r: seen.append(r.location)
+        PROBE,
+        ENTITY,
+        "tp_91f2b9",
+        connectors(),
+        on_location=lambda r: seen.append(r.location),
+        rest_connectors=WALLET_REST,
     )
     assert seen[0] == "record"
     assert sorted(seen) == ["ledger", "payment", "record", "webhook"]
@@ -202,7 +208,7 @@ def test_a_probe_that_reads_an_unknown_location_fails_before_any_lookup() -> Non
     )
     fakes = connectors()
     with pytest.raises(ConfigError, match="reads balance, not a location of topup"):
-        run_probe(probe, ENTITY, "tp_91f2b9", fakes)
+        run_probe(probe, ENTITY, "tp_91f2b9", fakes, rest_connectors=WALLET_REST)
     assert all(isinstance(f, Fake) and not f.calls for f in fakes.values())
 
 
@@ -212,7 +218,7 @@ def test_an_unknown_location_lists_the_locations_and_the_closest_one() -> None:
             update={"steps": [PROBE.steps[0].model_copy(update={"expect": [expectation]})]}
         )
         with pytest.raises(ConfigError) as raised:
-            run_probe(probe, ENTITY, "tp_91f2b9", connectors())
+            run_probe(probe, ENTITY, "tp_91f2b9", connectors(), rest_connectors=WALLET_REST)
         return str(raised.value)
 
     assert failing("count(ledgers) >= 2").endswith(
@@ -231,6 +237,8 @@ def test_an_unknown_location_lists_the_locations_and_the_closest_one() -> None:
 def test_pii_columns_and_rest_fields_are_masked_everywhere_they_leave_the_runner() -> None:
     entity = ENTITY.model_copy(deep=True)
     entity.locations["payment"].mask = ["customer.email"]
+    # Exposed, so the mask is what hides its email, and the rest of it shows.
+    entity.locations["payment"].exposes = [*entity.locations["payment"].exposes, "customer"]
     probe = Probe.model_validate(
         {
             "probe": "masked",
@@ -314,6 +322,7 @@ def test_locations_not_read_by_the_deadline_are_errors() -> None:
             "tp_91f2b9",
             connectors(ledger_db=Fake(slow_ledger)),
             deadline=time.monotonic() + 0.3,
+            rest_connectors=WALLET_REST,
         )
     finally:
         release.set()
@@ -452,6 +461,7 @@ def test_a_sql_location_is_keyed_from_a_field_a_rest_location_returned() -> None
         CHAINED,
         "tp_1",
         {"wallet_db": wallet, "checkout_api": api, "ledger_db": ledger_db},
+        rest_connectors=WALLET_REST,
     )
     assert outcomes(result) == {
         "record": Outcome.FOUND,
@@ -472,6 +482,7 @@ def test_an_empty_field_from_the_rest_location_blocks_the_sql_one_with_the_reaso
         CHAINED,
         "tp_1",
         {"wallet_db": wallet, "checkout_api": api, "ledger_db": ledger_db},
+        rest_connectors=WALLET_REST,
     )
     [ledger] = [r for r in result.locations if r.location == "ledger"]
     assert ledger.outcome is Outcome.BLOCKED

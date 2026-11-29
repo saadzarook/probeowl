@@ -127,7 +127,7 @@ def masked_compare_fields(
     """For each lookup a run can send, the (location, field) to fingerprint from its rows."""
     found: dict[str, list[tuple[str, str]]] = {}
     for name, location in _locations(entity):
-        masked = masked_fields(entity, location)
+        masked = masked_fields(entity, location, app.rest_connectors)
         fields = [f for f in compare_fields(app, location).fields if f.lower() in masked]
         for lookup in filter(None, (location.lookup, location.fallback)):
             found.setdefault(lookup, []).extend((name, field) for field in fields)
@@ -201,7 +201,7 @@ def compare_runs(
         theirs = _results(healthy, name)
         compared.append(_outcomes(name, location.using, ours, theirs))
         fields = compare_fields(app, location)
-        masked = masked_fields(entity, location)
+        masked = masked_fields(entity, location, app.rest_connectors)
         for field in fields.fields:
             if field.lower() in masked:
                 result = fingerprints.compare(failing.id, healthy.id, name, field)

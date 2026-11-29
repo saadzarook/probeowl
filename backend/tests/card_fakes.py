@@ -87,3 +87,7 @@ def door_controller(lookup: str, p: Mapping[str, object]) -> list[dict[str, Any]
 def card_connectors(**changes: Fake) -> dict[str, Fake]:
     """Fresh fakes for every card access connector, with any replaced."""
     return {"access_db": Fake(access_db), "door_controller_api": Fake(door_controller)} | changes
+
+
+# The card access example's REST connectors: their locations show only what they expose.
+CARD_REST = frozenset({"door_controller_api"})
