@@ -1,24 +1,21 @@
 // Author: @SaadZarook
 import { Button } from "../ui";
-import { useState } from "react";
-import type { CatalogChange } from "../api/client";
-import { useConfirmTable } from "../api/useCatalog";
-import { PII_MASKED, ROW_CEILING, type Failure, type LinkFix } from "../locationChecks";
-import { ChangePreview } from "./ChangePreview";
+import { PII_MASKED, ROW_CEILING, type Failure } from "../locationChecks";
 
 interface LocationFailuresProps {
-  application: string;
   location: string;
   failures: Failure[];
-  /** The catalog entry that fixes a refused key lookup, when the wizard knows it. */
-  linkFix: LinkFix | undefined;
+  /** The fix on the location's box, when the catalog lacks something it needs: "Mark card_id as a link". */
+  boxFix: string | undefined;
   rowCeiling: number | undefined;
   onLowerMaxRows: (rows: number) => void;
   onMaskPii: () => void;
+  /** Selects the location's box, whose panel offers the fix. */
+  onShowFix: () => void;
 }
 
 /** A location's failed save checks, each with its fix where one is known. The location stays until the person removes it. */
-export function LocationFailures({ application, location, failures, linkFix, rowCeiling, onLowerMaxRows, onMaskPii }: LocationFailuresProps) {
+export function LocationFailures({ location, failures, boxFix, rowCeiling, onLowerMaxRows, onMaskPii, onShowFix }: LocationFailuresProps) {
   if (failures.length === 0) return null;
   return (
     <section className="location-failures" aria-label={`Save checks failed for ${location}`}>
@@ -39,55 +36,12 @@ export function LocationFailures({ application, location, failures, linkFix, row
           </li>
         ))}
       </ul>
-      {linkFix && <CatalogLinkFix application={application} fix={linkFix} />}
-    </section>
-  );
-}
-
-/** Mark the key column as a link in catalog.yaml: preview the change, then confirm it, as on the Tables screen. */
-function CatalogLinkFix({ application, fix }: { application: string; fix: LinkFix }) {
-  const confirm = useConfirmTable(application);
-  const [preview, setPreview] = useState<CatalogChange>();
-  const { entry, column, to } = fix;
-  const text = `Mark ${entry.table}.${column} as a link to ${to.table}.${to.column}`;
-  const failed = confirm.error?.message;
-
-  if (confirm.data?.written) {
-    return (
-      <p role="status" className="hint">
-        Marked in <code>{confirm.data.path}</code>. Checking again…
-      </p>
-    );
-  }
-  return (
-    <div className="catalog-fix">
-      <p>
-        The catalog does not call {entry.table}.{column} a key, so a {entry.label} table may not be read by it. The entity graph followed it as a link:
-      </p>
-      {preview === undefined ? (
-        <Button
-          type="button"
-          disabled={confirm.isPending}
-          onClick={() => confirm.mutate({ entry }, { onSuccess: (change) => setPreview(change) })}
-        >
-          {text}
+      {boxFix && (
+        // The catalog's fixes are written from the box, with what they write and its preview.
+        <Button variant="outline" type="button" onClick={onShowFix}>
+          Fix on its box: {boxFix}
         </Button>
-      ) : (
-        <>
-          <ChangePreview change={preview} stale={false} />
-          <Button type="button" disabled={confirm.isPending} onClick={() => confirm.mutate({ entry, base: preview.base })}>
-            Confirm in catalog.yaml
-          </Button>
-          <Button variant="outline" type="button" onClick={() => setPreview(undefined)}>
-            Cancel
-          </Button>
-        </>
       )}
-      {failed && (
-        <p role="alert" className="form-error">
-          {failed}
-        </p>
-      )}
-    </div>
+    </section>
   );
 }

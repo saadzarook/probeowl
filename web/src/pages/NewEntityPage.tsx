@@ -9,6 +9,8 @@ import { useConnectors } from "../api/useConnectors";
 import { useEntities } from "../api/useEntities";
 import { useEntityCheck } from "../api/useEntityCheck";
 import { useSampleRuns, type SampleRequest } from "../api/useSampleRuns";
+import { boxFix, type BoxFix } from "../boxFixes";
+import { BoxFixPanel } from "../components/BoxFixPanel";
 import { ChangePreview } from "../components/ChangePreview";
 import { EmptyState } from "../components/EmptyState";
 import { EntityIdentifiers } from "../components/EntityIdentifiers";
@@ -17,6 +19,7 @@ import { SaveChecksPanel } from "../components/SaveChecksPanel";
 import { checkedName, draftProblems, entityTitle, entityYaml, isRest, sourceText, withFanOuts, type DraftIdentifier, type DraftLocation, type EntityDraft } from "../entityDraft";
 import { defaultRootKey, identifierCandidates, importedTables, pretickedIdentifiers, rootLocation, tableReference } from "../followKeys";
 import { failuresByLocation } from "../locationChecks";
+import { sampleValue } from "../patterns";
 import { REASON_LABELS, REFERENCE_PLACEHOLDER } from "../reasons";
 import { restLookups, withFieldsSeen } from "../restLookup";
 import { boxOutcome, graphOf, lastCheck, sampleProbeYaml } from "../sampleRun";
@@ -290,6 +293,13 @@ function EntityGraphScreen() {
     onRetry: () => void check.run().catch(() => undefined),
   };
   const failing = checked ? [...failures.byLocation.keys()] : [];
+  // A link fix needs the save checks' verdict on this draft; a label fix only the catalog.
+  const fixes = new Map(
+    current.locations.flatMap((l): [string, BoxFix][] => {
+      const fix = boxFix(l, checked ? (failures.byLocation.get(l.name) ?? []) : [], catalogTables, review.data ?? undefined, tables, owner);
+      return fix ? [[l.name, fix]] : [];
+    }),
+  );
   const lastCheckText =
     sample.trim() === ""
       ? "no sample yet."
@@ -298,9 +308,14 @@ function EntityGraphScreen() {
         : production && check.isFetching
           ? "running the save checks first…"
           : lastCheck(current, lookups.state);
-  const graph = graphOf(current, lookups.state);
+  const graph = graphOf(current, lookups.state, new Map([...fixes].map(([name, fix]) => [name, fix.title])));
   const focus = current.locations.find((l) => l.name === selected) ?? current.locations[0];
   const focusOutcome = focus ? boxOutcome(focus.name, lookups.state) : undefined;
+  const focusFix = focus ? fixes.get(focus.name) : undefined;
+  const showFix = (name: string) => {
+    setSelected(name);
+    document.getElementById("box-details")?.scrollIntoView({ block: "nearest" });
+  };
   const refusal = lookups.error instanceof DraftRefusedError ? lookups.error : undefined;
 
   let body;
@@ -464,7 +479,7 @@ function EntityGraphScreen() {
                   <EntityOutline label={`Outline of ${current.entity || "the new entity"}`} locations={graph.locations} keys={graph.keys} selected={focus?.name ?? ""} onSelect={setSelected} />
                 )}
                 {focus && focusOutcome && (
-                  <section aria-label={`${focus.title || focus.name}: details`} className="mt-4">
+                  <section id="box-details" aria-label={`${focus.title || focus.name}: details`} className="mt-4">
                     <h3>{focus.title || focus.name}</h3>
                     <p>
                       {focusOutcome.label}
@@ -481,12 +496,15 @@ function EntityGraphScreen() {
                         ", the root key"
                       )}
                     </p>
+                    {/* Keyed by the box and the entry, so a preview never outlives the fix it was made for. */}
+                    {focusFix && <BoxFixPanel key={`${focus.name} ${JSON.stringify(focusFix.entry)}`} application={application.name} box={focus.title || focus.name} fix={focusFix} />}
                   </section>
                 )}
               </section>
               <EntityLocations
-                application={application.name}
                 checks={checks}
+                fixes={fixes}
+                onShowFix={showFix}
                 locations={current.locations}
                 rootKey={current.rootKey}
                 tables={tables}
@@ -511,6 +529,7 @@ function EntityGraphScreen() {
                 rootKey={current.rootKey}
                 identifiers={current.identifiers}
                 candidates={identifierCandidates(current.locations, tables, current.rootKey)}
+                sampleOf={(location, field) => sampleValue(finished, location ?? rootTable.name, field)}
                 onChange={(identifiers) => update({ identifiers })}
               />
             </div>

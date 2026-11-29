@@ -56,17 +56,28 @@ Production.
     that's lower. You choose the columns each location selects.
 
     Outside Production every location runs the save checks as soon as it's added, and a failure shows on that
-    location, with its fix where one is known. The usual one: a Transaction, Log or Audit
-    table may only be read by a key or within a time window, so `cards` read by
-    `visitor_profile_id` fails until the catalog calls that column a link. **Mark
-    cards.visitor_profile_id as a link to visitor_profile.id** previews that change to
-    `catalog.yaml`, and **Confirm in catalog.yaml** writes it, as the [Tables](tables.md) screen
-    would. A failing location is never left out: fix it or remove it yourself.
+    location. A fix the catalog needs shows on the location's box, as **Fix**; select the box and
+    its panel says what's wrong and what the fix writes to `catalog.yaml`. There are two:
+    - **A missing link.** A Transaction, Log or Audit table may only be read by a key or within a
+      time window, so `cards` read by `visitor_profile_id` fails until the catalog calls that column
+      a link. **Mark visitor_profile_id as a link** fixes it.
+    - **A missing label.** A table that isn't in `catalog.yaml` yet, but has a label suggested from
+      its import, offers it, such as **Confirm label: Master**. The table is read either way, but
+      none of the catalog's rules hold it until it has a label.
+
+    The fix's button previews the change to `catalog.yaml`, and **Confirm in catalog.yaml** writes
+    it, as the [Tables](tables.md) screen would. A failing location is never left out: fix it or
+    remove it yourself.
 4. **Identifiers**: what else can find a subject. Unique columns of a location keyed by the root
    key, such as `cards.card_id`, are ticked for you, with the reason. A unique column the catalog
    marks as PII, such as an email, is offered but not ticked; if you tick it, it's marked PII, so
-   it stays masked. A pattern is optional. Only locations keyed by the root key are offered, since
-   a value found there leads to its subject.
+   it stays masked. Only locations keyed by the root key are offered, since a value found there
+   leads to its subject.
+
+    A pattern is optional. Once the sample is looked up, each identifier suggests one from the
+    sample's value: `tp_91f2c7` suggests `^tp_[0-9a-z]{6}$`, and `VP00012931` suggests `^VP\d{8}$`.
+    **Use** sets it. A pattern you write is checked against the sample's value. A PII identifier
+    never gets a suggestion: its value is masked in every result.
 5. **Create**: runs every save check on the entity, the index check included, and shows the new
    file as a diff. **Write** writes it.
 
