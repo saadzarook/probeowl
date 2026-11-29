@@ -95,7 +95,10 @@ def parameter_value(run: Run, entity: Entity, name: str) -> _Value | str:
             columns = {column.lower() for row in rows for column in row}
             if name.lower() not in columns:
                 continue
-            if name.lower() in masked_fields(entity, location):
+            # Masked as configured, or as stored: a REST location masks every field it does not
+            # expose, and its stored rows say which those were.
+            stored = field_values(rows, name)
+            if name.lower() in masked_fields(entity, location, ()) or MASKED in stored:
                 masked = True
             elif location.cardinality is Cardinality.MANY or len(rows) != 1:
                 several = True

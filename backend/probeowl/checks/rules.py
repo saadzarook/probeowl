@@ -220,9 +220,9 @@ def unexposed_warnings(app: LoadedApplication) -> list[str]:
     for entity_name, entity in sorted(app.entities.items()):
         reads = _probe_reads(app, entity_name)
         for name, location in _all_locations(entity):
-            if not is_rest(location):
+            if not is_rest(location, app.rest_connectors):
                 continue
-            meant = Masked(masked_fields(entity, location).fields)
+            meant = Masked(masked_fields(entity, location, app.rest_connectors).fields)
             shown = {f.lower() for f in location.exposes}
             uses: dict[str, list[str]] = {}
             for field in location.compare:

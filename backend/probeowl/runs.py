@@ -122,6 +122,8 @@ class _Prepared:
     probe: Probe
     entity: Entity
     connectors: dict[str, OpenConnector]
+    # The names of the application's REST connectors: their locations show only what they expose.
+    rest: frozenset[str]
     # The value as entered and the lookup that finds its subject; None for the root key.
     # Kept out of the run, which stores the value masked when it is PII.
     resolve: tuple[str, str] | None = None
@@ -568,6 +570,7 @@ class RunService:
             probe,
             entity,
             opened,
+            app.rest_connectors,
             resolve,
             _max_lag(app, opened, request.environment),
             environment.production,
@@ -999,6 +1002,7 @@ class RunService:
                 deadline=time.monotonic() + self._limits.time_limit_s,
                 replica_lag=lags,
                 caveat_unknown_lag=prepared.production,
+                rest_connectors=prepared.rest,
             )
             timed_out = any(r.reason == RUN_TIME_LIMIT for r in result.locations)
             finished = _finished(
@@ -1058,7 +1062,7 @@ class RunService:
         value, lookup = prepared.resolve
         run, entity = prepared.run, prepared.entity
         connector = via_connector(entity, run.identifier, prepared.connectors)
-        found = resolve(entity, run.identifier, value, lookup, connector)
+        found = resolve(entity, run.identifier, value, lookup, connector, prepared.rest)
         via = entity.identifiers[run.identifier].via
         assert via is not None  # as above
         lag = lags.get(entity.locations[split_field_ref(via)[0]].using)
@@ -1094,7 +1098,7 @@ class RunService:
                 result = resolve_root(entity, value, prepared.connectors[location.using])
             else:
                 connector = via_connector(entity, name, prepared.connectors)
-                result = resolve(entity, name, value, lookup, connector)
+                result = resolve(entity, name, value, lookup, connector, prepared.rest)
             if result.result.outcome is Outcome.ERROR:
                 errors.append(f"{name}: {result.result.reason}")
             elif result.subjects:
@@ -1153,7 +1157,9 @@ class RunService:
         """
         app = self._applications.get(run.application)
         entity = app.entities.get(run.entity) if app is not None else None
-        return run if entity is None else masked_run(run, entity)
+        return (
+            run if entity is None or app is None else masked_run(run, entity, app.rest_connectors)
+        )
 
     def _save_and_audit(self, run: Run, *events: tuple[str, dict[str, Any]]) -> None:
         """The run and its audit events in one transaction: never one without the other (#242)."""

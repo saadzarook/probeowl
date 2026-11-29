@@ -8,7 +8,7 @@ from probeowl.engine.locations import UNKNOWN_LAG_CAVEAT, lag_caveat
 from probeowl.engine.runner import EXPECTATION_CAVEAT, ProbeResult, run_probe
 from probeowl.model import Entity, Outcome, RunStatus
 from probeowl.model.run import ExpectationResult
-from tests.wallet_fakes import ENTITY, PROBE, connectors
+from tests.wallet_fakes import ENTITY, PROBE, WALLET_REST, connectors
 
 
 def with_window(within: str) -> Entity:
@@ -19,7 +19,14 @@ def with_window(within: str) -> Entity:
 
 def run(lag: ReplicaLag | None, within: str = "30s", topup: str = "tp_91f2c7") -> ProbeResult:
     lags = {} if lag is None else {"ledger_db": lag}
-    return run_probe(PROBE, with_window(within), topup, connectors(), replica_lag=lags)
+    return run_probe(
+        PROBE,
+        with_window(within),
+        topup,
+        connectors(),
+        replica_lag=lags,
+        rest_connectors=WALLET_REST,
+    )
 
 
 def ledger(result: ProbeResult) -> tuple[Outcome, str | None, list[str]]:
@@ -64,7 +71,12 @@ def test_a_found_record_is_found_however_far_behind() -> None:
 
 def test_without_a_window_missing_is_missing() -> None:
     result = run_probe(
-        PROBE, ENTITY, "tp_91f2c7", connectors(), replica_lag={"ledger_db": ReplicaLag(45, "x")}
+        PROBE,
+        ENTITY,
+        "tp_91f2c7",
+        connectors(),
+        replica_lag={"ledger_db": ReplicaLag(45, "x")},
+        rest_connectors=WALLET_REST,
     )
     assert ledger(result)[0] is Outcome.MISSING
 
@@ -77,7 +89,13 @@ UNKNOWN = ReplicaLag(None, "replica lag unknown: no rights", "missing REPLICA MO
 def caveated(lag: ReplicaLag | None, topup: str = "tp_91f2c7", within: str = "30s") -> ProbeResult:
     lags = {} if lag is None else {"ledger_db": lag}
     return run_probe(
-        PROBE, with_window(within), topup, connectors(), replica_lag=lags, caveat_unknown_lag=True
+        PROBE,
+        with_window(within),
+        topup,
+        connectors(),
+        replica_lag=lags,
+        caveat_unknown_lag=True,
+        rest_connectors=WALLET_REST,
     )
 
 

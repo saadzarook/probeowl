@@ -103,13 +103,36 @@ def test_what_is_masked_is_asked_by_name_or_path_without_case() -> None:
     assert "customer_email" in sql and "anything_else" not in sql
 
 
-def test_only_a_get_is_a_rest_location_and_sql_masks_what_it_lists() -> None:
-    entity = Entity.model_validate_json(_topup().model_dump_json())
-    record, payment = entity.locations["record"], entity.locations["payment"]
-    assert is_rest(payment) and not is_rest(record)
-    assert masked_fields(entity, record).shown is None
-    assert masked_fields(entity, payment).shown == frozenset({"status", "amount", "currency"})
-    assert "app_version" not in masked_fields(entity, record)
+def test_a_location_on_a_rest_connector_is_rest_and_shows_only_what_it_exposes() -> None:
+    app = load_applications(EXAMPLES)["wallet"]
+    assert app.rest_connectors == frozenset({"checkout_api"})
+    entity = app.entities["topup"]
+    payment = entity.locations["payment"]
+    assert is_rest(payment, app.rest_connectors)
+    masked = masked_fields(entity, payment, app.rest_connectors)
+    assert masked.shown == frozenset({"status", "amount", "currency"})
+    assert mask_rows([{"status": "captured", "note": "x"}], masked) == [
+        {"status": "captured", "note": MASKED}
+    ]
+
+
+def test_a_sql_lookup_is_not_rest_even_with_get_in_it() -> None:
+    app = load_applications(EXAMPLES)["wallet"]
+    entity = app.entities["topup"]
+    record = entity.locations["record"].model_copy(
+        update={
+            "lookup": "SELECT id, verb, note FROM requests WHERE verb = 'GET' AND id = :topup_id"
+        }
+    )
+    masked = masked_fields(entity, record, app.rest_connectors)
+    assert not is_rest(record, app.rest_connectors) and masked.shown is None
+    # A SQL location selects its columns: one it does not expose still shows; pii is masked.
+    assert mask_rows(
+        [{"verb": "GET", "note": "kept", "customer_email": "a@b.example"}], masked
+    ) == [{"verb": "GET", "note": "kept", "customer_email": MASKED}]
+    # Even a lookup that starts with GET: the connector's type decides, and wallet_db is SQL.
+    looks_rest = record.model_copy(update={"lookup": "GET /requests/{{topup_id}}"})
+    assert not is_rest(looks_rest, app.rest_connectors)
 
 
 def test_a_list_of_plain_values_is_masked_too() -> None:

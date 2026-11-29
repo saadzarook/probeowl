@@ -209,7 +209,7 @@ def test_rows_for_one_subject_are_one_match() -> None:
         {"visitor_profile_id": "VP00012931", "email": "a@x.example.com"},
     ]
     entity = entity_with("SELECT * FROM visitor_profile WHERE id = :visitor_profile_id")
-    found = resolve(entity, "email", "a@x.example.com", "SELECT 1", Fake(lambda q, p: rows))
+    found = resolve(entity, "email", "a@x.example.com", "SELECT 1", Fake(lambda q, p: rows), ())
     assert found.subjects == ["VP00012931"]
     assert found.result.outcome is Outcome.FOUND
 
@@ -219,7 +219,9 @@ def test_more_rows_than_are_read_say_so() -> None:
         {"visitor_profile_id": f"VP{i:08d}", "email": "shared@x.example.com"} for i in range(60)
     ]
     entity = entity_with("SELECT * FROM visitor_profile WHERE id = :visitor_profile_id")
-    found = resolve(entity, "email", "shared@x.example.com", "SELECT 1", Fake(lambda q, p: rows))
+    found = resolve(
+        entity, "email", "shared@x.example.com", "SELECT 1", Fake(lambda q, p: rows), ()
+    )
     assert found.result.outcome is Outcome.AMBIGUOUS
     assert len(found.subjects) == 50
     assert found.result.reason == "email matches 50 subjects; more than 50 rows"

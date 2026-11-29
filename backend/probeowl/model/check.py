@@ -78,6 +78,11 @@ class LoadedApplication:
     runbooks: dict[str, Runbook] = field(default_factory=dict)
     entity_paths: dict[str, Path] = field(default_factory=dict)  # the file each entity came from
 
+    @property
+    def rest_connectors(self) -> frozenset[str]:
+        """The names of its REST connectors: their locations show only the fields they expose."""
+        return frozenset(n for n, c in self.connectors.items() if isinstance(c, RestConnector))
+
 
 def check_folder(root: Path) -> CheckReport:
     """Check every YAML file under root."""

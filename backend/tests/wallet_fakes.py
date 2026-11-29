@@ -149,3 +149,7 @@ def connectors(**changes: Connector | None) -> dict[str, Connector | None]:
         "ledger_db": Fake(ledger),
     }
     return found | changes
+
+
+# The wallet example's REST connectors: their locations show only what they expose.
+WALLET_REST = frozenset({"checkout_api"})

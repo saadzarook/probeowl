@@ -66,19 +66,22 @@ class Masked:
 NOTHING_MASKED = Masked()
 
 
-def is_rest(location: LocationBase) -> bool:
-    """Whether the location reads a REST API: its lookup is a GET, where SQL is only a SELECT."""
-    return location.lookup.lstrip()[:4].upper() == "GET "
+def is_rest(location: LocationBase, rest_connectors: Collection[str]) -> bool:
+    """Whether the location reads a REST API: its connector is of type rest."""
+    return location.using in rest_connectors
 
 
-def masked_fields(entity: Entity, location: LocationBase) -> Masked:
+def masked_fields(
+    entity: Entity, location: LocationBase, rest_connectors: Collection[str]
+) -> Masked:
     """The fields masked in this location's rows: its own pii and mask, and every PII identifier.
 
     A REST location also masks every field it does not expose. An API answers with whatever it
     has, so a field is shown only when the entity says it may be.
     """
     fields = frozenset({f.lower() for f in [*location.pii, *location.mask]} | pii_fields(entity))
-    shown = frozenset(f.lower() for f in location.exposes) if is_rest(location) else None
+    rest = is_rest(location, rest_connectors)
+    shown = frozenset(f.lower() for f in location.exposes) if rest else None
     return Masked(fields, shown)
 
 

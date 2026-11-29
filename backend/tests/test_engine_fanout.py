@@ -11,12 +11,14 @@ from probeowl.engine.runner import ProbeResult, check_probe, run_probe
 from probeowl.errors import ConfigError, ConnectorError
 from probeowl.model import Entity, Outcome, Probe, RunStatus
 from probeowl.model.run import ExpectationResult, LocationResult
-from tests.card_fakes import CARDS, VISITOR, VISITOR_CARDS, card_connectors
+from tests.card_fakes import CARD_REST, CARDS, VISITOR, VISITOR_CARDS, card_connectors
 from tests.wallet_fakes import Fake
 
 
 def run(entity: Entity = VISITOR, probe: Probe = VISITOR_CARDS, **changes: Fake) -> ProbeResult:
-    return run_probe(probe, entity, "VP00012931", card_connectors(**changes))
+    return run_probe(
+        probe, entity, "VP00012931", card_connectors(**changes), rest_connectors=CARD_REST
+    )
 
 
 def expectation(result: ProbeResult, text: str) -> tuple[ExpectationResult, str | None]:
@@ -68,7 +70,7 @@ def test_vp00012931_shows_the_three_planted_card_issues() -> None:
 
 def test_the_controller_is_looked_up_once_per_card_each_with_its_outcome() -> None:
     connectors = card_connectors()
-    result = run_probe(VISITOR_CARDS, VISITOR, "VP00012931", connectors)
+    result = run_probe(VISITOR_CARDS, VISITOR, "VP00012931", connectors, rest_connectors=CARD_REST)
     lookups = controller_lookups(result)
     assert [(r.parent, r.row, r.outcome) for r in lookups] == [
         ("cards", 0, Outcome.FOUND),
@@ -93,6 +95,7 @@ def test_each_fan_out_result_is_reported_as_it_arrives() -> None:
         "VP00012931",
         card_connectors(),
         on_location=lambda r: seen.append((r.location, r.row)),
+        rest_connectors=CARD_REST,
     )
     assert ("controller", 0) in seen and ("controller", 2) in seen
     assert seen.index(("cards", None)) < seen.index(("controller", 0))
@@ -103,7 +106,9 @@ def test_each_fan_out_result_is_reported_as_it_arrives() -> None:
 
 def test_max_fanout_caps_the_lookups_and_says_how_many_ran() -> None:
     connectors = card_connectors()
-    result = run_probe(VISITOR_CARDS, with_max_fanout(2), "VP00012931", connectors)
+    result = run_probe(
+        VISITOR_CARDS, with_max_fanout(2), "VP00012931", connectors, rest_connectors=CARD_REST
+    )
     assert len(connectors["door_controller_api"].calls) == 2
     assert [r.row for r in controller_lookups(result)] == [0, 1]
     [cards] = [r for r in result.locations if r.location == "cards"]
@@ -122,6 +127,7 @@ def test_rows_past_max_fanout_outside_the_filter_do_not_matter() -> None:
         with_max_fanout(2),
         "VP00012931",
         card_connectors(),
+        rest_connectors=CARD_REST,
     )
     # Rows 1 and 2 are the active ones, and both were looked up.
     assert expectation(result, "all(cards") == (ExpectationResult.PASS, None)
@@ -178,6 +184,7 @@ def test_no_cards_means_no_lookups_and_only_counting_is_checked() -> None:
         VISITOR,
         "VP1",
         connectors,
+        rest_connectors=CARD_REST,
     )
     assert not connectors["door_controller_api"].calls
     assert controller_lookups(result) == []
@@ -201,6 +208,7 @@ def test_unique_names_the_repeated_values() -> None:
         VISITOR,
         "VP00012931",
         card_connectors(access_db=Fake(lambda lookup, p: twice)),
+        rest_connectors=CARD_REST,
     )
     assert expectation(result, "unique(cards.card_id)") == (
         ExpectationResult.FAIL,
@@ -221,6 +229,7 @@ def test_more_failing_rows_than_shown_are_counted() -> None:
         VISITOR,
         "VP00012931",
         card_connectors(access_db=Fake(lambda lookup, p: many)),
+        rest_connectors=CARD_REST,
     )
     assert expectation(result, "all(")[1] == (
         "fails for C000000, C000001, C000002, C000003, C000004 and 3 more"

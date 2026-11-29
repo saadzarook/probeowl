@@ -1,7 +1,7 @@
 # Author: @SaadZarook
 """Run one probe on one subject: read its locations, then test its expectations."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from difflib import get_close_matches
@@ -142,8 +142,13 @@ def run_probe(
     deadline: float | None = None,
     replica_lag: Mapping[str, ReplicaLag] | None = None,
     caveat_unknown_lag: bool = False,
+    *,
+    rest_connectors: Collection[str],
 ) -> ProbeResult:
     """Run a probe on one subject. on_location sees each location as it is read.
+
+    rest_connectors: the names of the REST connectors, whose locations show only what they
+    expose. Required: left out, a REST answer would be shown whole.
 
     deadline: a time.monotonic() value; locations not read by then are Error.
     caveat_unknown_lag: in Production, a Missing record on a replica whose lag is unknown
@@ -152,10 +157,19 @@ def run_probe(
     steps = check_probe(probe, entity)  # before any lookup: a bad probe never runs
     bound = check_run(probe, entity, connectors)
     reads = read_locations(
-        entity, subject, bound, on_location, deadline, replica_lag, caveat_unknown_lag
+        entity,
+        subject,
+        bound,
+        rest_connectors,
+        on_location,
+        deadline,
+        replica_lag,
+        caveat_unknown_lag,
     )
     data = _Data(reads)
-    masked = {name: masked_fields(entity, loc) for name, loc in _all_locations(entity)}
+    masked = {
+        name: masked_fields(entity, loc, rest_connectors) for name, loc in _all_locations(entity)
+    }
     # A masked key can also be in a field of another name, such as an API's echo of it.
     hidden = frozenset().union(*(read.all_hidden_values() for read in reads.values()))
     expectations: list[ExpectationEvaluation] = []

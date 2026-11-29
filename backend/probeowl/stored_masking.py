@@ -10,7 +10,7 @@ stored before this, with the current configuration.
 """
 
 import re
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from urllib.parse import quote, unquote
 
@@ -37,11 +37,11 @@ from probeowl.store.runs import get_run, save_run
 from probeowl.store.tables import audit_events, runbook_steps, runs
 
 
-def masked_run(run: Run, entity: Entity) -> Run:
+def masked_run(run: Run, entity: Entity, rest_connectors: Collection[str]) -> Run:
     """The run with each PII identifier masked wherever it shows, and its subject if the key is."""
     hidden = pii_fields(entity)
     key = key_is_pii(entity)
-    locations, values, unexposed = _masked_locations(run.locations, entity, hidden)
+    locations, values, unexposed = _masked_locations(run.locations, entity, hidden, rest_connectors)
     identifier = entity.identifiers.get(run.identifier)
     return run.model_copy(
         update={
@@ -84,7 +84,7 @@ def masked_run(run: Run, entity: Entity) -> Run:
 
 
 def _masked_locations(
-    results: list[LocationResult], entity: Entity, hidden: set[str]
+    results: list[LocationResult], entity: Entity, hidden: set[str], rest: Collection[str]
 ) -> tuple[list[LocationResult], set[str], set[str]]:
     """The results with their evidence masked, the values a stored request line gave away, and
     the values of REST fields the runner masks now, which a failed expectation's detail may show.
@@ -96,7 +96,7 @@ def _masked_locations(
         location = _location(entity, result)
         evidence = _masked_evidence(result.evidence, hidden)
         if evidence is not None and location is not None:
-            fields = masked_fields(entity, location)
+            fields = masked_fields(entity, location, rest)
             unexposed |= _unexposed_values(evidence.rows, fields)
             evidence = evidence.model_copy(update={"rows": mask_rows(evidence.rows, fields)})
             evidence, values = _masked_request(evidence, _templates(location))
@@ -271,10 +271,10 @@ def mask_stored_runs(
         run = get_run(conn, workspace_id, run_id)
         app = applications.get(run.application)
         entity = app.entities.get(run.entity) if app is not None else None
-        if entity is None:
+        if app is None or entity is None:
             skipped += 1
             continue
-        masked = masked_run(run, entity)
+        masked = masked_run(run, entity, app.rest_connectors)
         steps = _masked_steps(conn, workspace_id, run_id, entity)
         fields = _what_changed(run, masked) + [f"runbook step {s}" for s, _, _ in steps]
         if not fields:
