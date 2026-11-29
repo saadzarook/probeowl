@@ -39,6 +39,11 @@ export interface DraftLocation {
   maxFanout?: number;
   /** SQL: the columns it can select. REST: the fields its answers had, selected when exposed. */
   columns: DraftColumn[];
+  /**
+   * An existing location the graph can't edit, such as a lookup with a join or a time window: why.
+   * It is drawn and looked up like any other, and saved exactly as it was written (#167).
+   */
+  kept?: string;
 }
 
 /** Whether the location reads a REST API. */
@@ -96,6 +101,7 @@ export function restLookup(location: DraftLocation, rootKey: string): string {
 
 /** What a location reads, in a few words: its table, or its REST lookup. */
 export function sourceText(location: DraftLocation, rootKey: string): string {
+  if (location.kept !== undefined) return location.table || "lookup as written";
   return isRest(location) ? restLookup(location, rootKey) : location.table;
 }
 
@@ -105,7 +111,7 @@ export function lookupSql(location: DraftLocation, rootKey: string): string {
   return `SELECT ${columns.join(", ")} FROM ${location.table} WHERE ${location.keyColumn} = :${parameterOf(location, rootKey)}`;
 }
 
-function locationDocument(location: DraftLocation, rootKey: string, all: DraftLocation[]): Record<string, unknown> {
+export function locationDocument(location: DraftLocation, rootKey: string, all: DraftLocation[]): Record<string, unknown> {
   const selected = location.columns.filter((c) => c.selected);
   const pii = selected.filter((c) => c.pii).map((c) => c.field);
   const fanOut = location.maxFanout !== undefined;
@@ -125,7 +131,7 @@ function locationDocument(location: DraftLocation, rootKey: string, all: DraftLo
   };
 }
 
-function identifierDocument(identifier: DraftIdentifier): Record<string, unknown> {
+export function identifierDocument(identifier: DraftIdentifier): Record<string, unknown> {
   return {
     ...(identifier.pattern.trim() ? { pattern: identifier.pattern.trim() } : {}),
     ...(identifier.via ? { via: `${identifier.via.location}.${identifier.via.field}` } : {}),
@@ -170,7 +176,8 @@ export function draftProblems(draft: EntityDraft): string[] {
   if (draft.locations.length === 0) problems.push("Choose the root table.");
   for (const location of draft.locations) {
     // A REST location may expose nothing yet: its first lookup shows what it can.
-    if (!isRest(location) && !location.columns.some((c) => c.selected)) problems.push(`${location.name} selects no column.`);
+    // A kept location is saved as written, whatever it selects.
+    if (!isRest(location) && location.kept === undefined && !location.columns.some((c) => c.selected)) problems.push(`${location.name} selects no column.`);
     const from = draft.locations.find((l) => l.name === location.keyFrom?.location);
     if (from?.maxFanout !== undefined) problems.push(`${location.name} is keyed from ${from.name}, which is looked up for each row: a fan-out can't have another.`);
   }

@@ -8,7 +8,7 @@ import { ConnectorsPage } from "./pages/ConnectorsPage";
 import { FirstRunPage } from "./pages/FirstRunPage";
 import { InspectPage } from "./pages/InspectPage";
 import { KnowledgeBasePage } from "./pages/KnowledgeBasePage";
-import { NewEntityPage } from "./pages/NewEntityPage";
+import { EntityGraphPage, NewEntityPage } from "./pages/NewEntityPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { ProbeEditorPage } from "./pages/ProbeEditorPage";
 import { AuditPage } from "./pages/AuditPage";
@@ -60,6 +60,7 @@ export function App() {
             <Route key={item.path} path={item.path} element={pageFor(item)} />
           ))}
           <Route path="/probes/new-entity" element={<NewEntityPage />} />
+          <Route path="/probes/entities/:entity" element={<EntityGraphPage />} />
           <Route path="/setup" element={<FirstRunPage />} />
           <Route path="/connectors/new" element={<AddConnectionPage />} />
           {pluginScreens.map((screen) => (

@@ -292,6 +292,15 @@ export function ProbeEditorPage({ item }: { item: NavItem }) {
             </div>
             <span className="hint">
               {entityName ? `Uses entity ${entityName} · ${graph.length} ${graph.length === 1 ? "location" : "locations"}` : "No entity"}
+              {/* An entity on disk opens in the graph; one only drafted here has no file to open yet. */}
+              {entityName && loadedYaml !== undefined && (
+                <>
+                  {" · "}
+                  <Link className="text-sidebar-foreground underline" to={`/probes/entities/${encodeURIComponent(entityName)}`}>
+                    Open {entityName} in the entity graph
+                  </Link>
+                </>
+              )}
             </span>
           </div>
           {/* On a phone the YAML reads and scrolls; writing it is designed for a wider screen, and says so. */}

@@ -84,6 +84,20 @@ Production.
 Below 1024 px, and for screen readers at any width, the graph is an outline: the same boxes as
 nested lists in key order. In the graph, the arrow keys follow the keys between boxes.
 
-New entity only creates entities. To change one, open one of its probes and edit its **Entity
-YAML**, so the probes are checked with it. REST locations are written by hand: see
-[Writing probes](../writing-probes.md#2-locations-where-its-data-lives).
+### Change an entity in the graph
+
+An entity that exists opens in the same graph: **Open \<entity\> in the entity graph** in the
+Probe editor, or on New entity when the id you type is taken. Its root table, id and root key are
+fixed; everything else changes as it would on a new one, looked up against a sample as you go.
+
+- **Saving writes only what changed** into the entity's file. Comments, and keys the graph doesn't
+  set, such as `compare`, `mask`, `fallback` or `healthy_sample`, stay as they are.
+- **A location the graph can't edit is kept as written**, such as a lookup with a join or a time
+  window, or one with `cardinality: optional`. Its box says why. It is looked up like the others
+  and saved unchanged; change it in a probe's **Entity YAML**.
+- **Probes the change breaks** are listed under **Probes this change breaks**, each with what fails
+  and its YAML to fix there. **Save** previews every file, and **Write** writes them all or none,
+  each recorded in the audit as part of one change.
+
+To change the root key, or a location kept as written, open one of its probes and edit its
+**Entity YAML**, so the probes are checked with it.

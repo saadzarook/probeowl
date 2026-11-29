@@ -473,7 +473,7 @@ test("an entity id that exists is caught as it is typed", async ({ page }) => {
   await expect(page.getByRole("alert")).toHaveText("visitor already exists");
   await expect(page.getByLabel("Entity id")).toHaveAttribute("aria-invalid", "true");
   await page.getByRole("combobox", { name: "Root table" }).selectOption({ label: "access_db · visitor_profile" });
-  await expect(page.getByRole("link", { name: "Open visitor" })).toHaveAttribute("href", "/probes?new=inspect&entity=visitor");
+  await expect(page.getByRole("link", { name: "Open visitor in the entity graph" })).toHaveAttribute("href", "/probes/entities/visitor");
   await expect(page.getByRole("button", { name: "Create visitor" })).toBeDisabled();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.getByLabel("Entity id").fill("visitor_badges");

@@ -17,15 +17,18 @@ interface CheckedDraft {
   yaml: string;
   environment: string;
   catalogVersion: string;
+  /** Probes fixed with an existing entity, by name: checked with it as sent (#174). */
+  probes?: Readonly<Record<string, string>>;
 }
 
 const checkOf = (application: string, draft: CheckedDraft) =>
   queryOptions({
-    queryKey: ["entity-check", application, draft.entity, draft.yaml, draft.environment, draft.catalogVersion],
+    queryKey: ["entity-check", application, draft.entity, draft.yaml, draft.environment, draft.catalogVersion, draft.probes ?? {}],
     queryFn: async (): Promise<EntityCheck> => {
       const of = { yaml: draft.yaml, environment: draft.environment, catalogVersion: draft.catalogVersion };
       try {
-        const change = await saveEntity(application, draft.entity, { entity: draft.yaml, environment: draft.environment, save_without_plan_check: false });
+        const probes = draft.probes && Object.keys(draft.probes).length > 0 ? { probes: { ...draft.probes } } : {};
+        const change = await saveEntity(application, draft.entity, { entity: draft.yaml, environment: draft.environment, save_without_plan_check: false, ...probes });
         return { report: change.report, failures: [], of };
       } catch (error) {
         if (error instanceof SaveError && error.status === 422) {
@@ -50,7 +53,7 @@ export function useEntityCheck(application: string, current: CheckedDraft, enabl
   const draft = live ? settled : current;
   const query = useQuery({
     ...checkOf(application, draft),
-    enabled: enabled && live && draft.yaml === current.yaml && draft.entity === current.entity,
+    enabled: enabled && live && draft.yaml === current.yaml && draft.entity === current.entity && JSON.stringify(draft.probes ?? {}) === JSON.stringify(current.probes ?? {}),
     // Another draft's answer is kept on screen only while its successor is already on its way.
     ...(live ? { placeholderData: keepPreviousData } : {}),
   });
