@@ -91,7 +91,9 @@ Probe editor, or on New entity when the id you type is taken. Its root table, id
 fixed; everything else changes as it would on a new one, looked up against a sample as you go.
 
 - **Saving writes only what changed** into the entity's file. Comments, and keys the graph doesn't
-  set, such as `compare`, `mask`, `fallback` or `healthy_sample`, stay as they are.
+  set, such as `compare`, `mask`, `fallback` or `healthy_sample`, stay as they are. A lookup whose
+  text didn't change stays exactly as written, line breaks included; one that changed and is longer
+  than a line is written as a block (`>`, or `|` if it was one), with `FROM` on its own line.
 - **A location the graph can't edit is kept as written**, such as a lookup with a join or a time
   window, or one with `cardinality: optional`. Its box says why. It is looked up like the others
   and saved unchanged; change it in a probe's **Entity YAML**.

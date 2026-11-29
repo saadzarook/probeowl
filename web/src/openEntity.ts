@@ -1,5 +1,5 @@
 // Author: @SaadZarook
-import { Document, isMap, isScalar, Pair, parseDocument, Scalar, stringify, visit, YAMLMap } from "yaml";
+import { Document, isMap, isScalar, isSeq, Pair, parseDocument, Scalar, stringify, visit, YAMLMap, type YAMLSeq } from "yaml";
 import { entityTitle, identifierDocument, locationDocument, type DraftColumn, type DraftIdentifier, type DraftLocation, type EntityDraft } from "./entityDraft";
 import { tableOf, type ImportedTable } from "./followKeys";
 
@@ -130,9 +130,14 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 /** Set the keys the graph manages to these, leaving every other key of the node as it was. */
 function setKeys(doc: Document, path: string[], node: Node, keys: readonly string[]): void {
   for (const key of keys) {
-    const was: unknown = toJS(doc.getIn([...path, key]));
+    const was = doc.getIn([...path, key], true);
     if (!(key in node)) doc.deleteIn([...path, key]);
-    else if (!equivalent(was, node[key])) doc.setIn([...path, key], nodeFor(doc, node[key]));
+    else if (!equivalent(toJS(was), node[key])) {
+      const value = nodeFor(doc, node[key]);
+      // A lookup written as a block stays one, in the same style, with its new text.
+      if (isScalar(was) && isScalar(value) && (was.type === Scalar.BLOCK_LITERAL || was.type === Scalar.BLOCK_FOLDED)) value.type = was.type;
+      doc.setIn([...path, key], value);
+    }
   }
 }
 
@@ -245,11 +250,11 @@ function mapSplices(original: string, was: YAMLMap, now: YAMLMap, blankBetween: 
     if (range === undefined) continue;
     if (changed === undefined) {
       splices.push({ ...withLineBefore(original, range), text: "" });
-    } else if (!same(toJS(pair.value), toJS(changed.value)) || pairText(changed, 0) !== pairText(pair, 0)) {
+    } else if (!same(toJS(pair.value), toJS(changed.value)) || pairText(changed, 0, original) !== pairText(pair, 0, original)) {
       if (isMap(pair.value) && isMap(changed.value) && !pair.value.flow) {
         splices.push(...mapSplices(original, pair.value, changed.value, false));
       } else {
-        splices.push({ start: range.start, end: range.valueEnd, text: pairText(changed, range.indent) });
+        splices.push({ start: range.start, end: range.valueEnd, text: pairText(changed, range.indent, original) });
       }
     }
   }
@@ -257,7 +262,7 @@ function mapSplices(original: string, was: YAMLMap, now: YAMLMap, blankBetween: 
   const end = last ? pairRange(original, last) : undefined;
   if (end !== undefined) {
     const added = now.items.filter((p) => !before.has(keyOf(p)));
-    const text = added.map((p) => `\n${blankBetween ? "\n" : ""}${pairText(p, end.indent)}`).join("");
+    const text = added.map((p) => `\n${blankBetween ? "\n" : ""}${pairText(p, end.indent, original)}`).join("");
     if (text) splices.push({ start: end.valueEnd, end: end.valueEnd, text });
   }
   return splices;
@@ -285,18 +290,104 @@ function withLineBefore(original: string, range: { start: number; valueEnd: numb
   return { start: blankBefore ? range.start - blankBefore[0].length + blankBefore[0].indexOf("\n") + 1 : range.start, end };
 }
 
-/** One item as its own text at this indent: its comments inside, never the ones before it. */
-function pairText(pair: Pair, indent: number): string {
+/** The widest a line of a lookup the graph writes gets before it becomes a block. */
+const LINE_WIDTH = 100;
+/** The keys whose values are queries, written as a block when longer than a line. */
+const QUERY_KEYS = new Set(["lookup", "fallback"]);
+const PLACEHOLDER = (i: number) => `PROBEOWL_VALUE_${i}`;
+
+/**
+ * One item as its own text at this indent: its comments inside, never the ones before it. A value
+ * read from the file is written as it was there, line breaks and block style included; a query the
+ * graph wrote that doesn't fit on a line is written as a block, never collapsed onto one.
+ */
+function pairText(pair: Pair, indent: number, original: string): string {
   const piece = new Document(new YAMLMap());
-  const copy = new Pair(isScalar(pair.key) ? new Scalar(pair.key.value) : pair.key, pair.value);
+  const copy = new Pair(isScalar(pair.key) ? new Scalar(pair.key.value) : pair.key, isNodeLike(pair.value) ? pair.value.clone() : pair.value);
   (piece.contents as YAMLMap).items.push(copy);
+  // Values with their own text are swapped for placeholders, and their text put back after.
+  const values: ((indent: number) => string)[] = [];
+  visit(piece, {
+    Pair: (_, item) => {
+      const value = item.value;
+      if (!isScalar(item.key) || !(isScalar(value) || ((isMap(value) || isSeq(value)) && value.flow))) return;
+      const own = valueText(original, item, value);
+      if (own === undefined) return;
+      values.push(own);
+      item.value = new Scalar(PLACEHOLDER(values.length - 1));
+      return visit.SKIP;
+    },
+  });
   const pad = " ".repeat(indent);
   return piece
     .toString({ lineWidth: 0 })
     // As the examples write them: { a: 1 } for a map, but [a, b] for a list.
     .replace(/: \[ ([^[\]\n]*) \]$/gm, ": [$1]")
+    .replace(/^( *)(.*: )PROBEOWL_VALUE_(\d+)$/gm, (_, lead: string, key: string, i: string) => `${lead}${key}${values[Number(i)]?.(lead.length) ?? ""}`)
     .trimEnd()
     .split("\n")
     .map((line, i) => (i === 0 || line === "" ? `${pad}${line}`.trimEnd() : `${pad}${line}`))
     .join("\n");
+}
+
+const isNodeLike = (value: unknown): value is Scalar | YAMLMap => isScalar(value) || isMap(value) || isSeq(value);
+
+/**
+ * A value's own text, given the indent of its key: as written in the file, when it was read from
+ * it, or as a block, when it is a query the graph wrote that doesn't fit on one line. Otherwise
+ * undefined, and the value is written as YAML writes it.
+ */
+function valueText(original: string, pair: Pair, value: Scalar | YAMLMap | YAMLSeq): ((indent: number) => string) | undefined {
+  const key = isScalar(pair.key) ? pair.key : undefined;
+  // A node keeps its place in the file when changed inside, such as an identifier's flow map: only
+  // one that is still as it was there is written from there.
+  if (value.range && key?.range && same(toJS(value), toJS(nodesOf(original).get(value.range[0])))) {
+    // Read from the file: the same text, its lines moved to the new indent.
+    let end = value.range[1];
+    while (end > value.range[0] && /\s/.test(original.charAt(end - 1))) end -= 1;
+    const source = original.slice(value.range[0], end).replace(/\r\n/g, "\n");
+    const was = key.range[0] - (original.lastIndexOf("\n", key.range[0] - 1) + 1);
+    return (indent) => source.split("\n").map((line, i) => (i === 0 || line.trim() === "" ? line : reindent(line, indent - was))).join("\n");
+  }
+  if (!isScalar(value) || typeof value.value !== "string" || !QUERY_KEYS.has(String(key?.value))) return undefined;
+  const query = value.value.trim();
+  const block = value.type === Scalar.BLOCK_LITERAL || value.type === Scalar.BLOCK_FOLDED;
+  return (indent) => {
+    if (!block && !query.includes("\n") && indent + String(key?.value).length + 2 + query.length <= LINE_WIDTH) return query;
+    const inner = " ".repeat(indent + 2);
+    const header = value.type === Scalar.BLOCK_LITERAL ? "|" : ">";
+    return [header, ...queryLines(query, LINE_WIDTH - inner.length).map((line) => inner + line)].join("\n");
+  };
+}
+
+/** The value nodes of a file, by where each starts: the last file's, kept, since a save asks often. */
+let parsed: { text: string; nodes: Map<number, unknown> } | undefined;
+function nodesOf(original: string): Map<number, unknown> {
+  if (parsed?.text !== original) {
+    const nodes = new Map<number, unknown>();
+    visit(parseDocument(original), { Pair: (_, pair) => void (isNodeLike(pair.value) && pair.value.range && nodes.set(pair.value.range[0], pair.value)) });
+    parsed = { text: original, nodes };
+  }
+  return parsed.nodes;
+}
+
+const reindent = (line: string, by: number) => (by >= 0 ? " ".repeat(by) + line : line.slice(Math.min(-by, line.length - line.trimStart().length)));
+
+/**
+ * A query as the examples write one in a block: FROM on its own line, each line wrapped between
+ * words to fit. Folded (>), the lines read back as the query with single spaces, as it was.
+ */
+function queryLines(query: string, width: number): string[] {
+  const lines: string[] = [];
+  for (const clause of query.split(/\s+(?=FROM\s)/i)) {
+    let line = "";
+    for (const word of clause.split(/\s+/)) {
+      if (line && line.length + 1 + word.length > width) {
+        lines.push(line);
+        line = word;
+      } else line = line ? `${line} ${word}` : word;
+    }
+    if (line) lines.push(line);
+  }
+  return lines;
 }
