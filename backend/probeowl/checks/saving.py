@@ -8,8 +8,9 @@ audited with its actor.
 
 import getpass
 import hashlib
-from collections.abc import Callable
-from dataclasses import dataclass, replace
+import uuid
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from pydantic import JsonValue
@@ -47,11 +48,12 @@ class SavedProbe:
 
 @dataclass(frozen=True)
 class SavedEntity:
-    """An entity's change to its file, new or existing, and the checks it passed."""
+    """An entity's change to its file, each probe's sent with it, and the checks they passed."""
 
     change: Change
     report: SaveCheckReport
-    base: str
+    base: str  # the entity file's hash, or one covering every file
+    probe_changes: list[Change] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -152,6 +154,13 @@ class ProbeWrites:
                 {"probe": f"name it {name}; a probe cannot be renamed by saving"},
             )
         entity = parse_entity(entity_text) if entity_text else None
+
+        def audit(changes: list[Change], unchecked: list[str]) -> None:
+            events = [_probe_event(probe, changes[0], app)]
+            if entity is not None:
+                events.append(_entity_event(entity, changes[1], app))
+            self._audit_files(application, environment, events, unchecked)
+
         with self._folder.lock:
             files = [self._file(app, "probe", probe.probe, PROBES_FOLDER, app.probe_paths, text)]
             if entity is not None and entity_text:
@@ -161,19 +170,11 @@ class ProbeWrites:
                     )
                 )
             written = self._preview_or_write(
-                app,
-                environment,
-                files,
-                report,
-                base,
-                without_plan_check,
-                lambda changes, unchecked: self._audit(
-                    application, environment, probe, entity, changes, app, unchecked
-                ),
+                app, environment, files, report, base, without_plan_check, audit
             )
-            if written.unchecked is None:
-                return _saved(written.changes, report, written.token)
-            self._remember(application, probe, entity, files)
+            if written.unchecked is not None:
+                entity_file = files[1][0] if entity is not None else None
+                self._remember(application, entity, entity_file, [(probe, files[0])])
         return _saved(written.changes, report, written.token)
 
     def save_entity(
@@ -184,16 +185,18 @@ class ProbeWrites:
         environment: str,
         base: str | None,
         without_plan_check: bool = False,
+        probe_texts: Mapping[str, str] | None = None,
     ) -> SavedEntity:
-        """An entity saved on its own: without base, the change; with its preview's, written.
+        """An entity saved without a probe open: without base, the change; with its base, written.
 
         Under the same rules as a probe's save. An entity that exists is checked with each of its
-        probes, so a change that would break one is refused and never written.
+        probes, so a change that would break one is refused and never written. probe_texts: probes
+        of the entity fixed in the same change, by name; every file is written or none is (#174).
         """
         app = self._saving_into(application, environment)
         plans = KillSwitches(self._store, self._workspace).guarded(application, self._plans)
         columns = imported_types(self._store, self._workspace, application)
-        report = check_entity(app, text, environment, plans, columns)
+        report = check_entity(app, text, environment, plans, columns, probe_texts)
         refuse_failures(report)
         entity = parse_entity(text)
         if entity.entity != name:
@@ -201,37 +204,31 @@ class ProbeWrites:
                 f"the YAML is for entity {entity.entity}, not {name}",
                 {"entity": f"name it {name}; an entity cannot be renamed by saving"},
             )
-        created = name not in app.entity_paths
+        probes = _sent_probes(app, name, probe_texts or {})
 
         def audit(changes: list[Change], unchecked: list[str]) -> None:
-            change = changes[0]
-            details: dict[str, JsonValue] = {
-                "path": change.path,
-                "entity": name,
-                "created": created,
-                "base": change.base,
-                "after": change.after,
-            }
-            if unchecked:
-                details |= {"saved_without_plan_check": True, "plans_not_run": list(unchecked)}
-            self._append(
-                "entity_created" if created else "entity_saved", application, environment, details
+            self._audit_files(
+                application,
+                environment,
+                [_entity_event(entity, changes[0], app)]
+                + [_probe_event(p, c, app) for p, c in zip(probes, changes[1:], strict=True)],
+                unchecked,
             )
 
         with self._folder.lock:
             files = [self._file(app, "entity", name, ENTITIES_FOLDER, app.entity_paths, text)]
+            sent = probe_texts or {}
+            files += [
+                self._file(app, "probe", p.probe, PROBES_FOLDER, app.probe_paths, sent[p.probe])
+                for p in probes
+            ]
             written = self._preview_or_write(
                 app, environment, files, report, base, without_plan_check, audit
             )
-            if written.unchecked is None:
-                return SavedEntity(written.changes[0], report, written.token)
-            current = self._applications[application]
-            self._applications[application] = replace(
-                current,
-                entities={**current.entities, name: entity},
-                entity_paths={**current.entity_paths, name: self._folder.resolve(files[0][0])},
-            )
-        return SavedEntity(written.changes[0], report, written.token)
+            if written.unchecked is not None:
+                sent_files = list(zip(probes, files[1:], strict=True))
+                self._remember(application, entity, files[0][0], sent_files)
+        return SavedEntity(written.changes[0], report, written.token, written.changes[1:])
 
     def _saving_into(self, application: str, environment: str) -> LoadedApplication:
         app = self._applications.get(application)
@@ -318,70 +315,110 @@ class ProbeWrites:
     def _remember(
         self,
         application: str,
-        probe: Probe,
         entity: Entity | None,
-        files: list[tuple[str, str]],
+        entity_file: str | None,
+        probes: list[tuple[Probe, tuple[str, str]]],
     ) -> None:
+        # What was written is served at once, without a reload.
         current = self._applications[application]
-        probe_path = self._folder.resolve(files[0][0])
         updated = replace(
             current,
-            probes={**current.probes, probe.probe: probe},
-            probe_paths={**current.probe_paths, probe.probe: probe_path},
+            probes={**current.probes, **{p.probe: p for p, _ in probes}},
+            probe_paths={
+                **current.probe_paths,
+                **{p.probe: self._folder.resolve(relative) for p, (relative, _) in probes},
+            },
         )
-        if entity is not None:
+        if entity is not None and entity_file is not None:
             updated = replace(
                 updated,
                 entities={**current.entities, entity.entity: entity},
                 entity_paths={
                     **current.entity_paths,
-                    entity.entity: self._folder.resolve(files[1][0]),
+                    entity.entity: self._folder.resolve(entity_file),
                 },
             )
         self._applications[application] = updated
 
-    def _audit(
+    def _audit_files(
         self,
         application: str,
         environment: str,
-        probe: Probe,
-        entity: Entity | None,
-        changes: list[Change],
-        before: LoadedApplication,
+        events: list[tuple[str, dict[str, JsonValue]]],
         unchecked: list[str],
     ) -> None:
-        change = changes[0]
-        details: dict[str, JsonValue] = {
-            "path": change.path,
-            "probe": probe.probe,
-            "created": probe.probe not in before.probe_paths,
-            "base": change.base,
-            "after": change.after,
-        }
-        if entity is not None:
-            details |= {
-                "entity": entity.entity,
-                "entity_path": changes[1].path,
-                "entity_created": entity.entity not in before.entity_paths,
-                "entity_base": changes[1].base,
-                "entity_after": changes[1].after,
-            }
+        """One event per file written, in one transaction, linked by one change id (#174)."""
+        change_id = uuid.uuid4().hex
+        extra: dict[str, JsonValue] = {"change_id": change_id}
         if unchecked:
-            details |= {"saved_without_plan_check": True, "plans_not_run": list(unchecked)}
-        self._append("probe_saved", application, environment, details)
-
-    def _append(
-        self, action: str, application: str, environment: str, details: dict[str, JsonValue]
-    ) -> None:
-        event = AuditEvent(
-            action=action,
-            actor=self._actor,
-            application=application,
-            environment=environment,
-            details=details,
-        )
+            extra |= {"saved_without_plan_check": True, "plans_not_run": list(unchecked)}
         with self._store.begin() as conn:
-            append_event(conn, self._workspace, event)
+            for action, details in events:
+                event = AuditEvent(
+                    action=action,
+                    actor=self._actor,
+                    application=application,
+                    environment=environment,
+                    details=details | extra,
+                )
+                append_event(conn, self._workspace, event)
+
+
+def _probe_event(
+    probe: Probe, change: Change, before: LoadedApplication
+) -> tuple[str, dict[str, JsonValue]]:
+    # The hashes before and after, never the YAML: the audit holds no lookups or data.
+    created = probe.probe not in before.probe_paths
+    details: dict[str, JsonValue] = {
+        "path": change.path,
+        "probe": probe.probe,
+        "created": created,
+        "base": change.base,
+        "after": change.after,
+    }
+    return "probe_saved", details
+
+
+def _entity_event(
+    entity: Entity, change: Change, before: LoadedApplication
+) -> tuple[str, dict[str, JsonValue]]:
+    created = entity.entity not in before.entity_paths
+    details: dict[str, JsonValue] = {
+        "path": change.path,
+        "entity": entity.entity,
+        "created": created,
+        "base": change.base,
+        "after": change.after,
+    }
+    return ("entity_created" if created else "entity_saved"), details
+
+
+def _sent_probes(app: LoadedApplication, entity: str, texts: Mapping[str, str]) -> list[Probe]:
+    """The probes sent with an entity, in name order; RequestError for one it can't take.
+
+    Each must exist already and stay this entity's: the change fixes probes the entity would
+    break, so a new probe, a renamed one or one of another entity is saved on its own.
+    """
+    probes = []
+    for name, text in sorted(texts.items()):
+        probe = parse_draft(text)
+        if probe.probe != name:
+            raise RequestError(
+                f"the YAML sent as probe {name} is for probe {probe.probe}",
+                {f"probes.{name}": f"name it {name}; a probe cannot be renamed by saving"},
+            )
+        if name not in app.probe_paths:
+            raise RequestError(
+                f"{app.application.application} has no probe {name} to save with entity {entity}",
+                {f"probes.{name}": "save a new probe on its own, once the entity is saved"},
+            )
+        if probe.entity != entity:
+            raise RequestError(
+                f"probe {name} is for entity {probe.entity}, not {entity}",
+                {f"probes.{name}": f"only probes of {entity} are saved with it"},
+            )
+        probes.append(probe)
+    return probes
 
 
 def _token(changes: list[Change]) -> str:

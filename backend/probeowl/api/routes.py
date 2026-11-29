@@ -147,11 +147,25 @@ def save_entity(application: str, entity: str, body: SaveEntity, http: Request) 
     probe. An entity failing a save check is a 422 and is never written; 409 if the file
     changed in between. A new entity gets its own file in its application's entities folder.
     Never commits or pushes; audited.
+
+    With `probes`, the probes of the entity it would break are saved with it, as one change:
+    each is checked against the new entity as sent, the others as they are. One `base` covers
+    every file, every file is written or none is, and each file is audited with one change id.
     """
     saved = _writes(http).save_entity(
-        application, entity, body.entity, body.environment, body.base, body.save_without_plan_check
+        application,
+        entity,
+        body.entity,
+        body.environment,
+        body.base,
+        body.save_without_plan_check,
+        body.probes,
     )
-    return EntityChange(**(asdict(saved.change) | {"base": saved.base}), report=saved.report)
+    return EntityChange(
+        **(asdict(saved.change) | {"base": saved.base}),
+        report=saved.report,
+        probe_changes=[CatalogChange(**asdict(c)) for c in saved.probe_changes],
+    )
 
 
 @router.get("/applications/{application}/probes", tags=["probes"], responses=_problems(404))

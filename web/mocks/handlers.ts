@@ -552,13 +552,26 @@ export const handlers = [
     const report = { ...passingReport(null), entity };
     // As the backend: an entity that exists is previewed against its file's hash (#161).
     const exists = entitiesOf(application).some((e) => e.entity === entity);
+    const written = body.base !== undefined && body.base !== null;
+    // Probes fixed in the same change (#174): each must exist and be this entity's.
+    const sent = Object.entries(body.probes ?? {}).sort(([a], [b]) => a.localeCompare(b));
+    const known = application === "wallet" ? walletProbes : application === "card_access" ? cardAccessProbes : [];
+    const unknown = sent.find(([name]) => !known.some((p) => p.name === name && p.entity === entity));
+    if (unknown) return problem(422, "Unprocessable Content", `${application} has no probe ${unknown[0]} to save with entity ${entity}`);
+    const diffOf = (file: string, text: string) => `--- a/${file}\n+++ b/${file}\n@@ -0,0 +1 @@\n${text.split("\n").map((l) => `+${l}`).join("\n")}`;
+    const probeChanges = sent.map(([name, text]) => {
+      const file = `${application.replace(/_/g, "-")}/probes/${name}.yaml`;
+      return { path: file, diff: diffOf(file, text), base: `sha256:mock-probe-${name}`, after: `sha256:mock-probe-${name}-after`, written };
+    });
     return json({
       path,
-      diff: `--- a/${path}\n+++ b/${path}\n@@ -0,0 +1 @@\n${body.entity.split("\n").map((l) => `+${l}`).join("\n")}`,
-      base: exists ? `sha256:mock-entity-${entity}` : "absent",
+      diff: diffOf(path, body.entity),
+      // With probes, one base covers every file, as the backend's does.
+      base: sent.length > 0 ? `sha256:mock-change-${entity}` : exists ? `sha256:mock-entity-${entity}` : "absent",
       after: "sha256:mock-entity-after",
-      written: body.base !== undefined && body.base !== null,
+      written,
       report,
+      probe_changes: probeChanges,
     });
   }),
 

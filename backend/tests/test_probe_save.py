@@ -66,9 +66,9 @@ class Folder:
         runs = RunService(self.applications, self.store, opener=opener, actor_name="s.khan")
         self.api = local_client(create_app(runs, plans=self.plans, probes=writes))
 
-    def events(self) -> list[Any]:
+    def events(self, action: str = "probe_saved") -> list[Any]:
         with self.store.connect() as conn:
-            return [e for e in list_events(conn, LOCAL_WORKSPACE) if e.action == "probe_saved"]
+            return [e for e in list_events(conn, LOCAL_WORKSPACE) if e.action == action]
 
     def save(self, text: str, base: str | None = None, url: str = URL, env: str = "prod") -> Any:
         body = {"probe": text, "environment": env} | ({"base": base} if base else {})
@@ -109,6 +109,7 @@ def test_with_the_preview_base_exactly_that_change_is_written_and_audited(folder
     assert check_folder(folder.root).findings == []
     [event] = folder.events()
     assert (event.actor.name, event.application, event.environment) == ("s.khan", "wallet", "prod")
+    assert len(event.details.pop("change_id")) == 32  # links the files of one change (#174)
     assert event.details == {
         "path": "wallet/probes/topup_completed.yaml",
         "probe": "topup_completed",

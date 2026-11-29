@@ -278,16 +278,27 @@ class SaveProbe(ProbeOwlModel):
 
 
 class SaveEntity(ProbeOwlModel):
-    """An entity, new or existing, to save alone. Without base: preview it. With it: write it."""
+    """An entity, new or existing, to save: alone, or with probes it would otherwise break.
+
+    Without base: preview it. With it: write it.
+    """
 
     entity: str = Field(min_length=1, description="The entity's YAML.")
+    probes: dict[Name, str] = Field(
+        default_factory=dict,
+        description=(
+            "Probes of this entity edited with it, by name: each one's YAML, as in the editor. "
+            "Each must already exist; every file is written or none is. Probes not sent are "
+            "checked as they are."
+        ),
+    )
     environment: Name = Field(description="Where plans are read for the index checks.")
     base: str | None = Field(
         default=None,
         description=(
             "The base of the preview being confirmed. Omitted: nothing is written and the "
-            "change is returned. Given: written only if the file and the change are still as "
-            "they were then."
+            "change is returned. Given: written only if every file and every change are still "
+            "as they were then."
         ),
     )
     save_without_plan_check: bool = Field(
@@ -300,9 +311,16 @@ class SaveEntity(ProbeOwlModel):
 
 
 class EntityChange(CatalogChange):
-    """An entity's YAML file, new or existing, and the save checks it passed."""
+    """An entity's YAML file, new or existing, and the save checks it passed.
+
+    With probes, `base` covers every file and every change, and is what to confirm with.
+    """
 
     report: SaveCheckReport
+    probe_changes: list[CatalogChange] = Field(
+        default_factory=list,
+        description="Each probe's change, in the order of their names, when probes were sent.",
+    )
 
 
 class ProbeChange(CatalogChange):

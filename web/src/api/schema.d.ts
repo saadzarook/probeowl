@@ -115,6 +115,10 @@ export interface paths {
          *     probe. An entity failing a save check is a 422 and is never written; 409 if the file
          *     changed in between. A new entity gets its own file in its application's entities folder.
          *     Never commits or pushes; audited.
+         *
+         *     With `probes`, the probes of the entity it would break are saved with it, as one change:
+         *     each is checked against the new entity as sent, the others as they are. One `base` covers
+         *     every file, every file is written or none is, and each file is audited with one change id.
          */
         put: operations["save_entity"];
         post?: never;
@@ -1669,6 +1673,8 @@ export interface components {
         /**
          * EntityChange
          * @description An entity's YAML file, new or existing, and the save checks it passed.
+         *
+         *     With probes, `base` covers every file and every change, and is what to confirm with.
          */
         EntityChange: {
             /**
@@ -1694,6 +1700,11 @@ export interface components {
             /** Written */
             written: boolean;
             report: components["schemas"]["SaveCheckReport"];
+            /**
+             * Probe Changes
+             * @description Each probe's change, in the order of their names, when probes were sent.
+             */
+            probe_changes?: components["schemas"]["CatalogChange"][];
         };
         /**
          * EnvironmentDraft
@@ -3081,7 +3092,9 @@ export interface components {
         };
         /**
          * SaveEntity
-         * @description An entity, new or existing, to save alone. Without base: preview it. With it: write it.
+         * @description An entity, new or existing, to save: alone, or with probes it would otherwise break.
+         *
+         *     Without base: preview it. With it: write it.
          */
         SaveEntity: {
             /**
@@ -3090,13 +3103,20 @@ export interface components {
              */
             entity: string;
             /**
+             * Probes
+             * @description Probes of this entity edited with it, by name: each one's YAML, as in the editor. Each must already exist; every file is written or none is. Probes not sent are checked as they are.
+             */
+            probes?: {
+                [key: string]: string;
+            };
+            /**
              * Environment
              * @description Where plans are read for the index checks.
              */
             environment: string;
             /**
              * Base
-             * @description The base of the preview being confirmed. Omitted: nothing is written and the change is returned. Given: written only if the file and the change are still as they were then.
+             * @description The base of the preview being confirmed. Omitted: nothing is written and the change is returned. Given: written only if every file and every change are still as they were then.
              */
             base?: string | null;
             /**

@@ -13,8 +13,20 @@ v0.2 phase (a) first-run setup and Add connection, v0.3 phase (b) the entity gra
 v0.4 phase (c) blocks and probe by example, v0.5 phase (d) templates and New runbook.
 See docs/implementation-plan.md, Releases. -->
 
+### Added
+
+- An entity can be saved with every probe it would break, as one change: `PUT
+  /api/applications/{application}/entities/{entity}` takes `probes`, each probe's YAML by name. The
+  preview shows every file's diff and one report, in which each probe is checked against the new
+  entity; one `base` covers every file, and every file is written or none is.
+
 ### Changed
 
+- Saving several files as one change records one audit event per file, `entity_saved` or
+  `entity_created` and `probe_saved`, each with its own path and hashes and all with the same
+  `change_id`. A probe saved with its entity was one `probe_saved` event carrying both files'
+  hashes (`entity_path`, `entity_base`, `entity_after`, `entity_created`); those fields are gone.
+  Every save event now has a `change_id`.
 - A REST location shows only the fields it exposes. Every other field of an API's answer is now
   masked, for existing entities too, where before only the fields in `mask` were. An API answers with
   whatever it has, such as a customer's details, and nobody knows its fields before the first lookup.
