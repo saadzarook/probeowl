@@ -27,13 +27,13 @@ export function ValidateOnSample({ application, entity, probe, environment }: Va
   }
   const state: State = { value: sample.value };
   return (
-    <p>
+    <div className="flex flex-col items-start gap-2">
       <Link className={buttonClass()} to={`/validate?entity=${encodeURIComponent(entity)}&probe=${encodeURIComponent(probe)}`} state={state}>
         Validate on the sample
-      </Link>{" "}
-      <span className="hint">
+      </Link>
+      <p className="hint m-0">
         {sample.value}, the subject {entity} was built against. Nothing runs until you press Validate.
-      </span>
-    </p>
+      </p>
+    </div>
   );
 }

@@ -95,3 +95,23 @@ test("an entity written in the graph keeps its sample for the session", async ({
   await expect(page.getByRole("status", { name: "Entity created" })).toBeVisible();
   expect(await page.evaluate(() => sessionStorage.getItem("probeowl:entity-sample:card_access:visitor_profile"))).toBe(JSON.stringify({ value: "VP00012931", environment: "uat" }));
 });
+
+const SHOTS = process.env["SHOTS"];
+for (const theme of ["light", "dark"] as const) {
+  for (const width of [1440, 390]) {
+    test(`Validate on the sample at ${width}, ${theme}: axe clean, nothing scrolls sideways`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width, height: 900 });
+      await withSample(page, "uat");
+      const dialog = await saveProbe(page, "uat");
+      await expect(dialog.getByRole("link", { name: "Validate on the sample" })).toBeVisible();
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/saved-${theme}-${width}.png` });
+      await dialog.getByRole("link", { name: "Validate on the sample" }).click();
+      await expect(page.getByRole("form", { name: "Validate" }).getByLabel("Any ID")).toHaveValue("tp_91f2c7");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+      expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/validate-${theme}-${width}.png`, fullPage: true });
+    });
+  }
+}
