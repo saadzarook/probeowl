@@ -121,7 +121,14 @@ p { margin: 0; }
 section.s { padding-block: 88px 0; }
 .s-head { display: grid; gap: 14px; margin-bottom: 40px; }
 
-/* New in 0.2: one compact band, three short items in the steps' rules */
+/* New in 0.3: one compact band, the graph as it looks, three short items in the steps' rules */
+.new-shot { margin: 0 0 28px; border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.new-shot img { display: block; width: 100%; height: auto; }
+.new-shot figcaption { padding: 10px 14px; color: var(--fg-quiet); font-size: 14px; border-top: 1px solid var(--rule); }
+.shot-dark { display: none !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .shot-light { display: none !important; } :root:not([data-theme="light"]) .shot-dark { display: block !important; } }
+:root[data-theme="dark"] .shot-light { display: none !important; }
+:root[data-theme="dark"] .shot-dark { display: block !important; }
 section.new { padding-block: 56px 0; }
 .new-head { display: grid; gap: 10px; margin-bottom: 24px; }
 .new-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
@@ -391,7 +398,7 @@ footer { margin-top: 96px; border-top: 1px solid var(--rule); }
           </div>
           <a class="btn btn-amber" href="./guide/">Read the guide</a>
         </div>
-        <p class="meta"><a href="https://github.com/saadzarook/probeowl/releases/tag/v0.2.4">v0.2.4 pre-release</a> · <a href="#new">what’s new</a> · Apache 2.0 · runs on your machine</p>
+        <p class="meta"><a href="https://github.com/saadzarook/probeowl/releases/tag/v0.3.0">v0.3.0 pre-release</a> · <a href="#new">what’s new</a> · Apache 2.0 · runs on your machine</p>
       </div>
 
       <figure class="term" style="margin:0" aria-label="A ProbeOwl run in the terminal">
@@ -418,16 +425,22 @@ footer { margin-top: 96px; border-top: 1px solid var(--rule); }
 
   <section class="s new" id="new" aria-labelledby="new-h">
     <div class="new-head">
-      <p class="eyebrow">New in 0.2</p>
-      <h2 id="new-h">Set up in the browser.</h2>
+      <p class="eyebrow">New in 0.3</p>
+      <h2 id="new-h">Build an entity on a real record.</h2>
     </div>
+    <figure class="new-shot">
+      <img class="shot-light" src="images/entity-graph-light.png" width="751" height="481" alt="The entity graph for a top-up, built against the sample tp_91f2c7: the Top-up record leads to Provider payment, Webhook deliveries and Ledger entries. Three are Found; Webhook deliveries is Missing.">
+      <img class="shot-dark" src="images/entity-graph-dark.png" width="751" height="481" alt="The same entity graph in the dark theme.">
+      <figcaption>A top-up built against one real ID. The webhook that never arrived shows as Missing before a single check is written.</figcaption>
+    </figure>
     <ul class="new-list">
-      <li><h3>Setup and Add connection</h3><p><code>owl serve</code> opens first-run setup: the application, its environments, then its first connection. Test it, save it, and the password goes straight to your system keychain, never to a file.</p></li>
-      <li><h3>Search with <kbd>Ctrl</kbd>+<kbd>K</kbd></h3><p>Applications, entities, probes, connectors, runbooks, tables, runs and the guide, from the keyboard. A masked value shows as <code>[masked]</code> and never matches.</p></li>
-      <li><h3>Drafting with an AI assistant</h3><p><code>owl mcp</code> lets an assistant draft a probe and check it. Drafts only: no tool writes a file, returns data or a secret, or touches Production. You paste it in.</p></li>
+      <li><h3>The entity graph</h3><p>Pick a table and give one real ID. Each place the record’s data lives is a box with its outcome on that ID, Found, Missing or Blocked, looked up as you build, outside Production, through every guard.</p></li>
+      <li><h3>Follow a key</h3><p>ProbeOwl offers the tables and APIs that share a key with the box you’ve selected, and says why. A missing label or link shows on its box as a fix, written to the catalog after a preview.</p></li>
+      <li><h3>Validate on the sample</h3><p>Save a probe and run it on the same ID in one step, with a reason, and a reference in Production. A newcomer reaches a first Validate in 42 actions, down from 50 in 0.2.2 and 61 in 0.1.0.</p></li>
     </ul>
     <p class="new-note"><strong>Security fix in 0.2.4:</strong> a REST lookup whose key is masked kept that key in the request line of its evidence. Update if a REST lookup’s key is masked, then run <code>owl store mask-pii</code>. <a href="https://github.com/saadzarook/probeowl/security/advisories/GHSA-wwhv-83mx-34v4">Advisory</a></p>
     <p class="new-note"><strong>Security fix in 0.2.3:</strong> a REST lookup’s path could leave its connector’s base URL. Update if you use a REST connector. <a href="https://github.com/saadzarook/probeowl/security/advisories/GHSA-wx48-24m4-7gww">Advisory</a></p>
+    <p class="new-note">New in 0.2: set up in the browser. <code>owl serve</code> opens first-run setup and Add connection, with the password going straight to your system keychain; <kbd>Ctrl</kbd>+<kbd>K</kbd> searches everything; and <code>owl mcp</code> lets an AI assistant draft a probe for you to check and paste.</p>
     <p class="new-note">New in 0.2.2: a new look on every screen. In a narrow window or on a phone the sidebar becomes a Menu and tables become cards, dark mode follows your system setting, and <code>owl serve</code> no longer allows inline styles: each page gets a nonce of its own.</p>
     <p class="new-note">New in 0.2.1: a run whose data couldn’t be read is <strong>Not checked</strong>, not Failed, and <code>owl validate</code> and <code>owl inspect</code> exit 0, 1 or 2, so update scripts that check exit codes. The audit can be read, on the Audit screen and with <code>owl audit</code>. And the fixes from newcomers’ first runs are in.</p>
     <p class="new-note">Also in 0.2.0: a security fix for v0.1. Runs of an entity whose key is personal data are now stored and shown masked; if you used v0.1 with one, run <code>owl store mask-pii</code>. <a href="https://github.com/saadzarook/probeowl/blob/main/CHANGELOG.md">Changelog</a></p>
@@ -534,12 +547,12 @@ footer { margin-top: 96px; border-top: 1px solid var(--rule); }
     <div class="outcomes">
       <div class="oc"><span class="pill p-found">Found</span><p>The record is there, with its rows as evidence.</p></div>
       <div class="oc"><span class="pill p-missing">Missing</span><p>ProbeOwl looked, and there is no such record.</p></div>
-      <div class="oc"><span class="pill p-waiting">Waiting</span><p>Not there yet, within the time the flow is allowed to take. Defined, not yet reported in 0.2.</p></div>
+      <div class="oc"><span class="pill p-waiting">Waiting</span><p>Not there yet, within the time the flow is allowed to take. Defined, not yet reported in 0.3.</p></div>
       <div class="oc"><span class="pill p-waiting">Stale</span><p>The replica is too far behind to trust a Missing.</p></div>
       <div class="oc"><span class="pill p-blocked">Blocked</span><p>A key it needed was empty, so it couldn’t look.</p></div>
       <div class="oc"><span class="pill p-blocked">Ambiguous</span><p>More records than expected, or an identifier that matched several subjects. Pick one.</p></div>
       <div class="oc"><span class="pill p-missing">Error</span><p>The read itself failed. The reason names no host or login.</p></div>
-      <div class="oc"><span class="pill p-blocked">Not configured</span><p>A connector has no binding in this environment. For now, the run is refused before it starts.</p></div>
+      <div class="oc"><span class="pill p-blocked">Not configured</span><p>A connector has no binding in this environment. Outside Production its checks are not applicable and the run goes on; in Production the run is refused.</p></div>
     </div>
     <div class="callout">
       <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="var(--amber)" stroke-width="2"><path d="M12 3 2 20h20L12 3z"></path><path d="M12 10v4M12 17.5v.5"></path></svg>
@@ -739,7 +752,7 @@ footer { margin-top: 96px; border-top: 1px solid var(--rule); }
     <div class="faq">
       <details><summary>Why not just give people read-only database access?</summary><p>A read-only login stops writes. It doesn’t stop a full scan on a busy database, a long lock wait, or a customer’s email ending up in a screenshot, and everyone still has to learn where each record lives and how the keys join. ProbeOwl gives anyone the same reviewed check, with guards, masking and an audit around every read.</p></details>
       <details><summary>We already have observability.</summary><p>Keep it. It shows how a request behaved: the calls, the timings, the errors. ProbeOwl reads what the flow left in each database and API and checks that it’s right. A trace can be green while the ledger never got its two entries.</p></details>
-      <details><summary>Probes are work, and they rot when schemas change.</summary><p>Partly true: someone who knows the system writes each probe once. ProbeOwl helps keep them honest. The Tables screen flags drift when a schema changes, <code>owl check</code> can run on every change in review, and save checks read query plans before a probe is saved. Each release also makes setup cheaper: 0.2 moved first-run setup into the browser, and later releases are planned to add a visual builder and probe by example.</p></details>
+      <details><summary>Probes are work, and they rot when schemas change.</summary><p>Partly true: someone who knows the system writes each probe once. ProbeOwl helps keep them honest. The Tables screen flags drift when a schema changes, <code>owl check</code> can run on every change in review, and save checks read query plans before a probe is saved. Each release also makes setup cheaper: 0.2 moved first-run setup into the browser, 0.3 added the entity graph, a visual builder checked against a real record, and 0.4 is planned to add blocks and probe by example.</p></details>
       <details><summary>Any access to Production is a risk.</summary><p>Agreed, which is why every lookup is a single SELECT against a replica, parsed and refused if it’s anything else, with row caps, timeouts and lock limits. Personal data is masked, Production needs a reason and a reference, the audit is append-only and a kill switch stops every read. The read-only login stays the last line of defence.</p></details>
       <details><summary>Shouldn’t our tests catch this?</summary><p>They should, and they catch a lot. But they run on data they set up. ProbeOwl checks real records in UAT, Staging and Production, where configuration, timing and other systems differ. Use both.</p></details>
       <details><summary>Is this a data quality tool?</summary><p>Not in the warehouse sense. Data quality tools test whole datasets and pipelines. ProbeOwl checks one subject at a time, across the live systems it touched, when someone asks. Scheduled health checks across an application are planned for later.</p></details>
@@ -775,19 +788,19 @@ footer { margin-top: 96px; border-top: 1px solid var(--rule); }
           <a href="https://github.com/saadzarook/probeowl/releases/tag/v0.2.4">0.2.4 release notes</a>
         </div>
       </li>
+      <li class="tl shipped">
+        <span class="marker" aria-hidden="true"><svg viewBox="0 0 16 16" width="12" height="12"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <div class="card">
+          <div class="tl-head"><span class="ver">v0.3</span><span class="chip chip-done">Shipped RELEASE_DATE</span></div>
+          <h3>The entity graph</h3>
+          <ul><li>Start from a table and a sample ID</li><li>Follow keys, see Found or Missing</li><li>Validate on the sample</li></ul>
+          <a href="https://github.com/saadzarook/probeowl/releases/tag/v0.3.0">Release notes</a>
+        </div>
+      </li>
       <li class="tl now">
         <span class="marker" aria-hidden="true"></span>
         <div class="card">
-          <div class="tl-head"><span class="ver">0.3</span><span class="chip chip-now">Next</span></div>
-          <h3>Visual entity builder</h3>
-          <ul><li>Start from a table and a sample ID</li><li>Follow keys, see Found or Missing</li></ul>
-          <a href="https://github.com/saadzarook/probeowl/milestone/3">Milestone</a>
-        </div>
-      </li>
-      <li class="tl planned">
-        <span class="marker" aria-hidden="true"></span>
-        <div class="card">
-          <div class="tl-head"><span class="ver">0.4</span><span class="chip">Planned</span></div>
+          <div class="tl-head"><span class="ver">0.4</span><span class="chip chip-now">Next</span></div>
           <h3>Blocks and probe by example</h3>
           <ul><li>Checks as sentences, not typing</li><li>Checks proposed from healthy records</li></ul>
           <a href="https://github.com/saadzarook/probeowl/milestone/4">Milestone</a>
@@ -809,14 +822,14 @@ footer { margin-top: 96px; border-top: 1px solid var(--rule); }
       <p class="m-head">Actions</p>
       <div class="bar"><span class="lbl">v0.1 measured</span><span class="track"><span class="fill" style="--w:100%"></span></span><span class="n">61</span></div>
       <div class="bar"><span class="lbl">v0.2.2 measured</span><span class="track"><span class="fill" style="--w:82%"></span></span><span class="n">50</span></div>
-      <div class="bar"><span class="lbl">0.3 target</span><span class="track"><span class="fill target" style="--w:69%"></span></span><span class="n">~42</span></div>
+      <div class="bar"><span class="lbl">v0.3.0 measured</span><span class="track"><span class="fill" style="--w:69%"></span></span><span class="n">42</span></div>
       <div class="bar"><span class="lbl">0.4 target</span><span class="track"><span class="fill target" style="--w:49%"></span></span><span class="n">≤30</span></div>
       <p class="m-head">Characters typed</p>
       <div class="bar"><span class="lbl">v0.1 measured</span><span class="track"><span class="fill" style="--w:100%"></span></span><span class="n">366</span></div>
       <div class="bar"><span class="lbl">v0.2.2 measured</span><span class="track"><span class="fill" style="--w:72%"></span></span><span class="n">264</span></div>
-      <div class="bar"><span class="lbl">0.3 target</span><span class="track"><span class="fill target" style="--w:66%"></span></span><span class="n">~240</span></div>
+      <div class="bar"><span class="lbl">v0.3.0 measured</span><span class="track"><span class="fill" style="--w:68%"></span></span><span class="n">249</span></div>
       <div class="bar"><span class="lbl">0.4 target</span><span class="track"><span class="fill target" style="--w:33%"></span></span><span class="n">≤120</span></div>
-      <p class="note">Every command, answer, click and field a newcomer needs, from installing ProbeOwl to a first Validate on the card example. v0.1.0 and v0.2.2 are measured, counted the same way by a scripted run on each release wheel: 50 actions is one more than v0.2.0, one confirm step added in 0.2.1, and 0.2.2’s new look kept the same count. 0.3 and 0.4 are targets, measured when they ship.</p>
+      <p class="note">Every command, answer, click and field a newcomer needs, from installing ProbeOwl to a first Validate on the card example. v0.1.0, v0.2.2 and v0.3.0 are measured, counted the same way by a scripted run on each release wheel. 0.3’s entity graph met its target of about 42 actions; its 249 characters are 9 over the target of about 240, less than the 10 of the sample ID it asks for. 0.4 is a target, measured when it ships.</p>
     </div>
   </section>
 
