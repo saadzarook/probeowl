@@ -79,7 +79,10 @@ Production.
     **Use** sets it. A pattern you write is checked against the sample's value. A PII identifier
     never gets a suggestion: its value is masked in every result.
 5. **Create**: runs every save check on the entity, the index check included, and shows the new
-   file as a diff. **Write** writes it.
+   file as a diff. **Write** writes it. **Write a probe for \<entity\>** then starts its first
+   probe, a Validate one. Once that probe is saved, **Validate on the sample** opens Validate on
+   the sample, filled in; it runs when you give a reason and press **Validate**. The sample is kept
+   for this browser session only, never in a file or a link.
 
 Below 1024 px, and for screen readers at any width, the graph is an outline: the same boxes as
 nested lists in key order. In the graph, the arrow keys follow the keys between boxes.

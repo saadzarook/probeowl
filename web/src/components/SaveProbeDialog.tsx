@@ -1,6 +1,6 @@
 // Author: @SaadZarook
 import { Button } from "../ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SaveError, type ProbeChange } from "../api/client";
 import { useSaveProbe } from "../api/useProbes";
 import { ChangePreview } from "./ChangePreview";
@@ -13,13 +13,15 @@ interface SaveProbeDialogProps {
   entity: string | undefined;
   environment: string;
   production: boolean;
+  /** What to offer once the probe is saved, such as Validate on the sample. */
+  next?: ReactNode;
   /** The files were written: what was opened is now what was saved. */
   onSaved: () => void;
   onClose: () => void;
 }
 
 /** Preview a probe save as diffs, then confirm it; both files are written together or neither. */
-export function SaveProbeDialog({ application, probeName, probe, entity, environment, production, onSaved, onClose }: SaveProbeDialogProps) {
+export function SaveProbeDialog({ application, probeName, probe, entity, environment, production, next, onSaved, onClose }: SaveProbeDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const save = useSaveProbe(application, probeName);
   const [preview, setPreview] = useState<ProbeChange>();
@@ -80,6 +82,7 @@ export function SaveProbeDialog({ application, probeName, probe, entity, environ
                 .
               </p>
               <p>Saved to the config folder. Commit it when you're ready.</p>
+              {next}
             </>
           ) : (
             <p>Nothing changed.</p>

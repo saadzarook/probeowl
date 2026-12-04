@@ -117,12 +117,21 @@ export async function entityProbeAndValidate(page: Page, count: Counter, connect
 
   // The card example's first check, in place of the draft's own `count(visitor_profile) >= 1`.
   count.start("New Validate probe");
-  await count.click(page.getByRole("link", { name: "Probes" }));
-  await count.click(page.getByRole("button", { name: "New probe" }));
+  // From 0.3 the created entity offers its first probe, a Validate one (#101); before, the editor.
+  const offered = page.getByRole("status", { name: "Entity created" }).getByRole("link", { name: "Write a probe for visitor_profile" });
   const form = page.getByRole("form", { name: "New probe" });
-  await count.fill(form.getByLabel("Probe id"), "visitor_cards");
-  await count.fill(form.getByLabel("Title"), "A visitor's cards");
-  await count.select(form.getByLabel("Kind"), "validate");
+  if (await offered.isVisible()) {
+    await count.click(offered);
+    await count.fill(form.getByLabel("Probe id"), "visitor_cards");
+    await count.fill(form.getByLabel("Title"), "A visitor's cards");
+    await expect(form.getByLabel("Kind")).toHaveValue("validate");
+  } else {
+    await count.click(page.getByRole("link", { name: "Probes" }));
+    await count.click(page.getByRole("button", { name: "New probe" }));
+    await count.fill(form.getByLabel("Probe id"), "visitor_cards");
+    await count.fill(form.getByLabel("Title"), "A visitor's cards");
+    await count.select(form.getByLabel("Kind"), "validate");
+  }
   await count.click(form.getByRole("button", { name: "Start the draft" }));
   const yaml = page.getByLabel("Probe YAML");
   await count.click(yaml.getByText("count(visitor_profile) >= 1"));
@@ -138,12 +147,20 @@ export async function entityProbeAndValidate(page: Page, count: Counter, connect
   await expect(dialog.getByRole("button", { name: "Confirm" })).toBeEnabled({ timeout: 60_000 });
   await count.click(dialog.getByRole("button", { name: "Confirm" }));
   await expect(dialog.getByRole("status")).toContainText("probes/visitor_cards.yaml", { timeout: 60_000 });
-  await count.press("Escape");
+  // From 0.3 the saved probe offers to run on the entity's sample (#168); before, Validate's form.
+  const onSample = dialog.getByRole("link", { name: "Validate on the sample" });
+  const sampleOffered = await onSample.isVisible();
+  if (!sampleOffered) await count.press("Escape");
   count.end();
 
   count.start("First Validate");
-  await count.click(page.getByRole("link", { name: "Validate" }));
-  await count.fill(page.getByLabel("Any ID"), "VP00012931");
+  if (sampleOffered) {
+    await count.click(onSample);
+    await expect(page.getByLabel("Any ID")).toHaveValue("VP00012931");
+  } else {
+    await count.click(page.getByRole("link", { name: "Validate" }));
+    await count.fill(page.getByLabel("Any ID"), "VP00012931");
+  }
   await count.select(page.getByLabel("Reason"), "incident");
   await count.click(page.getByRole("button", { name: "Validate" }));
   const result = page.getByRole("region", { name: "Run result" });
