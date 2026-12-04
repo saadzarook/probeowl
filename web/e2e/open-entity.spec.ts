@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { parse } from "yaml";
 import { schemaSnapshots } from "../mocks/fixtures/catalog";
 import { importedTables } from "../src/followKeys";
+import type { DraftLocation, EntityDraft } from "../src/entityDraft";
 import { editedYaml, openEntity } from "../src/openEntity";
 
 // Open an existing entity in the graph (#167), with no page: what the graph can edit of the
@@ -79,11 +80,67 @@ test("a location removed or added, and an identifier added, change the file ther
   const saved = parse(editedYaml(VISITOR, before, after)) as { identifiers: Record<string, unknown>; locations: Record<string, Record<string, unknown>> };
   expect(Object.keys(saved.locations)).toEqual(["profile", "cards", "badges"]);
   expect(saved.locations["cards"]?.["each"]).toBeUndefined();
-  expect(saved.locations["badges"]?.["lookup"]).toBe("SELECT card_id, visitor_profile_id FROM badges WHERE visitor_profile_id = :visitor_profile_id");
+  // Longer than a line: a folded block, which reads back as the one-line query.
+  expect(saved.locations["badges"]?.["lookup"]).toBe("SELECT card_id, visitor_profile_id FROM badges WHERE visitor_profile_id = :visitor_profile_id\n");
+  expect(editedYaml(VISITOR, before, after).replace(/\r\n/g, "\n")).toContain("    lookup: >\n      SELECT card_id, visitor_profile_id\n      FROM badges WHERE visitor_profile_id = :visitor_profile_id\n");
   expect(saved.identifiers["access_group"]).toEqual({ via: "cards.access_group", unique: false });
   expect(editedYaml(VISITOR, before, after)).toContain("  access_group: { via: cards.access_group, unique: false }");
   expect(editedYaml(VISITOR, before, after)).toContain("    exposes: [card_id, visitor_profile_id]");
   expect(editedYaml(VISITOR, before, after)).toContain("# Other active visitors of the same type, newest first.");
+});
+
+// A lookup written by hand over several lines, as a literal block, with its own line breaks.
+const HAND_WRITTEN = String.raw`    lookup: |
+      SELECT account,
+             direction, amount, posted_at
+        FROM ledger_entries
+       WHERE txn_id = :ledger_txn_id`;
+const handWritten = (text: string) => text.replace(/ {4}lookup: >\r?\n {6}SELECT account, direction, amount, posted_at\r?\n {6}FROM ledger_entries WHERE txn_id = :ledger_txn_id/, HAND_WRITTEN.replace(/\n/g, text.includes("\r\n") ? "\r\n" : "\n"));
+const lookupOf = (saved: string, location: string) => (parse(saved) as { locations: Record<string, Record<string, unknown>> }).locations[location]?.["lookup"];
+const withLocation = (draft: EntityDraft, name: string, change: (l: DraftLocation) => DraftLocation): EntityDraft => ({ ...draft, locations: draft.locations.map((l) => (l.name === name ? change(l) : l)) });
+
+test("a location changed but not its lookup keeps the lookup byte for byte, line breaks and block style", () => {
+  const text = handWritten(TOPUP);
+  expect(text).toContain("       WHERE txn_id = :ledger_txn_id");
+  const before = openEntity(text, wallet, ["checkout_api"]);
+  expect(before.locations.find((l) => l.name === "ledger")?.kept).toBeUndefined();
+  for (const after of [withLocation(before, "ledger", (l) => ({ ...l, title: "Ledger lines" })), withLocation(before, "ledger", (l) => ({ ...l, maxRows: 50 }))]) {
+    const saved = editedYaml(text, before, after);
+    expect(saved).not.toBe(text);
+    expect(saved.replace(/\r\n/g, "\n")).toContain(HAND_WRITTEN);
+  }
+});
+
+test("a lookup whose text changes is written as a block in its own style, never onto one line", () => {
+  const text = handWritten(TOPUP);
+  const before = openEntity(text, wallet, ["checkout_api"]);
+  // One column fewer: the literal block stays literal, its new text over several lines.
+  const fewer = withLocation(before, "ledger", (l) => ({ ...l, columns: l.columns.map((c) => (c.column === "direction" ? { ...c, selected: false } : c)) }));
+  const saved = editedYaml(text, before, fewer).replace(/\r\n/g, "\n");
+  expect(saved).toContain("    lookup: |\n      SELECT account, amount, posted_at\n      FROM ledger_entries WHERE txn_id = :ledger_txn_id\n    cardinality: many");
+  expect(openEntity(saved, wallet, ["checkout_api"]).locations.find((l) => l.name === "ledger")?.columns.filter((c) => c.selected).map((c) => c.column)).toEqual(["account", "amount", "posted_at"]);
+  // The record's folded lookup, still longer than a line with a column fewer: folded, wrapped,
+  // and reading back as the one-line query.
+  const more = withLocation(before, "record", (l) => ({ ...l, columns: l.columns.map((c) => (c.column === "app_version" ? { ...c, selected: false } : c)) }));
+  const wider = editedYaml(text, before, more).replace(/\r\n/g, "\n");
+  const block = /\n {4}lookup: >\n((?: {6}.+\n)+)/.exec(wider)?.[1] ?? "";
+  expect(block.split("\n").filter(Boolean).length).toBeGreaterThan(1);
+  for (const line of block.split("\n")) expect(line.length).toBeLessThanOrEqual(100);
+  expect(String(lookupOf(wider, "record")).trim()).not.toContain("\n");
+  expect(String(lookupOf(wider, "record")).trim()).toMatch(/^SELECT id AS topup_id, .+ FROM topups WHERE id = :topup_id$/);
+  // A short lookup on one line stays on one.
+  const short = TOPUP.replace(/ {4}lookup: >\r?\n {6}SELECT id, payment_id, event_type, received_at\r?\n {6}FROM provider_webhooks/, "    lookup: SELECT id, payment_id, event_type, received_at FROM provider_webhooks");
+  const opened = openEntity(short, wallet, ["checkout_api"]);
+  const oneLess = withLocation(opened, "webhook", (l) => ({ ...l, columns: l.columns.map((c) => (["event_type", "payment_id"].includes(c.column) ? { ...c, selected: false } : c)) }));
+  expect(editedYaml(short, opened, oneLess)).toContain("    lookup: SELECT id, received_at FROM provider_webhooks WHERE payment_id = :provider_payment_id\n".replace("\n", short.includes("\r\n") ? "\r\n" : "\n"));
+});
+
+test("an identifier changed inside its one-line map is written with its change, not as it was", () => {
+  const before = openEntity(TOPUP, wallet, ["checkout_api"]);
+  const after = { ...before, identifiers: before.identifiers.map((i) => (i.name === "ledger_txn_id" ? { ...i, pattern: "^lt_[0-9a-z]{8}$" } : i)) };
+  const saved = editedYaml(TOPUP, before, after);
+  expect((parse(saved) as { identifiers: Record<string, { pattern?: string }> }).identifiers["ledger_txn_id"]?.pattern).toBe("^lt_[0-9a-z]{8}$");
+  expect(saved.split("ledger_txn_id:")[0]).toBe(TOPUP.split("ledger_txn_id:")[0]);
 });
 
 test("a lookup the graph can't edit is kept, with why, and saved as written", () => {
