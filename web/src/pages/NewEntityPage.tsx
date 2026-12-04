@@ -25,6 +25,7 @@ import { sampleValue } from "../patterns";
 import { REASON_LABELS, REFERENCE_PLACEHOLDER } from "../reasons";
 import { restLookups, withFieldsSeen } from "../restLookup";
 import { boxOutcome, graphOf, lastCheck, sampleProbeYaml } from "../sampleRun";
+import { rememberSample } from "../samples";
 import { useSelection } from "../selection";
 
 // New entity is one screen, the entity graph (#163): the root table, a sample (one real subject's
@@ -200,6 +201,8 @@ function EntityGraphScreen({ opening }: { opening?: string }) {
     onSuccess: (change) => {
       if (change.written) {
         setCreated(true);
+        // So that its first Validate probe can run on the same subject (#168).
+        if (application && environment && sample.trim() !== "") rememberSample(application.name, current.entity, { value: sample.trim(), environment: environment.name });
         void client.invalidateQueries({ queryKey: ["entities", application?.name] });
         void client.invalidateQueries({ queryKey: ["entity-yaml", application?.name] });
         void client.invalidateQueries({ queryKey: ["probe-yaml", application?.name] });

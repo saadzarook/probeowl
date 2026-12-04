@@ -1,11 +1,12 @@
 // Author: @SaadZarook
 import { useMutation } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { PasswordMissingError, splitError, startRun, type Reason } from "../api/client";
 import { useEntities } from "../api/useEntities";
 import { useProbes } from "../api/useProbes";
 import { REASON_LABELS, REFERENCE_PLACEHOLDER } from "../reasons";
+import { sampleFromState } from "../samples";
 import { useSelection } from "../selection";
 import { Button, Card, Field, FormGrid, Input, Select } from "../ui";
 import { NoProbes } from "./NoProbes";
@@ -19,16 +20,19 @@ interface ValidateFormProps {
 export function ValidateForm({ onStarted }: ValidateFormProps) {
   const { application, environment, selectEnvironment } = useSelection();
   const entities = useEntities(application?.name);
-  const [entityChoice, setEntityChoice] = useState<string>();
+  // ?entity= and ?probe= choose them, as Validate on the sample opens it (#168).
+  const [params] = useSearchParams();
+  const [entityChoice, setEntityChoice] = useState(() => params.get("entity") ?? undefined);
   const entity = entities.data?.find((e) => e.entity === entityChoice)?.entity ?? entities.data?.[0]?.entity;
   const probes = useProbes(application?.name, entity);
   const validateProbes = probes.data?.filter((p) => p.kind === "validate") ?? [];
-  const [probeChoice, setProbeChoice] = useState<string>();
+  const [probeChoice, setProbeChoice] = useState(() => params.get("probe") ?? undefined);
   const probe = validateProbes.find((p) => p.name === probeChoice)?.name ?? validateProbes[0]?.name;
 
-  // ?value= from search fills the field; nothing runs until the person presses the button.
-  const [params] = useSearchParams();
-  const [value, setValue] = useState(() => params.get("value") ?? "");
+  // ?value= from search, or the sample Validate on the sample carries in the page's state, fills the
+  // field; nothing runs until the person presses the button.
+  const location = useLocation();
+  const [value, setValue] = useState(() => sampleFromState(location.state) ?? params.get("value") ?? "");
   // "" lets the server place the value: by pattern, or by trying each identifier in turn.
   const [chosen, setChosen] = useState("");
   const identifiers = Object.keys(entities.data?.find((e) => e.entity === entity)?.identifiers ?? {});

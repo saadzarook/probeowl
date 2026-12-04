@@ -11,6 +11,7 @@ import { useSaveChecks } from "../api/useSaveChecks";
 import { EmptyState, GuideLink } from "../components/EmptyState";
 import { NewProbeForm, type NewProbe } from "../components/NewProbeForm";
 import { SaveProbeDialog } from "../components/SaveProbeDialog";
+import { ValidateOnSample } from "../components/ValidateOnSample";
 import { SaveChecksPanel } from "../components/SaveChecksPanel";
 import { TestRunBox } from "../components/TestRunBox";
 import { YamlEditor } from "../components/YamlEditor";
@@ -402,6 +403,7 @@ export function ProbeEditorPage({ item }: { item: NavItem }) {
           entity={entityChanged ? entityText : undefined}
           environment={environment.name}
           production={environment.production}
+          next={fields?.kind === "validate" && entityName ? <ValidateOnSample application={name} entity={entityName} probe={savedName} environment={environment.name} /> : undefined}
           onSaved={() => {
             setOpened({ application: name, name: savedName, text: probeYaml });
             setEntityEdit(undefined);

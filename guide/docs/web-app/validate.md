@@ -11,6 +11,10 @@ confirmed by webhook and posted to the ledger.
    they help. A customer reference is stored masked.
 3. **Validate**.
 
+Right after saving a new Validate probe, **Validate on the sample** in the save dialog opens this
+page with the entity, the probe and its entity's sample already chosen (see [New
+entity](probes.md#new-entity)). Steps 2 and 3 are still yours.
+
 Locations fill in as they're read. Then:
 
 - **First failure in dependency order** names the first location that wasn't Found, or the first
