@@ -189,3 +189,17 @@ test("a first visit with nothing kept is unchanged: no notice", async ({ page })
   await expect(page.getByRole("button", { name: "Application" })).toContainText("Wallet");
   await expect(page.locator(".switch-notice")).toHaveCount(0);
 });
+
+// The whole page, top bar included, where the name beside the avatar is hidden and where it shows (#200).
+for (const theme of ["light", "dark"] as const) {
+  for (const width of [390, 1440]) {
+    test(`the whole page has no axe violations at ${width}, ${theme}, and the user is named at every width`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/validate");
+      await expect(page.getByRole("heading", { level: 1, name: "Validate" })).toBeVisible();
+      await expect(page.getByRole("banner").getByRole("img", { name: "Signed in as s.khan" })).toBeVisible();
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    });
+  }
+}

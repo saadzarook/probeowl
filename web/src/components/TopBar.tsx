@@ -72,9 +72,11 @@ export function TopBar({ onSearch }: { onSearch: () => void }) {
         <Button variant="outline" onClick={onSearch} aria-keyshortcuts="Control+K /">
           Search <kbd className="hidden font-mono text-xs font-normal text-muted sm:inline">Ctrl K</kbd>
         </Button>
-        {/* Only the real user, as runs record them; nothing while it loads or if it cannot be read. */}
+        {/* Only the real user, as runs record them; nothing while it loads or if it cannot be read.
+            One image to a screen reader, so its label is read at every width: the name beside it
+            shows only from xl (#200). */}
         {me.data && (
-          <div className="flex items-center gap-2" aria-label={`Signed in as ${me.data.name}`}>
+          <div role="img" className="flex items-center gap-2" aria-label={`Signed in as ${me.data.name}`}>
             <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-avatar-bg text-xs font-semibold text-primary">
               {initials(me.data.name)}
             </span>
