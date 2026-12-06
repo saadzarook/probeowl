@@ -13,12 +13,53 @@ v0.2 phase (a) first-run setup and Add connection, v0.3 phase (b) the entity gra
 v0.4 phase (c) blocks and probe by example, v0.5 phase (d) templates and New runbook.
 See docs/implementation-plan.md, Releases. -->
 
+## [0.3.0] - 2026-12-06
+
+The entity graph: phase (b) of No YAML required. New entity is one screen, built against a sample,
+one real subject's ID, so every location shows whether it finds that subject before a probe is
+written. A newcomer now goes from first-run setup to a first Validate in 42 actions, down from 50 in
+0.2.2 and 61 in 0.1.0.
+
 ### Added
 
-- An entity can be saved with every probe it would break, as one change: `PUT
-  /api/applications/{application}/entities/{entity}` takes `probes`, each probe's YAML by name. The
-  preview shows every file's diff and one report, in which each probe is checked against the new
-  entity; one `base` covers every file, and every file is written or none is.
+- **New entity is the entity graph,** in place of the wizard's five steps. Pick the root table and
+  give a sample. Each location is a box with its outcome on the sample, Found, Missing or Blocked
+  with the reason, and each key an arrow. **Last check** sums them up. Below 1024 px, and for
+  keyboards and screen readers at any width, the same graph is an **Outline**: nested lists in key
+  order.
+- **Looked up as you edit, outside Production.** After each change the save checks run, and once
+  they pass the sample is looked up again. Each lookup is a draft test run: every guard, masking,
+  stored and audited. In Production nothing is read until **Check sample**, with a reason and a
+  reference asked once per browser session.
+- **Follow a key** offers the tables that share a key with the selected box, on any connector and
+  in both directions, each saying why: a catalog link, the same distinctive column name, or a
+  column named for a table's key. **Link by columns…** links on any column. A key taken from a
+  `many` location becomes a fan-out. A REST location is added with a path under its connector's
+  base URL; its first request goes only when **Check sample** is pressed.
+- **Fixes on the box:** a missing link or a missing label shows on its box as **Fix**. Its panel
+  says what it writes to `catalog.yaml`, previews it, and writes it on **Confirm in catalog.yaml**.
+- **Identifiers by ticking,** with a pattern suggested from the sample's value, such as
+  `^tp_[0-9a-z]{6}$` for `tp_91f2c7`. Never for PII: its value is masked.
+- **Open an existing entity in the graph** (`/probes/entities/<entity>`), from the Probe editor or
+  from New entity when the id is taken. Saving writes only what changed into its file: comments,
+  keys the graph doesn't set and untouched lookups stay as written. A lookup the graph can't edit,
+  such as a join, is drawn, looked up and kept as written.
+- **Save an entity with the probes it breaks,** as one change. `PUT
+  /api/applications/{application}/entities/{entity}` saves an existing entity, with `base`, and takes
+  `probes`, each probe's YAML by name. The preview shows every file's diff and one report; one
+  `base` covers every file, and every file is written or none is. The graph lists the probes a
+  change breaks, to fix there.
+- **Validate on the sample:** once a Validate probe for a new entity is saved, Validate opens with
+  the entity, the probe and the entity's sample filled in. It runs only when a reason, and in
+  Production a reference, is given and Validate is pressed. The sample is kept for the browser
+  session only.
+- **Runs hides drafts' test runs** unless **Show draft runs** is ticked. `GET /api/runs` takes
+  `drafts`, default `false`, filtered in the store's query.
+- **Not configured, outside Production:** a location whose connector has no binding in the
+  environment is Not configured. It isn't looked up, the locations keyed from it are Blocked, and
+  the expectations that read it are not applicable, so a run with nothing else wrong passes, with a
+  note. `--strict` makes `owl validate` and `owl inspect` exit 2 for it. In Production it stays a
+  failed save check and a refused run.
 
 ### Changed
 
@@ -37,6 +78,14 @@ See docs/implementation-plan.md, Releases. -->
     field to `exposes` to show it, or to `mask` to say it's meant to be masked.
   - Runs stored before are masked as they are read. `owl store mask-pii --apply` masks them in the
     store.
+- `owl check` warns, instead of refusing, about a location with no binding outside Production.
+- The newcomer path, measured from first-run setup to a first Validate on the card example: **42
+  actions and 249 characters**, from 50 and 264 in 0.2.2, and 61 and 366 in 0.1.0.
+
+### Fixed
+
+- The top bar's signed-in user is named to screen readers at every width. Below 1280 px, where the
+  name beside the avatar is hidden, it was a label on an element with no role (#200).
 
 ## [0.2.4] - 2026-11-26
 
