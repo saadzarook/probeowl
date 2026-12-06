@@ -13,7 +13,7 @@ v0.2 phase (a) first-run setup and Add connection, v0.3 phase (b) the entity gra
 v0.4 phase (c) blocks and probe by example, v0.5 phase (d) templates and New runbook.
 See docs/implementation-plan.md, Releases. -->
 
-## [0.3.0] - 2026-12-04
+## [0.3.0] - 2026-12-06
 
 The entity graph: phase (b) of No YAML required. New entity is one screen, built against a sample,
 one real subject's ID, so every location shows whether it finds that subject before a probe is
