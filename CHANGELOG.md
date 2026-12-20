@@ -10,7 +10,8 @@ scripts.
 
 <!-- Each release from v0.2 to v0.5 carries one phase of No YAML required, and only that phase:
 v0.2 phase (a) first-run setup and Add connection, v0.3 phase (b) the entity graph builder,
-v0.4 phase (c) blocks and probe by example, v0.5 phase (d) templates and New runbook.
+v0.4 phase (c) blocks and probe by example, v0.5 phase (d) New runbook. Templates are on the
+Backlog (#223).
 See docs/implementation-plan.md, Releases. -->
 
 ## [0.3.0] - 2026-12-06
