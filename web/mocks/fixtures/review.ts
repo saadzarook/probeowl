@@ -48,7 +48,8 @@ export const walletSuggestions: TableReview[] = [
     suggestion: {
       label: "external_mapping",
       reasons: ["holds a provider's id for each user"],
-      columns: { user_id: ["primary_key"], provider_user_id: ["external_key"] },
+      // No role for provider_user_id: an import can't say where another system's key points (#208).
+      columns: { user_id: ["primary_key"] },
     },
     imported_in: both,
   },
