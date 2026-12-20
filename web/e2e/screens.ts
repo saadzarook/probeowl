@@ -46,7 +46,7 @@ export const SCREENS: Screen[] = [
       await page.getByRole("region", { name: "Inspect result" }).getByText("3 issues").waitFor();
     },
   },
-  { name: "Health", path: "/health" },
+  { name: "Health, by its address only", path: "/health" },
   { name: "Probes", path: "/probes" },
   {
     name: "an open probe",

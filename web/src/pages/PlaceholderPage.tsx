@@ -10,7 +10,7 @@ export function PlaceholderPage({ item }: { item: NavItem }) {
         <h1>{item.label}</h1>
         <p>{item.subtitle}</p>
       </div>
-      <EmptyState title="Nothing here yet" message="This screen is not built yet." />
+      <EmptyState title={`${item.label} is not built yet`} message="It will be in the menu when it is. Nothing is missing from what you can do today." />
     </>
   );
 }
