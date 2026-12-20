@@ -16,6 +16,9 @@ const base: Omit<Run, "id" | "status" | "locations" | "finished_at"> = {
   started_at: "2026-01-01T10:00:00Z",
 };
 
+/** Rows as the contract types them: any JSON value per column. */
+const rowsOf = (rows: Record<string, unknown>[]) => rows as Record<string, never>[];
+
 const ledgerQuery = `SELECT account, direction, amount
 FROM ledger_entries
 WHERE txn_id = :ledger_txn_id
@@ -43,9 +46,39 @@ export function failedValidateRun(id: string): Run {
     status: "failed",
     finished_at: "2026-01-01T10:00:02Z",
     locations: [
-      { location: "record", title: "Top-up record", outcome: "found" },
+      {
+        location: "record", title: "Top-up record",
+        outcome: "found",
+        // As the runner stores it: the PII column masked before anything is kept.
+        evidence: {
+          connector: "wallet_db",
+          query: "SELECT TOP (2) id AS topup_id, amount, currency, status, provider_payment_id, ledger_txn_id, customer_email, created_at\nFROM topups WHERE id = ?",
+          parameters: { topup_id: "tp_91f2c7" },
+          guards: ["single SELECT", "row cap 2 (TOP)"],
+          rows: rowsOf([{ topup_id: "tp_91f2c7", amount: "500.00", currency: "USD", status: "succeeded", provider_payment_id: "pay_7hq2m9", ledger_txn_id: "lt_55e1a0", customer_email: "[masked]", created_at: "2026-01-01T09:58:41" }]),
+          rows_total: 1,
+          started_at: "2026-01-01T10:00:00Z",
+          duration_ms: 12,
+        },
+      },
       { location: "payment", title: "Provider payment", outcome: "found" },
-      { location: "webhook", title: "Webhook deliveries", outcome: "found" },
+      {
+        location: "webhook", title: "Webhook deliveries",
+        outcome: "found",
+        evidence: {
+          connector: "wallet_db",
+          query: "SELECT TOP (101) id, payment_id, event, received_at\nFROM provider_webhooks WHERE payment_id = ?",
+          parameters: { provider_payment_id: "pay_7hq2m9" },
+          guards: ["single SELECT", "row cap 101 (TOP)"],
+          rows: rowsOf([
+            { id: 8801, payment_id: "pay_7hq2m9", event: "payment.captured", received_at: "2026-01-01T09:58:44" },
+            { id: 8802, payment_id: "pay_7hq2m9", event: "payment.captured", received_at: "2026-01-01T09:58:49" },
+          ]),
+          rows_total: 2,
+          started_at: "2026-01-01T10:00:01Z",
+          duration_ms: 9,
+        },
+      },
       {
         location: "ledger", title: "Ledger entries",
         outcome: "missing",

@@ -257,7 +257,7 @@ export function InspectResult({ runId, entity, onInspect, onStarted }: InspectRe
                 <details key={l.location} className="evidence-details">
                   <summary>Evidence · {l.title}</summary>
                   {/* Evidence names the location by its id: the expressions use it. */}
-                  <EvidencePanel title={l.location} location={l} />
+                  <EvidencePanel title={l.location} location={l} rows={false} />
                 </details>
               ))}
           </div>
