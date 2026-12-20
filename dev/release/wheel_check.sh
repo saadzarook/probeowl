@@ -43,6 +43,18 @@ OWL="$UV_TOOL_BIN_DIR/owl"; [ -x "$OWL.exe" ] && OWL="$OWL.exe"
 echo "== owl --version"
 "$OWL" --version || fail "owl --version"
 
+echo "== PostgreSQL store without the optional driver"
+if PROBEOWL_STORE_URL="postgresql+psycopg://localhost/probeowl_test" \
+  "$OWL" store init >"$WORK/postgresql-without-driver.out" 2>"$WORK/postgresql-without-driver.err"; then
+  fail "the base wheel unexpectedly opened a PostgreSQL store"
+else
+  [ "$?" -eq 1 ] || fail "a missing PostgreSQL driver did not exit 1"
+fi
+[ "$(wc -l < "$WORK/postgresql-without-driver.err")" -eq 1 ] \
+  || fail "a missing PostgreSQL driver did not print exactly one error line"
+grep -Fq 'uv tool install "probeowl[postgresql]"' "$WORK/postgresql-without-driver.err" \
+  || fail "a missing PostgreSQL driver did not name the install command"
+
 echo "== nothing installed reaches a file keyring"
 # The packaged code, as installed: no old CI switch, no keyrings.alt, no keyring default backend.
 "$PY" -I "$REPO/dev/release/keyring_scan.py" "$TOOL" || fail "the installed package can reach a file or registry keyring"
@@ -64,4 +76,10 @@ for _ in $(seq 60); do curl -sf -o /dev/null "http://127.0.0.1:$PORT/api/applica
 curl -sf "http://127.0.0.1:$PORT/" | grep -q "<title>ProbeOwl" || { tail -20 "$WORK/serve.log"; fail "the first page"; }
 curl -sf "http://127.0.0.1:$PORT/api/applications" | grep -q '"wallet"' || fail "the applications API"
 curl -sf -o /dev/null "http://127.0.0.1:$PORT/guide/" || fail "the guide"
+echo "== PostgreSQL extra installs the wheel's store driver"
+uv tool install --force --python 3.12 "$WHEEL[postgresql]" >"$WORK/postgresql-install.log" 2>&1 \
+  || { cat "$WORK/postgresql-install.log"; fail "uv tool install with the PostgreSQL extra"; }
+"$PY" -I -c 'from probeowl.store.engine import create_store_engine; create_store_engine("postgresql+psycopg://localhost/probeowl_test").dispose()' \
+  || fail "the wheel extra could not load the PostgreSQL store driver"
+
 echo "== passed: $(basename "$WHEEL")  sha256 $(sha256sum "$WHEEL" | cut -d' ' -f1)"

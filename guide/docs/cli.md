@@ -223,7 +223,8 @@ The store holds runs, the audit, schema imports and kill switches. It's never a 
 store named by `--url` or `$PROBEOWL_STORE_URL` is never created for you, as a server database may
 need a DBA.
 SQLite on a network share loses writes when several people use it, so `owl store init` refuses
-one: use a server database for a team store.
+one: use a server database for a team store. For a PostgreSQL store, install the optional driver
+with `uv tool install "probeowl[postgresql]"` and use a `postgresql+psycopg://` store URL.
 
 Keep a server store's password in `$PROBEOWL_STORE_URL`, never in `--url`, where it would sit in
 your shell's history. `owl serve` and `owl store` warn about one there, without showing it, and

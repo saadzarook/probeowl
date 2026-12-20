@@ -1351,6 +1351,11 @@ dependencies = [
     { name = "uvicorn" },
 ]
 
+[package.optional-dependencies]
+postgresql = [
+    { name = "psycopg", extra = ["binary"] },
+]
+
 [package.dev-dependencies]
 dev = [
     { name = "httpx2" },
@@ -1379,6 +1384,7 @@ requires-dist = [
     { name = "mcp", specifier = ">=2.3,<3" },
     { name = "mssql-python", specifier = ">=1.16" },
     { name = "oracledb", specifier = ">=2.4" },
+    { name = "psycopg", extras = ["binary"], marker = "extra == 'postgresql'", specifier = ">=3.2" },
     { name = "pydantic", specifier = ">=2.9" },
     { name = "pymysql", specifier = ">=1.1" },
     { name = "pyyaml", specifier = ">=6" },
@@ -1388,6 +1394,7 @@ requires-dist = [
     { name = "typer", specifier = ">=0.12,<0.30" },
     { name = "uvicorn", specifier = ">=0.30" },
 ]
+provides-extras = ["postgresql"]
 
 [package.metadata.requires-dev]
 dev = [

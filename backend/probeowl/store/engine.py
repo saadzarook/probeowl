@@ -5,10 +5,10 @@ import re
 from typing import Any
 
 from sqlalchemy import Delete, Engine, Update, create_engine, event
-from sqlalchemy.engine import Connection
+from sqlalchemy.engine import Connection, make_url
 from sqlalchemy.sql.elements import TextClause
 
-from probeowl.errors import GuardViolation
+from probeowl.errors import ConfigError, GuardViolation
 from probeowl.store.tables import APPEND_ONLY_TABLES
 
 _TEXT_CHANGE = re.compile(
@@ -18,7 +18,18 @@ _TEXT_CHANGE = re.compile(
 
 def create_store_engine(url: str) -> Engine:
     """Create an engine for ProbeOwl's store at url."""
-    engine = create_engine(url)
+    try:
+        engine = create_engine(url)
+    except ModuleNotFoundError as err:
+        driver = make_url(url).drivername
+        if (driver == "postgresql+psycopg" and err.name == "psycopg") or (
+            driver in {"postgresql", "postgresql+psycopg2"} and err.name == "psycopg2"
+        ):
+            raise ConfigError(
+                'PostgreSQL store driver missing; run: uv tool install "probeowl[postgresql]"'
+                " and use a postgresql+psycopg:// store URL"
+            ) from err
+        raise
     if engine.dialect.name == "sqlite":
         event.listen(engine, "connect", _sqlite_foreign_keys)
     event.listen(engine, "before_execute", _refuse_append_only_changes)

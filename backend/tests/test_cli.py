@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 import yaml
+from sqlalchemy.dialects.postgresql.psycopg import PGDialect_psycopg
 from typer.testing import CliRunner
 
 from probeowl.cli import main as cli
@@ -132,6 +133,23 @@ def test_store_init_uses_the_environment_variable(
     monkeypatch.setenv("PROBEOWL_STORE_URL", f"sqlite:///{tmp_path / 'env.db'}")
     assert owl("store", "init").exit_code == 0
     assert (tmp_path / "env.db").exists()
+
+
+@pytest.mark.parametrize("args", [("store", "init"), ("serve", "--config", str(EXAMPLES))])
+def test_postgresql_store_reports_how_to_install_a_missing_driver(
+    args: tuple[str, ...], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def missing_psycopg() -> None:
+        raise ModuleNotFoundError("No module named 'psycopg'", name="psycopg")
+
+    monkeypatch.setattr(PGDialect_psycopg, "import_dbapi", staticmethod(missing_psycopg))
+    monkeypatch.setenv("PROBEOWL_STORE_URL", "postgresql+psycopg://localhost/probeowl_test")
+    assert run_main(monkeypatch, *args) == 1
+    stderr = capsys.readouterr().err.strip().splitlines()
+    assert len(stderr) == 1
+    assert 'uv tool install "probeowl[postgresql]"' in stderr[0]
+    assert "Traceback" not in stderr[0]
+    assert "localhost" not in stderr[0]
 
 
 class _NoEngine:
