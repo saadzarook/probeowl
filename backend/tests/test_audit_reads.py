@@ -186,3 +186,19 @@ def test_owl_audit_says_when_nothing_matches(owl: Any) -> None:
     result = owl("--actor", "nobody")
     assert result.exit_code == 0
     assert "No audit events match." in result.output
+
+
+def test_a_tried_value_is_masked_when_any_identifier_it_was_tried_as_is_pii_now() -> None:
+    from probeowl.model.check import load_applications
+    from tests.conftest import EXAMPLES
+
+    visitor = load_applications(EXAMPLES)["card_access"].entities["visitor"]
+    tried: dict[str, JsonValue] = {
+        "tried_as": ["visitor_profile_id", "card_id"],
+        "value": "C204518",
+    }
+    assert masked_details(dict(tried), visitor)["value"] == "C204518"
+    with_email: dict[str, JsonValue] = {"tried_as": ["card_id", "email"], "value": "C204518"}
+    assert masked_details(dict(with_email), visitor)["value"] == MASKED
+    # With its entity gone, nothing says the value is not personal data.
+    assert masked_details(dict(tried), None)["value"] == MASKED

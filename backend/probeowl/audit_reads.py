@@ -99,6 +99,12 @@ def masked_details(details: dict[str, JsonValue], entity: Entity | None) -> dict
             else value
             for name, value in identifiers.items()
         }
+    # A value tried as several identifiers: masked if any of them is personal data now (#212).
+    tried = shown.get("tried_as")
+    if isinstance(tried, list) and shown.get("value") is not None:
+        names = [str(name) for name in tried]
+        if pii is None or any(n in pii or (pii_key and _is_root(n, entity)) for n in names):
+            shown["value"] = MASKED
     return shown
 
 

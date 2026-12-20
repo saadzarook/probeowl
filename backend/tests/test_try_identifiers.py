@@ -13,6 +13,8 @@ import pytest
 from probeowl.engine.identifiers import candidates
 from probeowl.errors import RequestError
 from probeowl.model.entity import Entity
+from probeowl.store.audit import list_events
+from probeowl.store.tables import LOCAL_WORKSPACE
 from tests.card_fakes import VISITOR
 from tests.conftest import Setup
 from tests.test_runs import body, finished, start
@@ -117,3 +119,47 @@ def test_a_value_is_masked_until_an_identifier_that_is_not_pii_finds_it(
     assert run(no_patterns, "C000000")["identifier_value"] == "[masked]"
     # Found as a card_id, which is not personal data: the result shows the value used.
     assert run(no_patterns, "C204518")["identifier_value"] == "C204518"
+
+
+# --- The audit (#212) ------------------------------------------------------------------------
+
+
+def test_the_audit_never_files_a_tried_value_under_the_first_identifiers_name(
+    no_patterns: Setup,
+) -> None:
+    found = run(no_patterns, "C204518")
+    with no_patterns.store.connect() as conn:
+        started, ended = list_events(conn, LOCAL_WORKSPACE, found["id"])
+    # A card ID with no pattern to place it: tried as each identifier, not "a visitor_profile_id".
+    assert "identifiers" not in started.details
+    assert started.details["tried_as"] == ["visitor_profile_id", "card_id", "employee_no", "email"]
+    # email is personal data and one of those tried: masked while the value might be one.
+    assert started.details["value"] == "[masked]"
+    # What it turned out to be is recorded when the run finishes.
+    assert (ended.details["identifier"], ended.details["subject"]) == ("card_id", "VP00012931")
+
+
+def test_a_tried_value_with_no_personal_identifier_among_them_is_recorded_as_typed(
+    no_patterns: Setup,
+) -> None:
+    app = no_patterns.applications["card_access"]
+    visitor = app.entities["visitor"]
+    kept = {n: i for n, i in visitor.identifiers.items() if not i.pii}
+    plain = visitor.model_copy(update={"identifiers": kept})
+    no_patterns.applications["card_access"] = replace(
+        app, entities={**app.entities, "visitor": plain}
+    )
+    found = run(no_patterns, "C204518")
+    with no_patterns.store.connect() as conn:
+        started, _ = list_events(conn, LOCAL_WORKSPACE, found["id"])
+    assert started.details["value"] == "C204518"
+    assert "visitor_profile_id" not in str(started.details.get("identifiers"))
+
+
+def test_a_value_placed_by_its_pattern_is_recorded_under_that_identifier(setup: Setup) -> None:
+    found = run(setup, "C204518")
+    with setup.store.connect() as conn:
+        started, ended = list_events(conn, LOCAL_WORKSPACE, found["id"])
+    assert started.details["identifiers"] == {"card_id": "C204518"}
+    assert "tried_as" not in started.details
+    assert ended.details["identifier"] == "card_id"
