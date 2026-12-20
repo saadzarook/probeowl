@@ -13,7 +13,7 @@ import threading
 import time
 import uuid
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -372,7 +372,7 @@ class RunService:
             _close(each.connectors.values())
             self._save_and_audit(
                 each.run,
-                ("run_started", _started_details(self._masked(each.run))),
+                ("run_started", _started_details(self._masked(each.run), _tried(each))),
                 ("run_finished", _finished_details(self._masked(each.run))),
             )
         if ready:
@@ -397,7 +397,8 @@ class RunService:
         try:
             for each in prepared:
                 self._save_and_audit(
-                    each.run, ("run_started", _started_details(self._masked(each.run)))
+                    each.run,
+                    ("run_started", _started_details(self._masked(each.run), _tried(each))),
                 )
             self._pool.submit(self._execute_all, prepared)
         except BaseException:
@@ -945,11 +946,13 @@ class RunService:
             _close(prepared.connectors.values())
             self._save_and_audit(
                 run,
-                ("run_started", _started_details(self._masked(run))),
+                ("run_started", _started_details(self._masked(run), _tried(prepared))),
                 ("run_finished", _finished_details(self._masked(run))),
             )
             return run
-        self._save_and_audit(run, ("run_started", _started_details(self._masked(run))))
+        self._save_and_audit(
+            run, ("run_started", _started_details(self._masked(run), _tried(prepared)))
+        )
         self._execute(prepared)
         return self.get(run.id)
 
@@ -1300,15 +1303,30 @@ def _run_caveat(run: Run) -> str | None:
     return f"replica lag unknown: {count} Missing {noun} not have arrived yet"
 
 
-def _started_details(run: Run) -> dict[str, Any]:
-    # Given the run as stored, as _finished_details is.
+def _tried(prepared: "_Prepared") -> list[str]:
+    """The identifiers a run will try its value as; empty when it is known which one it is."""
+    return [] if prepared.tries is None else [name for name, _ in prepared.tries[1]]
+
+
+def _started_details(run: Run, tried: Sequence[str] = ()) -> dict[str, Any]:
+    """What run_started records. Given the run as stored, as _finished_details is.
+
+    tried: the identifiers the value may be, when no pattern placed it. It is then recorded as
+    a value tried as each of them, never under the first one's name: the audit must not say a
+    card ID was a visitor's ID (#212). run_finished records which one it was.
+    """
     investigation = run.investigation
     if investigation is None:
         raise ConfigError("a run started by a person needs an investigation record")
+    value: dict[str, Any] = (
+        {"tried_as": list(tried), "value": run.identifier_value}
+        if tried
+        else {"identifiers": {run.identifier: run.identifier_value}}
+    )
     return {
         "probe": run.probe,
         "entity": run.entity,
-        "identifiers": {run.identifier: run.identifier_value},
+        **value,
         "from_run": run.from_run,
         "healthy_for": run.healthy_for,
         "reason": investigation.reason.value,
@@ -1324,6 +1342,8 @@ def _finished_details(run: Run) -> dict[str, Any]:
         "skip_reason": run.skip_reason,
         "warnings": run.warnings,
         "caveat": run.caveat,
+        # Which identifier the value was: known only now when several were tried (#212).
+        "identifier": run.identifier,
         "subject": run.subject,
         "matches": [match.subject for match in run.matches],
         "locations": dict(Counter(r.outcome.value for r in run.locations)),

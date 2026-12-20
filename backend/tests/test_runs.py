@@ -317,6 +317,7 @@ def test_a_run_writes_started_and_finished_audit_events(setup: Setup) -> None:
         "skip_reason": None,
         "warnings": [],
         "caveat": None,
+        "identifier": "topup_id",
         "subject": "tp_91f2c7",
         "matches": [],
         "locations": {"found": 3, "missing": 1},

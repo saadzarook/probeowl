@@ -334,6 +334,11 @@ def _audit_holding(conn: Connection, workspace_id: str, run_id: str, entity: Ent
                 isinstance(identifiers, dict)
                 and any(name in pii and v != MASKED for name, v in identifiers.items())
             )
+            # A value tried as several identifiers, one of them PII now (#212).
+            or (
+                details.get("value") not in (None, MASKED)
+                and any(name in pii for name in details.get("tried_as") or [])
+            )
         ):
             held += 1
     return held
