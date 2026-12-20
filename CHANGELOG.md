@@ -67,6 +67,10 @@ Read the result: a patch release on 0.3.0, before 0.4.
   command (#209).
 - A store that is down, or refuses the login, ended `owl store init` and `owl serve` in a
   traceback. It is one fixed line now, never the URL or the driver's text (#226).
+- A store that goes down, or starts refusing the login, while `owl serve` is running: each
+  request is answered with a 503 and the same fixed line, and the log has that line and no
+  traceback, where the driver's text could reach the log. A run in flight is no longer left
+  running: it is stored as Not checked once the store answers again (#233).
 - `owl connector add` words a store left at an older release as `owl serve` does (#214).
 
 ## [0.3.0] - 2026-12-06

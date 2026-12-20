@@ -21,6 +21,7 @@ from typing import Any, Protocol, runtime_checkable
 
 from pydantic import JsonValue
 from sqlalchemy import Connection, Engine
+from sqlalchemy.exc import DBAPIError
 
 from probeowl import secrets
 from probeowl.api.models import StartRun
@@ -95,11 +96,14 @@ from probeowl.model.run import (
 )
 from probeowl.secrets import keychain_entry
 from probeowl.store.audit import AuditEvent, append_event
+from probeowl.store.engine import store_failure
 from probeowl.store.runs import get_run, list_runs, running_run_ids, save_run
 from probeowl.store.tables import LOCAL_WORKSPACE
 from probeowl.stored_masking import masked_run
 
 log = logging.getLogger(__name__)
+# Why a run stopped when the store went away under it: fixed, as every stop reason is.
+STORE_LOST = "the store could not be reached while it ran"
 
 INTERRUPTED = "interrupted"
 RUNS_PER_PAGE = 50
@@ -175,6 +179,9 @@ class RunService:
         self._fingerprints = Fingerprints()
         self._attempts_lock = threading.Lock()
         self._attempting: set[str] = set()
+        # Runs that finished while the store could not be reached: stored when it answers (#233).
+        self._unsaved: dict[str, Run] = {}
+        self._unsaved_lock = threading.Lock()
         self._pool = ThreadPoolExecutor(
             max_workers=self._limits.max_concurrent, thread_name_prefix="probeowl-run"
         )
@@ -412,6 +419,7 @@ class RunService:
 
         Masked again as it is read: a run stored by an earlier release may hold more.
         """
+        self.store_unsaved()
         with self._store.connect() as conn:
             run = get_run(conn, self._workspace, run_id)
         return self._masked(run)
@@ -1027,18 +1035,55 @@ class RunService:
         except ReadsStopped as err:
             finished = _finished(run, RunStatus.NOT_CHECKED, stop_reason=str(err), locations=read)
         except Exception as err:
-            # Not a connector failure (those are Error outcomes): a fault in ProbeOwl. The
-            # run is recorded as not checked rather than left running, and the fault is logged.
-            log.exception("run %s stopped by an unexpected error", run.id)
-            finished = _finished(
-                run,
-                RunStatus.NOT_CHECKED,
-                stop_reason=f"stopped by an unexpected error ({type(err).__name__})",
-                locations=read,
-            )
+            line = store_failure(err) if isinstance(err, DBAPIError) else None
+            if line is not None:
+                # The store went away while the run saved its progress. One fixed line, no
+                # traceback: the driver's text can name the store's host and login (#233).
+                log.error("run %s stopped: %s", run.id, line)
+                finished = _finished(
+                    run, RunStatus.NOT_CHECKED, stop_reason=STORE_LOST, locations=read
+                )
+            else:
+                # Not a connector failure (those are Error outcomes): a fault in ProbeOwl. The
+                # run is recorded as not checked rather than left running, and the fault is
+                # logged.
+                log.exception("run %s stopped by an unexpected error", run.id)
+                finished = _finished(
+                    run,
+                    RunStatus.NOT_CHECKED,
+                    stop_reason=f"stopped by an unexpected error ({type(err).__name__})",
+                    locations=read,
+                )
         finally:
             _close(prepared.connectors.values())
-        self._finish(finished)
+        self._finish_or_keep(finished)
+
+    def _finish_or_keep(self, finished: Run) -> None:
+        """Store a finished run, or keep it until the store answers: never left running."""
+        try:
+            self._finish(finished)
+        except DBAPIError as err:
+            line = store_failure(err)
+            if line is None:
+                raise
+            log.error("run %s finished but could not be stored: %s", finished.id, line)
+            with self._unsaved_lock:
+                self._unsaved[finished.id] = finished
+
+    def store_unsaved(self) -> None:
+        """Store the runs that finished while the store was away, now that it may be back."""
+        with self._unsaved_lock:
+            waiting = list(self._unsaved.values())
+        for run in waiting:
+            try:
+                self._finish(run)
+            except DBAPIError as err:
+                if store_failure(err) is None:
+                    raise
+                return  # still away: they wait for the next read
+            with self._unsaved_lock:
+                self._unsaved.pop(run.id, None)
+            log.info("run %s is stored now that the store answers", run.id)
 
     def _measure_lag(self, prepared: _Prepared) -> tuple[dict[str, ReplicaLag], list[str]]:
         """Each replica's lag for this run, and why the circuit breaker paused any."""
