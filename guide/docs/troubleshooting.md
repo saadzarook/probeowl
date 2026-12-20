@@ -95,6 +95,17 @@ owl store init          # creates ~/.probeowl/store.db, or upgrades an existing 
 
 Set `PROBEOWL_STORE_URL` for a server database. A store on a network share is refused.
 
+## "the store could not be reached" or "the store refused the login"
+
+```text
+the store could not be reached: the connection was refused or timed out; check its database is up, and the host and port in $PROBEOWL_STORE_URL or --url
+the store refused the login; check the login and password in $PROBEOWL_STORE_URL or --url
+```
+
+A store on a server is down, or its URL is wrong. `owl` says only this much on purpose: the
+database driver's own message can name the host and the login. A PostgreSQL store also needs its
+driver: `uv tool install "probeowl[postgresql]"` ([`owl store`](cli.md#owl-store)).
+
 ## "authentication failed"
 
 ```text
