@@ -36,6 +36,7 @@ export {
   cardAccessProbes,
   runningCardRun,
   plantedCardRun,
+  titled,
   inactiveVisitorRun,
   notConfiguredCardRun,
   ambiguousEmailRun,

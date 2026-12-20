@@ -130,6 +130,21 @@ at this flow" and 2 as "look at the reason, then run it again".
 The run header names the probe by its title, then its id:
 `Run 9305b99c-...: Top-up completed (wallet/topup_completed) on tp_91f2c7 in uat`.
 
+An expectation with a [title](writing-probes.md#titles-say-what-a-rule-means) prints its title,
+then its rule, then the rows a failed one is about:
+
+```text
+  fail At most one active card
+       count(cards where status == 'active') <= 1  (2 <= 1)
+       C204518
+       C198220
+  fail all(cards, controller.status == status)  (fails for C177031)
+       C177031: active, revoked
+```
+
+A script that reads these lines: the rule of a titled expectation is on the line after its
+result, and row lines are new in this release.
+
 ## `owl catalog import`
 
 ```sh

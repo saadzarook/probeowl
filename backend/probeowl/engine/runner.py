@@ -37,6 +37,7 @@ from probeowl.model.probe import Probe
 from probeowl.model.run import (
     ExpectationEvaluation,
     ExpectationResult,
+    ExpectationRow,
     LocationResult,
     NotApplicable,
     Outcome,
@@ -62,9 +63,17 @@ class ProbeResult:
 
 
 @dataclass(frozen=True)
+class _Expectation:
+    text: str
+    node: Node
+    # What the rule means in words, when the probe says: results lead with it (#211).
+    title: str | None
+
+
+@dataclass(frozen=True)
 class _Step:
     when: tuple[str, Node] | None
-    expect: list[tuple[str, Node]]
+    expect: list[_Expectation]
 
 
 def check_probe(probe: Probe, entity: Entity) -> list[_Step]:
@@ -74,7 +83,11 @@ def check_probe(probe: Probe, entity: Entity) -> list[_Step]:
     steps = []
     for step in probe.steps:
         when = (step.when, _parse(step.when, entity)) if step.when else None
-        steps.append(_Step(when, [(text, _parse(text, entity)) for text in step.expect]))
+        expect = []
+        for item in step.expect:
+            text, title = (item, None) if isinstance(item, str) else (item.rule, item.title)
+            expect.append(_Expectation(text, _parse(text, entity), title))
+        steps.append(_Step(when, expect))
     return steps
 
 
@@ -181,10 +194,11 @@ def run_probe(
         data.read.clear()
         skip_all, cause = _skip_reason(step, data)
         by_condition = list(data.read)
-        for text, node in step.expect:
+        for expectation in step.expect:
+            node = expectation.node
             if skip_all is not None:
                 caveat = _caveat(by_condition)
-                skipped = _evaluation(index, text, ExpectationResult.SKIP, skip_all, caveat)
+                skipped = _evaluation(index, expectation, ExpectationResult.SKIP, skip_all, caveat)
                 expectations.append(_counted_against(skipped, cause, unusable, not_applicable))
                 continue
             data.read[:] = by_condition
@@ -192,14 +206,15 @@ def run_probe(
                 passed = evaluate(node, data) is True
             except Unavailable as err:
                 skipped = _evaluation(
-                    index, text, ExpectationResult.SKIP, str(err), _caveat(data.read)
+                    index, expectation, ExpectationResult.SKIP, str(err), _caveat(data.read)
                 )
                 expectations.append(_counted_against(skipped, err, unusable, not_applicable))
                 continue
             caveat = _caveat(data.read)
             result = ExpectationResult.PASS if passed else ExpectationResult.FAIL
             detail = None if passed else mask_text(_detail(node, data, masked, entity), hidden)
-            expectations.append(_evaluation(index, text, result, detail, caveat))
+            about = None if passed else _rows_about(node, data, masked, entity, hidden)
+            expectations.append(_evaluation(index, expectation, result, detail, caveat, about))
     locations = [result for read in reads.values() for result in read.results()]
     return ProbeResult(
         status=run_status(expectations, locations, unusable),
@@ -292,10 +307,23 @@ def _skip_reason(step: _Step, data: "_Data") -> tuple[str | None, Unavailable | 
 
 
 def _evaluation(
-    step: int, text: str, result: ExpectationResult, detail: str | None, caveat: str | None
+    step: int,
+    expectation: _Expectation,
+    result: ExpectationResult,
+    detail: str | None,
+    caveat: str | None,
+    about: tuple[list[ExpectationRow], int] | None = None,
 ) -> ExpectationEvaluation:
+    rows, total = about if about is not None else ([], None)
     return ExpectationEvaluation(
-        step=step, expectation=text, result=result, detail=detail, caveat=caveat
+        step=step,
+        expectation=expectation.text,
+        title=expectation.title,
+        result=result,
+        detail=detail,
+        caveat=caveat,
+        rows=rows,
+        rows_total=total,
     )
 
 
@@ -342,6 +370,10 @@ class _Data:
                 not_configured=read.not_configured,
             )
         return _readable(read, location)
+
+    def index_of(self, location: str, row: dict[str, Any]) -> int:
+        """The row's place in its location's rows, which is its place in the evidence."""
+        return next(i for i, r in enumerate(self._reads[location].rows) if r is row)
 
     def fanned_out(self, location: str, row: dict[str, Any]) -> list[dict[str, Any]] | None:
         found = self._row_of.get(id(row))
@@ -433,6 +465,81 @@ def _set_detail(node: Call, data: _Data, masked: dict[str, Masked], entity: Enti
     return f"{verb} {_listed([_show_plain(row.get(label)) for row in rows])}"
 
 
+def _rows_about(
+    node: Node, data: _Data, masked: dict[str, Masked], entity: Entity, hidden: frozenset[str]
+) -> tuple[list[ExpectationRow], int] | None:
+    """The rows a failed expectation is about: those all() or none() fails for, with the two
+    values compared on each, or the rows a failed count counted. None when it is about no rows.
+
+    Every value goes through the same masking as the detail: a masked field shows [masked],
+    and a hidden value is masked wherever it appears (#211).
+    """
+    counted = _counted_rows(node)
+    predicate: Node | None = None
+    if counted is not None:
+        location, rows = counted[0], matching_rows(counted[1], data)
+    elif isinstance(node, Call) and node.rows is not None and node.name in ("all", "none"):
+        location, rows, predicate = node.rows.location, failing_rows(node, data), node.predicate
+    else:
+        return None
+    if not rows:
+        return None
+    hides = masked.get(location, NOTHING_MASKED)
+    label = next((f for f in entity.locations[location].exposes if f.lower() not in hides), None)
+    compared = (
+        predicate if isinstance(predicate, Binary) and predicate.op in _COMPARED_OPS else None
+    )
+
+    def side(part: Node, row: dict[str, Any]) -> str:
+        if _row_reads_masked(part, location, masked):
+            return MASKED
+        return mask_text(_show_plain(evaluate(part, data, row)), hidden)
+
+    about = [
+        ExpectationRow(
+            location=location,
+            row=data.index_of(location, row),
+            label=None if label is None else mask_text(_show_plain(row.get(label)), hidden),
+            left=None if compared is None else side(compared.left, row),
+            right=None if compared is None else side(compared.right, row),
+        )
+        for row in rows[:_SHOWN_ROWS]
+    ]
+    return about, len(rows)
+
+
+_COMPARED_OPS = ("==", "!=", "<=", ">=", "<", ">")
+
+
+def _counted_rows(node: Node) -> tuple[str, Call] | None:
+    """The location and the count() a failed comparison is about, when one side is a count."""
+    if not isinstance(node, Binary) or node.op not in _COMPARED_OPS:
+        return None
+    counts = [
+        (part.rows.location, part)
+        for part in (node.left, node.right)
+        if isinstance(part, Call) and part.name == "count" and part.rows is not None
+    ]
+    return counts[0] if len(counts) == 1 else None
+
+
+def _row_reads_masked(node: Node, location: str, masked: dict[str, Masked]) -> bool:
+    """Whether a value read for one row of location comes from a masked field, anywhere in it."""
+    if isinstance(node, Ref):
+        if len(node.parts) == 1:  # a bare name is the row's own field
+            return node.parts[0].lower() in masked.get(location, NOTHING_MASKED)
+        return node.parts[1].lower() in masked.get(node.parts[0], NOTHING_MASKED)
+    if isinstance(node, Unary):
+        return _row_reads_masked(node.operand, location, masked)
+    if isinstance(node, Binary):
+        return _row_reads_masked(node.left, location, masked) or _row_reads_masked(
+            node.right, location, masked
+        )
+    if isinstance(node, ListOf):
+        return any(_row_reads_masked(item, location, masked) for item in node.items)
+    return _reads_masked(node, masked)
+
+
 def _listed(items: list[str]) -> str:
     more = len(items) - _SHOWN_ROWS
     shown = ", ".join(items[:_SHOWN_ROWS])
@@ -440,7 +547,11 @@ def _listed(items: list[str]) -> str:
 
 
 def _show_plain(value: Any) -> str:
-    return "null" if value is None else str(value)
+    if value is None:
+        return "null"
+    if isinstance(value, Decimal):
+        return format(value.normalize(), "f")
+    return str(value)
 
 
 def _reads_masked(node: Node, masked: dict[str, Masked]) -> bool:

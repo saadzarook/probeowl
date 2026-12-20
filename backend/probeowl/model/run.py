@@ -180,13 +180,48 @@ class Match(ProbeOwlModel):
     )
 
 
+class ExpectationRow(ProbeOwlModel):
+    """One row a failed expectation is about, with the values it compared on that row."""
+
+    location: str = Field(description="The location the row belongs to.")
+    row: int = Field(ge=0, description="The row's index in that location's evidence rows.")
+    label: str | None = Field(
+        default=None,
+        description=(
+            "What names the row: its first exposed field that is not masked, such as a card's "
+            "card_id. Null when every field is masked."
+        ),
+    )
+    left: str | None = Field(
+        default=None,
+        description=(
+            "The rule's left value on this row, as text; [masked] for a masked field. Null "
+            "when the rule compares nothing per row, as a count does."
+        ),
+    )
+    right: str | None = Field(default=None, description="The right value, as left.")
+
+
 class ExpectationEvaluation(ProbeOwlModel):
     """The result of one expectation in one run."""
 
     step: int = Field(ge=0, description="Index of the step in the probe.")
     expectation: str
+    title: str | None = Field(
+        default=None, description="The expectation's title, when its probe gives it one."
+    )
     result: ExpectationResult
     detail: str | None = Field(default=None, description="Values seen, or why it was skipped.")
+    rows: list[ExpectationRow] = Field(
+        default_factory=list,
+        description=(
+            "For a failed expectation over rows: the rows it fails for, or the rows a failed "
+            "count counted. At most 5; rows_total says how many there are."
+        ),
+    )
+    rows_total: int | None = Field(
+        default=None, ge=0, description="How many such rows there are, when there are any."
+    )
     caveat: str | None = Field(
         default=None,
         description=(

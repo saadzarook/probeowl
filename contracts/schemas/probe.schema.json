@@ -38,10 +38,20 @@
               "type": "string"
             },
             {
+              "$ref": "#/$defs/TitledExpectation"
+            },
+            {
               "items": {
-                "description": "One rule, such as count(ledger) == 2.",
-                "minLength": 1,
-                "type": "string"
+                "anyOf": [
+                  {
+                    "description": "One rule, such as count(ledger) == 2.",
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/TitledExpectation"
+                  }
+                ]
               },
               "minItems": 1,
               "type": "array"
@@ -54,6 +64,31 @@
         "expect"
       ],
       "title": "Step",
+      "type": "object"
+    },
+    "TitledExpectation": {
+      "additionalProperties": false,
+      "description": "A rule with what it means in words, for the people who read a result.",
+      "properties": {
+        "rule": {
+          "description": "One rule, such as count(ledger) == 2.",
+          "minLength": 1,
+          "title": "Rule",
+          "type": "string"
+        },
+        "title": {
+          "description": "What the rule means, such as 'At most one active card'. Results lead with it and keep the rule beside it.",
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "title"
+      ],
+      "title": "TitledExpectation",
       "type": "object"
     }
   },
@@ -144,9 +179,51 @@
           "type": "string"
         },
         {
+          "additionalProperties": false,
+          "properties": {
+            "rule": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "rule",
+            "title"
+          ],
+          "type": "object"
+        },
+        {
           "items": {
-            "minLength": 1,
-            "type": "string"
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "rule": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "title": {
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "rule",
+                  "title"
+                ],
+                "type": "object"
+              }
+            ]
           },
           "minItems": 1,
           "type": "array"

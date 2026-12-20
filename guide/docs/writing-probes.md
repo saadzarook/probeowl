@@ -181,6 +181,27 @@ expect:
   - all(cards, controller.status == status)
 ```
 
+## Titles: say what a rule means
+
+The people who read a result are often not the ones who wrote the probe. Give an expectation a
+title, and results lead with it and keep the rule beside it:
+
+```yaml
+expect:
+  - rule: count(cards where status == 'active') <= 1
+    title: At most one active card
+  - rule: all(cards, controller.status == status)
+    title: The door controller agrees with the database
+  - all(cards where status == 'active', valid_to > now())   # a rule alone still works
+```
+
+A title is plain text, up to 120 characters. It changes nothing about what is checked.
+
+When an expectation over rows fails, the result names the rows: the rows a failed `count` counted,
+or the rows `all` or `none` fails for, each with the two values it compared, such as
+`C177031: active, revoked`. Up to 5 are named, then "and 2 more". They are marked in the
+location's evidence too. A masked field shows `[masked]` there as everywhere else.
+
 ## Healthy comparison
 
 Give the entity a `healthy_sample`: an indexed `SELECT` of recent root keys that look healthy.

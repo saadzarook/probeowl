@@ -66,6 +66,8 @@ RULES: dict[DraftKind, list[str]] = {
     DraftKind.PROBE: [
         "kind is inspect (current state) or validate (a flow executed correctly).",
         "Each expectation is one rule over the entity's locations, such as count(ledger) == 2.",
+        "An expectation may be {rule: ..., title: ...}: the title says what it means in words, "
+        "up to 120 characters, for the people who read a result.",
         "The probe's entity must exist in the same application.",
     ],
     DraftKind.CONNECTOR: [

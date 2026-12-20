@@ -66,7 +66,20 @@ def masked_run(run: Run, entity: Entity, rest_connectors: Collection[str]) -> Ru
             "locations": locations,
             "expectations": [
                 e.model_copy(
-                    update={"detail": e.detail and mask_text(e.detail, values | unexposed)}
+                    update={
+                        "detail": e.detail and mask_text(e.detail, values | unexposed),
+                        # A failing row's label and values are a record's values too (#211).
+                        "rows": [
+                            r.model_copy(
+                                update={
+                                    name: text and mask_text(text, values | unexposed)
+                                    for name in ("label", "left", "right")
+                                    for text in [getattr(r, name)]
+                                }
+                            )
+                            for r in e.rows
+                        ],
+                    }
                 )
                 for e in run.expectations
             ],

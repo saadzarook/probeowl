@@ -11,6 +11,7 @@ import { ResultChip } from "./ResultChip";
 import { useSelection } from "../selection";
 import { CliCommand } from "./CliCommand";
 import { EvidencePanel } from "./EvidencePanel";
+import { ExpectationRows, expectationName, failingRows } from "./ExpectationRows";
 import { NotChecked } from "./NotChecked";
 import { OutcomeChip } from "./OutcomeChip";
 import { NotApplicableNote } from "./NotApplicableNote";
@@ -33,7 +34,7 @@ const UNREAD: ReadonlySet<LocationResult["outcome"]> = new Set(["error", "stale"
 function firstFailure(run: Run): { failed?: string; order?: string } {
   const failed = (run.expectations ?? []).find((e) => e.result === "fail");
   // With its caveat, such as a Missing record on a replica of unknown lag: never shown as certain.
-  if (failed) return { failed: withCaveat(`${failed.expectation}${failed.detail ? `: ${failed.detail}` : ""}`, failed.caveat) };
+  if (failed) return { failed: withCaveat(`${expectationName(failed)}${failed.detail ? `: ${failed.detail}` : ""}`, failed.caveat) };
   const location = (run.locations ?? []).find((l) => l.outcome !== "found");
   if (!location) return {};
   const reason = location.reason ? `: ${location.reason}` : "";
@@ -159,14 +160,19 @@ export function RunResult({ runId }: { runId: string }) {
             {expectations.map((e) => (
               <li key={`${e.step}:${e.expectation}`}>
                 <ResultChip evaluation={e} />
-                <code>{e.expectation}</code>
-                {e.detail && <span className="hint">{e.detail}</span>}
-                {e.caveat && <span className="hint caveat">{withCaveat(RESULT_LABELS[e.result], e.caveat)}</span>}
+                {/* The title first, for the people who read a result; the rule stays beside it (#211). */}
+                <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                  {e.title && <p className="m-0 font-semibold text-foreground">{e.title}</p>}
+                  <code>{e.expectation}</code>
+                  {e.detail && <span className="hint">{e.detail}</span>}
+                  {e.caveat && <span className="hint caveat">{withCaveat(RESULT_LABELS[e.result], e.caveat)}</span>}
+                  <ExpectationRows evaluation={e} />
+                </div>
               </li>
             ))}
           </ul>
           {/* Evidence names the location by its id: the expressions use it. */}
-          {current && <EvidencePanel title={current.location} location={current} />}
+          {current && <EvidencePanel title={current.location} location={current} failing={current.parent == null ? failingRows(expectations, current.location) : undefined} />}
         </div>
       </div>
     </section>

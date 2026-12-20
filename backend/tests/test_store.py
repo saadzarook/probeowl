@@ -101,7 +101,20 @@ def run_data(**changes: Any) -> dict[str, Any]:
                 "result": "fail",
                 "detail": "0",
                 "caveat": "reads a Missing record that may not have arrived yet",
-            }
+            },
+            {
+                # With a title and the rows it fails for (#211): stored, masked as reported.
+                "step": 4,
+                "expectation": "all(cards, controller.status == status)",
+                "title": "The door controller agrees with the database",
+                "result": "fail",
+                "detail": "fails for C177031",
+                "rows": [
+                    {"location": "cards", "row": 2, "label": "C177031"}
+                    | {"left": "active", "right": "[masked]"}
+                ],
+                "rows_total": 1,
+            },
         ],
     }
     return data | changes

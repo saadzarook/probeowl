@@ -263,7 +263,7 @@ def _probe_reads(app: LoadedApplication, entity: str) -> dict[str, list[tuple[st
         except ConfigError:
             continue  # owl check reports it as an error
         for step in steps:
-            nodes = [*([step.when[1]] if step.when else []), *(node for _, node in step.expect)]
+            nodes = [*([step.when[1]] if step.when else []), *(e.node for e in step.expect)]
             for node in nodes:
                 for location, field in fields_used(node):
                     found.setdefault(location, []).append((probe_name, field))
