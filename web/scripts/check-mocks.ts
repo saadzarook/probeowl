@@ -23,6 +23,8 @@ interface RealProbe {
   entity: string;
   /** The expect and when texts of each step; an inspect probe's flat expect list is one step per rule. */
   steps: string[][];
+  /** Each titled expectation's title, by its rule. */
+  titles: Map<string, string>;
 }
 interface RealTable {
   label: string;
@@ -83,10 +85,19 @@ function loadEntity(doc: Yaml): RealEntity {
 }
 
 function loadProbe(doc: Yaml): RealProbe {
+  // An expectation is a rule, or {rule, title}; a rule folded over lines reads as one line.
+  const titles = new Map<string, string>();
+  const rules = (value: unknown): string[] =>
+    (value === undefined ? [] : [value].flat()).map((item) => {
+      if (typeof item !== "object" || item === null) return String(item).trim();
+      const { rule, title } = item as { rule: string; title: string };
+      titles.set(rule.trim(), title);
+      return rule.trim();
+    });
   const steps = Array.isArray(doc["steps"])
-    ? (doc["steps"] as Yaml[]).map((step) => [...texts(step["when"]), ...texts(step["expect"])])
-    : texts(doc["expect"]).map((text) => [text]);
-  return { title: titleOf(doc, String(doc["probe"])), kind: String(doc["kind"]), entity: String(doc["entity"]), steps };
+    ? (doc["steps"] as Yaml[]).map((step) => [...texts(step["when"]), ...rules(step["expect"])])
+    : rules(doc["expect"]).map((text) => [text]);
+  return { title: titleOf(doc, String(doc["probe"])), kind: String(doc["kind"]), entity: String(doc["entity"]), steps, titles };
 }
 
 function loadApplications(): Map<string, RealApplication> {
@@ -268,6 +279,10 @@ function checkRuns(real: Map<string, RealApplication>): void {
       const step = probe?.steps[e.step];
       if (probe !== undefined && (step === undefined || !step.includes(e.expectation))) {
         mismatch(file, `${where}.expectations[${i}].expectation`, e.expectation, step === undefined ? `a step of ${run.probe} (step ${e.step} does not exist)` : oneOf(step));
+      }
+      const title = probe?.titles.get(e.expectation);
+      if (probe !== undefined && (e.title ?? undefined) !== title) {
+        mismatch(file, `${where}.expectations[${i}].title`, e.title ?? null, JSON.stringify(title ?? null));
       }
     });
   }

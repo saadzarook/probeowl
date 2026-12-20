@@ -105,9 +105,6 @@ const expectations: ExpectationEvaluation[] = [
   },
 ];
 
-/** The same results as a probe that titles its expectations returns them. No example does yet: a mock only. */
-export const TITLES = ["At most one active card", "No active card is past its end date", "The door controller agrees with the database"];
-export const titled = (run: Run): Run => ({ ...run, expectations: (run.expectations ?? []).map((e, index) => ({ ...e, title: TITLES[index] ?? null })) });
 
 const contractorMatch = { subject: "VP00012931", fields: { type: "contractor", status: "active", created_at: "2024-03-02" } };
 

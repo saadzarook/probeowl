@@ -137,7 +137,7 @@ test("a finished inspect run can be compared with a healthy record too", async (
 });
 
 test("a titled expectation leads with its title, and failures name their rows and values (#211)", async ({ page }) => {
-  await page.goto("/runs?run=run_card_titled");
+  await page.goto("/runs?run=run_card");
   const result = page.getByRole("region", { name: "Inspect result" });
   const expectations = result.locator(".expectations > li");
   await expect(expectations).toHaveCount(3);
@@ -155,11 +155,4 @@ test("a titled expectation leads with its title, and failures name their rows an
   await expect(table.getByRole("row", { name: /C204518/ })).toContainText("fails a check");
   await expect(table.getByRole("row", { name: /C204518/ })).toHaveAttribute("data-highlight", "missing");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-});
-
-test("without a title the rule leads, as before, with its rows beneath (#211)", async ({ page }) => {
-  await page.goto("/runs?run=run_card");
-  const first = page.getByRole("region", { name: "Inspect result" }).locator(".expectations > li").first();
-  await expect(first.locator("p.font-semibold")).toHaveCount(0);
-  await expect(first.getByRole("list", { name: "Rows of count(cards where status == 'active') <= 1" }).getByRole("listitem")).toHaveText(["C204518", "C198220"]);
 });

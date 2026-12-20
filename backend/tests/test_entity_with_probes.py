@@ -77,8 +77,8 @@ def test_one_preview_shows_every_files_change_and_writes_nothing(broken: Broken)
         "wallet/probes/topup_webhooked.yaml",
     ]
     for probe in change["probe_changes"]:
-        assert "-  - expect: count(webhook) >= 1" in probe["diff"]
-        assert "+  - expect: count(record) == 1" in probe["diff"]
+        assert "-      rule: count(webhook) >= 1" in probe["diff"]
+        assert "+      rule: count(record) == 1" in probe["diff"]
         assert probe["written"] is False
     assert change["report"]["can_save"] is True
     assert broken.untouched()

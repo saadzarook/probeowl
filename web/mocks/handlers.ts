@@ -37,7 +37,7 @@ import {
   inactiveVisitorRun,
   notConfiguredCardRun,
   plantedCardRun,
-  titled,
+  withTitles,
   runningCardRun,
   runningValidateRun,
   skippedCardRun,
@@ -1074,7 +1074,6 @@ export const handlers = [
     const id = String(params["run_id"]);
     if (SEEDED_RUNS.includes(id) && !polls.has(id)) seedRuns();
     if (id === "run_card") seedCardRun();
-    if (id === "run_card_titled") seedCardRun(id);
     if (id === "run_webhook_twice" && !polls.has(id)) {
       polls.set(id, { seen: POLLS_BEFORE_FINISHED, request: { application: "wallet", environment: "uat", probe: "topup_completed", value: "tp_91f2c7", investigation: { reason: "incident", reference: "WALLET-482" } } });
     }
@@ -1084,7 +1083,7 @@ export const handlers = [
     const running = poll.seen < POLLS_BEFORE_FINISHED;
     const { request } = poll;
     const found = poll.sample ? sampleRun(id, poll.sample, request.value, running) : runFor(id, request, running);
-    const run = id === "run_card_titled" ? titled(found) : id === "run_webhook_twice" ? webhookTwice(found) : found;
+    const run = withTitles(id === "run_webhook_twice" ? webhookTwice(found) : found);
     const matches = piiKey() ? [...(run.matches ?? [])].sort((a, b) => a.subject.localeCompare(b.subject)).map(masked) : run.matches;
     return json(masked({
       ...run,
@@ -1247,7 +1246,7 @@ export const handlers = [
     const from = polls.get(id);
     if (from === undefined) return problem(404, "Not Found", "No such run.");
     const body = (await request.json()) as { subjects?: string[]; value?: string; picks?: number[] };
-    const run = runFor(id, from.request, false);
+    const run = withTitles(runFor(id, from.request, false));
     const known = (run.matches ?? []).map((m) => m.subject).sort();
     let subjects = body.subjects ?? [];
     if (piiKey()) {

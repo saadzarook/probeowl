@@ -41,9 +41,14 @@ echo "== C204518 in Production: the card resolves to its visitor, with three iss
 inspect 1 C204518 $prod
 expect '^Resolved card_id C204518 -> visitor_profile_id VP00012931 via cards\.card_id$'
 expect '^  controller\[cards 3\] +Found$'
-expect "^  fail count\(cards where status == 'active'\) <= 1  \(2 <= 1\)$"
-expect "^  fail all\(cards where status == 'active', valid_to > now\(\)\)  \(fails for C198220\)$"
-expect '^  fail all\(cards, controller\.status == status\)  \(fails for C177031\)$'
+# Each expectation prints its title, then its rule, then the rows it is about (#211, #237).
+expect '^  fail At most one active card$'
+expect "^       count\(cards where status == 'active'\) <= 1  \(2 <= 1\)$"
+expect '^  fail No active card is past its end date$'
+expect "^       all\(cards where status == 'active', valid_to > now\(\)\)  \(fails for C198220\)$"
+expect '^  fail The door controller agrees with the database$'
+expect '^       all\(cards, controller\.status == status\)  \(fails for C177031\)$'
+expect '^       C177031: active, revoked$'
 # The dev replica login cannot read replication status: a warning, not a failure. It names the
 # privilege MariaDB refused: SLAVE MONITOR on 11.8, REPLICA MONITOR on some others, the same one.
 expect "^warning: Replica lag unknown for access_db \(missing (REPLICA|SLAVE) MONITOR\): Missing results can't be confirmed fresh$"
@@ -61,7 +66,7 @@ reject 'controller['
 echo "== C204518 in UAT: the same planted data, through the UAT bindings"
 inspect 1 C204518 --env uat --reason customer_complaint
 expect '^Run [0-9a-f-]{36}: Visitor cards \(card_access/visitor_cards\) on C204518 in uat$'
-expect '^  fail all\(cards, controller\.status == status\)  \(fails for C177031\)$'
+expect '^       all\(cards, controller\.status == status\)  \(fails for C177031\)$'
 
 echo "== no response names a host, port, login or secret reference"
 # shellcheck disable=SC2086

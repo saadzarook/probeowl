@@ -120,12 +120,16 @@ probe: visitor_cards
 kind: inspect
 entity: visitor
 expect:
-  - count(cards where status == 'active') <= 1
-  - all(cards where status == 'active', valid_to > now())
-  - all(cards, controller.status == status)     # database and controller agree
+  - rule: count(cards where status == 'active') <= 1
+    title: At most one active card
+  - rule: all(cards where status == 'active', valid_to > now())
+    title: No active card is past its end date
+  - rule: all(cards, controller.status == status)
+    title: The door controller agrees with the database
 ```
 
-The last line checks the two systems agree. Inside `all(cards, ...)`, each card is checked in
+Each expectation is a rule with a [title](writing-probes.md#titles-say-what-a-rule-means), which
+results lead with. The last rule checks the two systems agree. Inside `all(cards, ...)`, each card is checked in
 turn: `status` is that card's status in the database, and `controller.status` is what the door
 controller said about the same card. One card that disagrees fails the expectation, and the
 result lists the cards that do. The example visitor `VP00012931` has three planted problems for you to find.

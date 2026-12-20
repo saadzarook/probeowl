@@ -14,8 +14,10 @@ Run d0331681-…: wallet/topup_completed on tp_91f2c7 in prod
   webhook          Found
   ledger           Missing - replica lag unknown, the record may not have arrived yet
   payment          Found
-  pass payment.amount == record.amount
-  fail count(ledger) == 2  (0 == 2)  - reads a Missing record that may not have arrived yet: replica lag unknown
+  pass The provider charged the top-up's amount
+       payment.amount == record.amount
+  fail The ledger has exactly one double entry
+       count(ledger) == 2  (0 == 2)  - reads a Missing record that may not have arrived yet: replica lag unknown
   …
 Run d0331681-…: failed - replica lag unknown: 1 Missing result may not have arrived yet
 ```
