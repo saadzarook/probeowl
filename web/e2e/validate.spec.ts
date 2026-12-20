@@ -412,3 +412,56 @@ test("the Reference field's example names no application, on Validate and Inspec
     }
   }
 });
+
+test("Evidence shows the rows a location returned, masked as the API returns them, and nothing else (#210)", async ({ page }) => {
+  await openValidate(page);
+  await page.getByLabel("Any ID").fill("tp_91f2c7");
+  await page.getByLabel("Reason").selectOption("incident");
+  await page.getByLabel(/^Reference/).fill("WALLET-482");
+  const answers: string[] = [];
+  page.on("response", (r) => {
+    if (/\/api\/runs\/[^/]+$/.test(new URL(r.url()).pathname)) void r.text().then((t) => answers.push(t), () => undefined);
+  });
+  await page.getByRole("button", { name: "Validate" }).click();
+  const result = page.getByRole("region", { name: "Run result" });
+  await expect(result.getByText("Failed", { exact: true })).toBeVisible();
+
+  // One row: the record, with its PII column as the runner masked it.
+  await result.getByRole("button", { name: /Top-up record/ }).click();
+  const record = result.getByRole("region", { name: "Evidence: record" });
+  const rows = record.getByRole("table", { name: "Rows of record" });
+  await expect(rows.getByRole("columnheader")).toHaveText(["topup_id", "amount", "currency", "status", "provider_payment_id", "ledger_txn_id", "customer_email", "created_at"]);
+  await expect(rows.getByRole("row").nth(1).getByRole("cell")).toHaveText(["tp_91f2c7", "500.00", "USD", "succeeded", "pay_7hq2m9", "lt_55e1a0", "[masked]", "2026-01-01T09:58:41"]);
+
+  // Every value on screen is one the API answered with: the screen adds nothing of its own.
+  const run = JSON.parse(answers[answers.length - 1] ?? "{}") as { locations: { location: string; evidence?: { rows?: Record<string, unknown>[] } }[] };
+  const returned = (run.locations.find((l) => l.location === "record")?.evidence?.rows ?? []).flatMap((row) => Object.values(row).map(String));
+  const shown = await rows.getByRole("cell").allInnerTexts();
+  expect(shown.length).toBeGreaterThan(0);
+  for (const value of shown) expect(returned).toContain(value);
+
+  // Several rows, and a location with none.
+  await result.getByRole("button", { name: /Webhook deliveries/ }).click();
+  await expect(result.getByRole("table", { name: "Rows of webhook" }).getByRole("row")).toHaveCount(3);
+  await result.getByRole("button", { name: /Ledger/ }).click();
+  const ledger = result.getByRole("region", { name: "Evidence: ledger" });
+  await expect(ledger).toContainText("0 rows");
+  await expect(ledger.getByRole("table")).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test("below 768 px the rows are cards, and the page is no wider than the screen (#210)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openValidate(page);
+  await page.getByLabel("Any ID").fill("tp_91f2c7");
+  await page.getByLabel("Reason").selectOption("incident");
+  await page.getByLabel(/^Reference/).fill("WALLET-482");
+  await page.getByRole("button", { name: "Validate" }).click();
+  const result = page.getByRole("region", { name: "Run result" });
+  await result.getByRole("button", { name: /Webhook deliveries/ }).click();
+  const evidence = result.getByRole("region", { name: "Evidence: webhook" });
+  await expect(evidence.getByRole("table")).toHaveCount(0);
+  await expect(evidence.getByRole("list", { name: "Rows of webhook" }).getByRole("listitem")).toHaveCount(2);
+  await expect(evidence).toContainText("payment.captured");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
