@@ -125,6 +125,8 @@ test("editing the YAML reruns the checks; an unreadable draft fails the Probe ch
   await expect(page.getByLabel("Owner")).toHaveValue("wallet-team");
   await expect(page.getByLabel("Owner")).toBeDisabled();
   await expect(page.getByLabel("Entity", { exact: true })).toHaveValue("topup");
+  // What blocks the save is the YAML, never a setting it cannot read just now.
+  await expect(page.getByText("Give the probe a title to save it")).toHaveCount(0);
 });
 
 test("a time filter missing in the entity fails the check and a test run is refused", async ({ page }) => {

@@ -152,7 +152,7 @@ export function ProbeEditorPage({ item }: { item: NavItem }) {
   let saveBlocked: string | undefined;
   if (existing && !isOpened) saveBlocked = `A probe named ${savedName} already exists: open it to edit it.`;
   else if (isOpened && probeYaml !== undefined && sameText(probeYaml, opened.text) && !entityChanged) saveBlocked = "Nothing to save";
-  else if (!isOpened && fields !== undefined && fields.title.trim() === "") saveBlocked = "Give the probe a title to save it";
+  else if (!isOpened && readable !== undefined && readable.title.trim() === "") saveBlocked = "Give the probe a title to save it";
   else if (checks.data?.can_save !== true) saveBlocked = "Fix the failed checks to save";
   const canSave = enabled && environment !== undefined && savedName !== "" && saveBlocked === undefined;
 
