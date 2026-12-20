@@ -44,7 +44,7 @@ def save_run(conn: Connection, workspace_id: str, run: Run) -> None:
             conn.execute(insert(evidence).values(**ids, seq=seq, **_evidence_row(result.evidence)))
     for seq, evaluation in enumerate(run.expectations):
         conn.execute(
-            insert(expectation_results).values(**ids, seq=seq, **evaluation.model_dump(mode="json"))
+            insert(expectation_results).values(**ids, seq=seq, **_expectation_row(evaluation))
         )
 
 
@@ -81,6 +81,9 @@ def get_run(conn: Connection, workspace_id: str, run_id: str) -> Run:
             detail=r.detail,
             caveat=r.caveat,
             not_applicable=bool(r.not_applicable),
+            title=r.title,
+            rows=r.failing_rows or [],
+            rows_total=r.rows_total,
         )
         for r in conn.execute(
             select(expectation_results).filter_by(**child).order_by(expectation_results.c.seq)
@@ -120,6 +123,13 @@ def get_run(conn: Connection, workspace_id: str, run_id: str) -> Run:
         locations=locations,
         expectations=expectations,
     )
+
+
+def _expectation_row(evaluation: ExpectationEvaluation) -> dict[str, Any]:
+    row = evaluation.model_dump(mode="json")
+    # "rows" is a reserved word on some databases: the column is failing_rows.
+    row["failing_rows"] = row.pop("rows") or None
+    return row
 
 
 def _run_row(run: Run) -> dict[str, Any]:

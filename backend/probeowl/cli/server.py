@@ -15,7 +15,7 @@ import httpx
 import typer
 
 from probeowl.api.local_only import HEADER
-from probeowl.model.run import LocationResult, Reason, Run, RunStatus
+from probeowl.model.run import ExpectationRow, LocationResult, Reason, Run, RunStatus
 
 SERVER_VARIABLE = "PROBEOWL_SERVER"
 DEFAULT_SERVER = "http://127.0.0.1:7878"
@@ -149,12 +149,31 @@ def _location_line(location: LocationResult) -> str:
 
 
 def print_expectations(run: Run) -> None:
-    """One line per expectation: its result, its text and, when not passed, the detail."""
+    """Each expectation: its result, then its title when it has one, its rule with the detail
+    when not passed, and the rows a failed one is about."""
     for e in run.expectations:
         detail = f"  ({e.detail})" if e.detail else ""
         caveat = f"  - {e.caveat}" if e.caveat else ""
         result = "n/a" if e.not_applicable else e.result.value
-        typer.echo(f"  {result:<4} {e.expectation}{detail}{caveat}")
+        rule = f"{e.expectation}{detail}{caveat}"
+        if e.title:
+            typer.echo(f"  {result:<4} {e.title}")
+            typer.echo(f"       {rule}")
+        else:
+            typer.echo(f"  {result:<4} {rule}")
+        for row in e.rows:
+            typer.echo(f"       {_row_line(row)}")
+        more = (e.rows_total or 0) - len(e.rows)
+        if more > 0:
+            typer.echo(f"       and {more} more")
+
+
+def _row_line(row: ExpectationRow) -> str:
+    # Masked as the server stored it: the CLI adds nothing of its own.
+    name = row.label if row.label is not None else f"{row.location} row {row.row + 1}"
+    if row.left is None or row.right is None:
+        return name
+    return f"{name}: {row.left}, {row.right}"
 
 
 def not_applicable_notes(run: Run) -> list[str]:

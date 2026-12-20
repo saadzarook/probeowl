@@ -4416,6 +4416,12 @@ components:
         expectation:
           type: string
           title: Expectation
+        title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Title
+          description: The expectation's title, when its probe gives it one.
         result:
           $ref: '#/components/schemas/ExpectationResult'
         detail:
@@ -4424,6 +4430,21 @@ components:
           - type: 'null'
           title: Detail
           description: Values seen, or why it was skipped.
+        rows:
+          items:
+            $ref: '#/components/schemas/ExpectationRow'
+          type: array
+          title: Rows
+          description: 'For a failed expectation over rows: the rows it fails for,
+            or the rows a failed count counted. At most 5; rows_total says how many
+            there are.'
+        rows_total:
+          anyOf:
+          - type: integer
+            minimum: 0.0
+          - type: 'null'
+          title: Rows Total
+          description: How many such rows there are, when there are any.
         caveat:
           anyOf:
           - type: string
@@ -4454,6 +4475,46 @@ components:
       - skip
       title: ExpectationResult
       description: 'How one expectation ended. Skip: an input it needs is Blocked.'
+    ExpectationRow:
+      properties:
+        location:
+          type: string
+          title: Location
+          description: The location the row belongs to.
+        row:
+          type: integer
+          minimum: 0.0
+          title: Row
+          description: The row's index in that location's evidence rows.
+        label:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Label
+          description: 'What names the row: its first exposed field that is not masked,
+            such as a card''s card_id. Null when every field is masked.'
+        left:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Left
+          description: The rule's left value on this row, as text; [masked] for a
+            masked field. Null when the rule compares nothing per row, as a count
+            does.
+        right:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Right
+          description: The right value, as left.
+      additionalProperties: false
+      type: object
+      required:
+      - location
+      - row
+      title: ExpectationRow
+      description: One row a failed expectation is about, with the values it compared
+        on that row.
     ExternalQueryStepView:
       properties:
         kind:

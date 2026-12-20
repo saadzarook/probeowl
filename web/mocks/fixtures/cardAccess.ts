@@ -88,11 +88,26 @@ const controllerLookups: LocationResult[] = plantedCards.map((card, row) => ({
   evidence: evidence("door_controller_api", `GET /cards/${card.card_id}`, [{ status: "active" }], undefined, { card_id: card.card_id }),
 }));
 
+// As the runner reports them: a failed count names the rows it counted, a failed all() the rows
+// it fails for with the two values compared on each (#211).
 const expectations: ExpectationEvaluation[] = [
-  { step: 0, expectation: "count(cards where status == 'active') <= 1", result: "fail", detail: "got 2", not_applicable: false },
-  { step: 1, expectation: "all(cards where status == 'active', valid_to > now())", result: "fail", detail: "C198220 expired", not_applicable: false },
-  { step: 2, expectation: "all(cards, controller.status == status)", result: "fail", detail: "C177031 differs", not_applicable: false },
+  {
+    step: 0, expectation: "count(cards where status == 'active') <= 1", result: "fail", detail: "got 2", not_applicable: false,
+    rows: [{ location: "cards", row: 0, label: "C204518" }, { location: "cards", row: 1, label: "C198220" }], rows_total: 2,
+  },
+  {
+    step: 1, expectation: "all(cards where status == 'active', valid_to > now())", result: "fail", detail: "C198220 expired", not_applicable: false,
+    rows: [{ location: "cards", row: 1, label: "C198220", left: "2026-09-30", right: "2026-10-30 10:00:00+00:00" }], rows_total: 1,
+  },
+  {
+    step: 2, expectation: "all(cards, controller.status == status)", result: "fail", detail: "C177031 differs", not_applicable: false,
+    rows: [{ location: "cards", row: 2, label: "C177031", left: "active", right: "revoked" }], rows_total: 1,
+  },
 ];
+
+/** The same results as a probe that titles its expectations returns them. No example does yet: a mock only. */
+export const TITLES = ["At most one active card", "No active card is past its end date", "The door controller agrees with the database"];
+export const titled = (run: Run): Run => ({ ...run, expectations: (run.expectations ?? []).map((e, index) => ({ ...e, title: TITLES[index] ?? null })) });
 
 const contractorMatch = { subject: "VP00012931", fields: { type: "contractor", status: "active", created_at: "2024-03-02" } };
 

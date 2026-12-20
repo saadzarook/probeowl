@@ -78,3 +78,27 @@ test("an environment with no runs says so and where to start one", async ({ page
   const empty = page.getByRole("region", { name: /^No runs yet in Card access/ });
   await expect(empty.getByRole("link", { name: "Validate" })).toHaveAttribute("href", "/validate");
 });
+
+test("Evidence marks the rows a failed expectation is about, and the result leads with its title (#210, #211)", async ({ page }) => {
+  await page.goto("/runs?run=run_webhook_twice");
+  const result = page.getByRole("region", { name: "Run result" });
+  await expect(result.getByText("First failed expectation: Exactly one webhook delivery: 2 == 1")).toBeVisible();
+  const first = result.locator(".expectations > li").first();
+  await expect(first.locator("p").first()).toHaveText("Exactly one webhook delivery");
+  await expect(first.locator("code")).toHaveText("count(webhook) == 1");
+  await expect(first.getByRole("listitem")).toHaveText(["8801", "8802"]);
+
+  await result.getByRole("button", { name: /Webhook deliveries/ }).click();
+  const rows = result.getByRole("table", { name: "Rows of webhook" });
+  await expect(rows.getByRole("columnheader").first()).toHaveText("Check");
+  for (const index of [1, 2]) {
+    await expect(rows.getByRole("row").nth(index)).toHaveAttribute("data-highlight", "missing");
+    await expect(rows.getByRole("row").nth(index).getByRole("cell").first()).toHaveText("Fails");
+  }
+  // A location no failed expectation names rows of is not marked, and has no Check column.
+  await result.getByRole("button", { name: /Top-up record/ }).click();
+  const record = result.getByRole("table", { name: "Rows of record" });
+  await expect(record.getByRole("columnheader").first()).toHaveText("topup_id");
+  await expect(record.locator("[data-highlight]")).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});

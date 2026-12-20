@@ -162,6 +162,10 @@ expectation_results = Table(
     Column("detail", Text),
     Column("caveat", Text),
     Column("not_applicable", Boolean),  # None on runs stored before 0010: applicable
+    # None on runs stored before 0011, and where the probe gives no title or no rows fail.
+    Column("title", String(120)),
+    Column("failing_rows", JsonText),  # masked, as the runner reported them
+    Column("rows_total", Integer),
     ForeignKeyConstraint(["workspace_id", "run_id"], ["runs.workspace_id", "runs.id"]),
 )
 

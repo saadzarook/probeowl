@@ -37,6 +37,7 @@ import {
   inactiveVisitorRun,
   notConfiguredCardRun,
   plantedCardRun,
+  titled,
   runningCardRun,
   runningValidateRun,
   skippedCardRun,
@@ -372,8 +373,21 @@ function seedRuns() {
     });
   }
 }
-function seedCardRun() {
-  polls.set("run_card", {
+/**
+ * tp_91f2c7 as a probe that also expects exactly one webhook delivery returns it: a failed count
+ * that names the two rows it counted. No example has that rule: a mock only (#211).
+ */
+function webhookTwice(run: Run): Run {
+  const counted = {
+    step: 2, expectation: "count(webhook) == 1", title: "Exactly one webhook delivery", result: "fail" as const, detail: "2 == 1", not_applicable: false,
+    rows: [{ location: "webhook", row: 0, label: "8801" }, { location: "webhook", row: 1, label: "8802" }], rows_total: 2,
+  };
+  return { ...run, expectations: [counted, ...(run.expectations ?? [])] };
+}
+
+function seedCardRun(id = "run_card") {
+  if (polls.has(id)) return;
+  polls.set(id, {
     seen: POLLS_BEFORE_FINISHED,
     request: { application: "card_access", environment: "uat", probe: "visitor_cards", value: "VP00012931", identifier: "visitor_profile_id", investigation: { reason: "incident", reference: "SUP-1" } },
   });
@@ -1060,12 +1074,17 @@ export const handlers = [
     const id = String(params["run_id"]);
     if (SEEDED_RUNS.includes(id) && !polls.has(id)) seedRuns();
     if (id === "run_card") seedCardRun();
+    if (id === "run_card_titled") seedCardRun(id);
+    if (id === "run_webhook_twice" && !polls.has(id)) {
+      polls.set(id, { seen: POLLS_BEFORE_FINISHED, request: { application: "wallet", environment: "uat", probe: "topup_completed", value: "tp_91f2c7", investigation: { reason: "incident", reference: "WALLET-482" } } });
+    }
     const poll = polls.get(id);
     if (poll === undefined) return problem(404, "Not Found", "No such run.");
     polls.set(id, { ...poll, seen: poll.seen + 1 });
     const running = poll.seen < POLLS_BEFORE_FINISHED;
     const { request } = poll;
-    const run = poll.sample ? sampleRun(id, poll.sample, request.value, running) : runFor(id, request, running);
+    const found = poll.sample ? sampleRun(id, poll.sample, request.value, running) : runFor(id, request, running);
+    const run = id === "run_card_titled" ? titled(found) : id === "run_webhook_twice" ? webhookTwice(found) : found;
     const matches = piiKey() ? [...(run.matches ?? [])].sort((a, b) => a.subject.localeCompare(b.subject)).map(masked) : run.matches;
     return json(masked({
       ...run,

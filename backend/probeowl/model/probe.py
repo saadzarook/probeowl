@@ -25,17 +25,35 @@ class ProbeKind(StrEnum):
     HEALTH = "health"
 
 
+class TitledExpectation(ProbeOwlModel):
+    """A rule with what it means in words, for the people who read a result."""
+
+    rule: Expectation
+    title: str = Field(
+        min_length=1,
+        max_length=120,
+        description=(
+            "What the rule means, such as 'At most one active card'. Results lead with it "
+            "and keep the rule beside it."
+        ),
+    )
+
+
+ExpectationItem = Expectation | TitledExpectation
+
+
 def _as_list(value: Any) -> Any:
-    # `expect: count(webhook) >= 1` is shorthand for a list of one.
-    return [value] if isinstance(value, str) else value
+    # `expect: count(webhook) >= 1`, or one {rule, title}, is shorthand for a list of one.
+    return [value] if isinstance(value, str | dict) else value
 
 
 ExpectationList = Annotated[
-    list[Expectation],
+    list[ExpectationItem],
     Field(min_length=1),
     BeforeValidator(
         _as_list,
-        json_schema_input_type=Expectation | Annotated[list[Expectation], Field(min_length=1)],
+        json_schema_input_type=ExpectationItem
+        | Annotated[list[ExpectationItem], Field(min_length=1)],
     ),
 ]
 
@@ -49,11 +67,19 @@ class Step(ProbeOwlModel):
 
 def _add_shorthand(schema: dict[str, Any]) -> None:
     # The model only has `steps`; YAML may use a top-level `expect` instead.
+    # Written out, not a $ref: this is added after the model's own definitions are collected.
+    titled = {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["rule", "title"],
+        "properties": {
+            "rule": {"type": "string", "minLength": 1},
+            "title": {"type": "string", "minLength": 1, "maxLength": 120},
+        },
+    }
+    one = {"anyOf": [{"type": "string", "minLength": 1}, titled]}
     schema["properties"]["expect"] = {
-        "anyOf": [
-            {"type": "string", "minLength": 1},
-            {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
-        ],
+        "anyOf": [*one["anyOf"], {"type": "array", "minItems": 1, "items": one}],
         "description": "Shorthand for steps: [{expect: ...}].",
     }
     schema["required"].remove("steps")
