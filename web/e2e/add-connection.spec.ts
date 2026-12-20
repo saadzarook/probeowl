@@ -247,3 +247,26 @@ test("Save shows the preview in its dialog without Preview first, and says what'
   await page.getByRole("dialog").getByRole("button", { name: "Write orders_mariadb" }).click();
   await expect(page.getByRole("heading", { name: "orders_mariadb is connected in UAT" })).toBeVisible();
 });
+
+test("Confirm all confirms what it can, and names a table it could not with the reason (#208)", async ({ page }) => {
+  await open(page, /Orders/, "uat");
+  await page.getByRole("button", { name: /^MariaDB/ }).click();
+  await page.getByLabel("Connector id").fill("orders_busy");
+  await page.getByLabel("Host").fill("db.example.test");
+  await page.getByLabel("Database").fill("orders_uat");
+  await page.getByLabel("Read-only login").fill("probeowl_ro");
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Save orders_busy" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Write orders_busy" }).click();
+  await page.getByRole("button", { name: "Import orders_busy's tables" }).click();
+  await page.getByRole("button", { name: "Confirm all 2 as suggested" }).click();
+
+  // The table refused first doesn't stop the one after it.
+  await expect(page.getByRole("status").filter({ hasText: "Confirmed" })).toContainText("Confirmed 1 table's label in orders/catalog.yaml");
+  const left = page.getByRole("alert").filter({ hasText: "not confirmed" });
+  await expect(left).toContainText("1 table was not confirmed. Nothing was written for it:");
+  await expect(left.getByRole("listitem")).toContainText("cards: orders/catalog.yaml changed since its preview; preview the change again.");
+  await expect(left.getByRole("link", { name: "Finish on Tables" })).toHaveAttribute("href", "/tables");
+  await expect(page.getByRole("link", { name: "Next: create an entity" })).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});

@@ -880,6 +880,11 @@ export const handlers = [
     });
     if (base === undefined || base === null) return json(change(false));
     if (CONFLICTS_ONCE.delete(entry.table)) versions.set(application, (versions.get(application) ?? 0) + 1);
+    // A connector named orders_busy: catalog.yaml changes under its cards table, every time, as when
+    // someone else is editing the file. Confirm all then leaves cards and confirms the rest (#208).
+    if (entry.connector === "orders_busy" && entry.table === "cards") {
+      return problem(409, "Conflict", `${path} changed since its preview; preview the change again.`);
+    }
     if (base !== (catalogOf(application) === undefined ? "absent" : baseOf(application))) {
       return problem(409, "Conflict", `${path} changed since its preview; preview the change again.`);
     }
