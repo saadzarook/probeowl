@@ -193,9 +193,12 @@ def test_a_tried_value_is_masked_when_any_identifier_it_was_tried_as_is_pii_now(
     from tests.conftest import EXAMPLES
 
     visitor = load_applications(EXAMPLES)["card_access"].entities["visitor"]
-    tried = {"tried_as": ["visitor_profile_id", "card_id"], "value": "C204518"}
+    tried: dict[str, JsonValue] = {
+        "tried_as": ["visitor_profile_id", "card_id"],
+        "value": "C204518",
+    }
     assert masked_details(dict(tried), visitor)["value"] == "C204518"
-    with_email = {"tried_as": ["card_id", "email"], "value": "C204518"}
+    with_email: dict[str, JsonValue] = {"tried_as": ["card_id", "email"], "value": "C204518"}
     assert masked_details(dict(with_email), visitor)["value"] == MASKED
     # With its entity gone, nothing says the value is not personal data.
     assert masked_details(dict(tried), None)["value"] == MASKED
