@@ -215,7 +215,10 @@ def test_owl_inspect_notes_checks_not_applicable_and_exits_0(owl_api: Setup) -> 
     out = result.output
     unbound = r"^  controller\[cards 1\] Not configured  door_controller_api has no binding here$"
     assert re.search(unbound, out, re.M)
-    assert "  n/a  all(cards, controller.status == status)  (needs controller" in out
+    assert (
+        "  n/a  The door controller agrees with the database\n"
+        "       all(cards, controller.status == status)  (needs controller"
+    ) in out
     assert f"note: {NOTE}" in out
     assert re.search(r"^Run [0-9a-f-]{36}: passed$", out, re.M)
 
@@ -249,8 +252,14 @@ def test_owl_validate_notes_them_too(setup: Setup, monkeypatch: pytest.MonkeyPat
     assert result.exit_code == 0, result.output
     out = result.output
     assert re.search(r"^  payment\s+Not configured  checkout_api has no binding here$", out, re.M)
-    assert "  n/a  payment.amount == record.amount  (needs payment" in out
-    assert "  skip payment.status != 'captured'  (when record.status == 'failed' is false)" in out
+    assert (
+        "  n/a  The provider charged the top-up's amount\n"
+        "       payment.amount == record.amount  (needs payment"
+    ) in out
+    assert (
+        "  skip The provider did not capture a failed top-up\n"
+        "       payment.status != 'captured'  (when record.status == 'failed' is false)"
+    ) in out
     assert "note: 2 checks not applicable in uat: checkout_api has no binding here" in out
     strict = runner.invoke(cli.app, [*args, "--strict"])
     assert strict.exit_code == 2, strict.output

@@ -44,7 +44,10 @@ def test_tp_91f2c7_fails_with_ledger_entries_missing(api: Setup) -> None:
     result = owl("topup", "tp_91f2c7", *PROD)
     assert result.exit_code == 1, result.output
     assert re.search(r"^  ledger\s+Missing$", result.output, re.M)
-    assert "  fail count(ledger) == 2  (0 == 2)" in result.output
+    # The title, then the rule: the example's expectations say what they mean (#237).
+    assert (
+        "  fail The ledger has exactly one double entry\n       count(ledger) == 2  (0 == 2)"
+    ) in result.output
     assert f"Run {run_id(result.output)}: failed" in result.output
 
 
@@ -140,7 +143,8 @@ def test_a_missing_result_that_may_be_late_says_so_on_every_line(
         re.M,
     )
     assert (
-        "  fail count(ledger) == 2  (0 == 2)  - reads a Missing record that may not have arrived "
+        "  fail The ledger has exactly one double entry\n"
+        "       count(ledger) == 2  (0 == 2)  - reads a Missing record that may not have arrived "
         "yet: replica lag unknown"
     ) in result.output
     assert (

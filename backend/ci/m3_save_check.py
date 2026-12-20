@@ -46,7 +46,7 @@ def main(config: Path) -> None:
             f"  {check['status']:<4} {check['check']}: {check['location'] or ''} {check['message']}"
         )
     assert change["written"] is False and change["path"] == FILE
-    assert "+  - expect: count(webhook) >= 1  # saved by the exit check" in change["diff"]
+    assert "+      rule: count(webhook) >= 1  # saved by the exit check" in change["diff"]
     assert path.read_text(encoding="utf-8") == text
     planned = {c["check"] for c in change["report"]["checks"] if c["environment"] == "uat"}
     assert {"wallet_db plan · SQL Server", "ledger_db plan · Oracle"} <= planned, planned

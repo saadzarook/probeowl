@@ -168,7 +168,7 @@ def test_exposing_a_field_shows_it_from_the_next_lookup(setup: Setup) -> None:
 def test_an_expectation_reads_the_real_value_and_its_detail_hides_it(setup: Setup) -> None:
     probe = (EXAMPLES / "wallet" / "probes" / "topup_completed.yaml").read_text(encoding="utf-8")
     draft = probe.replace(
-        "  - expect: count(webhook) >= 1",
+        "  - expect:\n      rule: count(webhook) >= 1\n      title: The provider's webhook arrived",
         "\n".join(
             ["  - expect:", f"      - payment.id == '{PAYMENT}'", "      - payment.id == 'other'"]
         ),

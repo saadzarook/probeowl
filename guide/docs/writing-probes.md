@@ -195,7 +195,9 @@ expect:
   - all(cards where status == 'active', valid_to > now())   # a rule alone still works
 ```
 
-A title is plain text, up to 120 characters. It changes nothing about what is checked.
+A title is plain text, up to 120 characters. It changes nothing about what is checked. Both
+examples title every expectation; the probes above are shown without titles to keep their shape
+easy to read.
 
 When an expectation over rows fails, the result names the rows: the rows a failed `count` counted,
 or the rows `all` or `none` fails for, each with the two values it compared, such as
