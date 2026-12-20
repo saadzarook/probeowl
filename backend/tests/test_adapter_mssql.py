@@ -330,7 +330,7 @@ def test_mssql_a_wrong_password_is_a_connector_error_without_the_password(server
         adapter.lookup(f"SELECT id FROM {server.table} WHERE id = :id", {"id": "tp_000001"}, 1)
     assert "Wrong-s3cret-pw" not in str(failure.value)
     # What the server's "Login failed" becomes, word for word.
-    assert str(failure.value) == "authentication failed; check the binding's login and secret"
+    assert str(failure.value) == "authentication failed; check the login and password"
 
 
 def _base_type(expression: str) -> str:
@@ -809,7 +809,7 @@ def test_mssql_test_connection_says_a_refused_login_and_never_where(server: Serv
     refused = safety.connection_test(app, SqlServerAdapter(server.binding, "Wrong-s3cret-pw"))
     assert (reached.reachable, reached.reason) == (True, None)
     assert not refused.reachable
-    assert refused.reason == "authentication failed; check the binding's login and secret"
+    assert refused.reason == "authentication failed; check the login and password"
 
 
 def test_mssql_a_temp_table_is_refused_before_anything_reaches_the_server(server: Server) -> None:

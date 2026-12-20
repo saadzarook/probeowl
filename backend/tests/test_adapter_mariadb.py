@@ -527,7 +527,7 @@ def test_mariadb_test_connection_says_a_refused_login_and_never_where(database: 
     refused = safety.connection_test(app, MariaDbAdapter(database.binding, "Wrong-s3cret-pw"))
     assert (reached.reachable, reached.reason) == (True, None)
     assert not refused.reachable
-    assert refused.reason == "authentication failed; check the binding's login and secret"
+    assert refused.reason == "authentication failed; check the login and password"
 
 
 def test_mariadb_the_example_healthy_sample_runs_on_the_seeds_index(database: Database) -> None:

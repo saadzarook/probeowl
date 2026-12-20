@@ -54,6 +54,18 @@ Read the result: a patch release on 0.3.0, before 0.4.
   next. A second run says there is nothing to upgrade (#214).
 - **Confirm all** confirms every table it can, then names each one it could not, with the
   reason, instead of stopping at the first (#208).
+- **Five messages say the control, the line and the fix** (#213). **If a script matches their
+  text, check it.**
+  - A certificate that can't be verified names the **TLS** choice, "Trust this server's
+    certificate", beside the file's `trust_server_certificate`; a server without TLS names
+    "No TLS".
+  - A refused login says "check the login and password", the form's own two fields.
+  - A probe's YAML that can't be read names the line and column it breaks on, shows that line,
+    and says to check its indentation. The Probe editor keeps the probe's settings as they
+    last were, read-only, until the YAML reads again.
+  - A single `=` in an expectation says "use == to compare".
+  - A refused catalog entry says what to do, without "Value error", and the web app says it
+    once.
 - The import no longer suggests the External key role for a column that looks like another
   system's key: the catalog needs to know which system, and an import can't say. The label and
   its reason still name the column (#208).

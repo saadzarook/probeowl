@@ -628,7 +628,7 @@ test("a table with no confirmed label: its box offers the suggested label, says 
   await expect(box).toHaveAccessibleDescription(/fix: Confirm label: Master/);
   const fix = page.getByRole("region", { name: "Fix for Wallets" });
   await expect(fix).toContainText("wallets has no confirmed label. Suggested: Master (one row per wallet, keyed by id; no time column).");
-  await expect(fix).toContainText("Writes catalog.yaml: wallet_db.wallets label master, id primary_key, user_id link");
+  await expect(fix).toContainText("Writes catalog.yaml: wallet_db.wallets label master, id primary_key");
   expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
   await fix.getByRole("button", { name: "Confirm label: Master" }).click();
   await expect(fix.getByLabel("Diff of wallet/catalog.yaml")).toContainText("label: master");

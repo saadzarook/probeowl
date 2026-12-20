@@ -58,7 +58,8 @@ def checked(text: str, application: str, connectors: set[str]) -> Catalog:
     try:
         catalog = Catalog.model_validate(yaml.safe_load(text))
     except ValidationError as err:
-        raise RequestError(f"the catalog would not be valid: {err.errors()[0]['msg']}") from err
+        reason = str(err.errors()[0]["msg"]).removeprefix("Value error, ")
+        raise RequestError(f"the catalog would not be valid: {reason}") from err
     if catalog.catalog != application:
         raise RequestError(f"catalog {catalog.catalog} is in application {application}")
     unknown = sorted({t.connector for t in catalog.tables} - connectors)

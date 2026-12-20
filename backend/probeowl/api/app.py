@@ -117,7 +117,11 @@ async def _http_error(request: Request, exc: Exception) -> JSONResponse:
 async def _validation_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, RequestValidationError)
     # The first part of a location is where the value came from (body, query, path).
-    fields = {".".join(str(part) for part in e["loc"][1:]): e["msg"] for e in exc.errors()}
+    # Pydantic leads a validator's own message with "Value error, ": a person needs the rest.
+    fields = {
+        ".".join(str(part) for part in e["loc"][1:]): str(e["msg"]).removeprefix("Value error, ")
+        for e in exc.errors()
+    }
     detail = "; ".join(f"{field}: {message}" for field, message in fields.items())
     return problem(request, 422, detail, fields)
 

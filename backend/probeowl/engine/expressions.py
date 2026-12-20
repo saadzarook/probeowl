@@ -130,7 +130,11 @@ def _tokenize(text: str) -> list[_Token]:
     while position < len(text.rstrip()):
         match = _TOKEN.match(text, position)
         if match is None or match.end() == position:
-            raise ValueError(f"unexpected {text[position:].strip()[:10]!r}")
+            rest = text[position:].strip()
+            if rest.startswith("="):
+                # The commonest slip: = is how SQL compares, and == how an expectation does.
+                raise ValueError(f"a single = at {rest[:10]!r}: use == to compare")
+            raise ValueError(f"unexpected {rest[:10]!r}")
         kind = match.lastgroup
         assert kind is not None  # the pattern only matches through a named group
         tokens.append(_Token(kind, match.group(kind)))

@@ -115,9 +115,16 @@ test("editing the YAML reruns the checks; an unreadable draft fails the Probe ch
   const panel = page.getByRole("region", { name: "Save checks" });
   await page.getByLabel("Owner").fill("wallet-team");
   await expect(page.getByLabel("Probe YAML")).toContainText("owner: wallet-team");
+  const title = await page.getByLabel("Title").inputValue();
   await page.getByLabel("Probe YAML").fill("probe: [");
   await expect(panel.getByText(/the YAML cannot be read/)).toBeVisible();
   await expect(panel.getByText("Fix the failed checks to save")).toBeVisible();
+  // The settings stay as they last were, read-only: a slip in the YAML is not a lost probe (#213).
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Probe topup_completed");
+  await expect(page.getByLabel("Title")).toHaveValue(title);
+  await expect(page.getByLabel("Owner")).toHaveValue("wallet-team");
+  await expect(page.getByLabel("Owner")).toBeDisabled();
+  await expect(page.getByLabel("Entity", { exact: true })).toHaveValue("topup");
 });
 
 test("a time filter missing in the entity fails the check and a test run is refused", async ({ page }) => {

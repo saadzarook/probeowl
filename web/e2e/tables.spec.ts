@@ -223,3 +223,18 @@ test("a conflict offers Preview again, an invalid entry shows why", async ({ pag
   await currencies.getByRole("button", { name: "Preview" }).click();
   await expect(currencies.getByRole("alert")).toContainText("a transaction table needs a time column");
 });
+
+test("a link with no target is refused in plain words, said once (#213)", async ({ page }) => {
+  await openTables(page);
+  await page.getByRole("button", { name: /currencies/ }).click();
+  const detail = page.getByRole("region", { name: "Table currencies" });
+  const code = detail.getByRole("listitem").filter({ has: page.locator("code").getByText("code", { exact: true }) });
+  await code.getByRole("checkbox", { name: "External key", exact: true }).check();
+  await detail.getByRole("button", { name: "Preview" }).click();
+  const alert = detail.getByRole("alert");
+  await expect(alert).toContainText("a link or external key column needs where it points (links_to)");
+  await expect(alert).toContainText("choose its target, or untick the role");
+  const text = await alert.innerText();
+  expect(text.split("needs where it points").length - 1).toBe(1);
+  expect(text).not.toContain("Value error");
+});

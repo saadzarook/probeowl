@@ -52,7 +52,7 @@ test("Test connection on the draft says the fixed reason, then connects", async 
   await page.getByLabel("Read-only login").fill("probeowl_ro");
   await page.getByLabel("Password").fill("wrong");
   await page.getByRole("button", { name: "Test connection" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Not connected" })).toContainText("authentication failed; check the binding's login and secret");
+  await expect(page.getByRole("alert").filter({ hasText: "Not connected" })).toContainText("authentication failed; check the login and password");
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Test connection" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Connected" })).toContainText("Connected in 31 ms");
