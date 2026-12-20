@@ -10,6 +10,7 @@ from typing import Annotated
 import typer
 import uvicorn
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import DBAPIError
 
 from probeowl.api.app import DEFAULT_PORT, create_app
 from probeowl.api.guide_site import find_guide
@@ -66,7 +67,7 @@ from probeowl.server_log import configure_server_log, default_log_file
 from probeowl.setup_writes import SetupWrites
 from probeowl.store import migrate
 from probeowl.store.audit import AuditEvent, append_event
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import create_store_engine, store_failure
 from probeowl.store.tables import LOCAL_WORKSPACE
 from probeowl.stored_masking import mask_stored_runs
 
@@ -410,4 +411,12 @@ def main() -> None:
         app()
     except ProbeOwlError as err:
         typer.echo(f"error: {err}", err=True)
+        raise SystemExit(1) from err
+    except DBAPIError as err:
+        # SQLAlchemy is only the store's: a store that is down or refuses the login is one
+        # line, never the driver's text. Anything else is a fault to show as it is (#226).
+        line = store_failure(err)
+        if line is None:
+            raise
+        typer.echo(f"error: {line}", err=True)
         raise SystemExit(1) from err
