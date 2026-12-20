@@ -3,12 +3,14 @@
 
 import getpass
 import os
+from datetime import timedelta
 from importlib.metadata import version
 from pathlib import Path
 from typing import Annotated
 
 import typer
 import uvicorn
+from sqlalchemy import Connection, Engine
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
 
@@ -52,7 +54,7 @@ from probeowl.connectors.failures import show_raw_driver_errors
 from probeowl.errors import ProbeOwlError
 from probeowl.guards.breaker import CircuitBreaker
 from probeowl.guards.kill_switch import KillSwitches
-from probeowl.model.check import check_folder, load_applications
+from probeowl.model.check import LoadedApplication, check_folder, load_applications
 from probeowl.model.run import Actor, ActorKind
 from probeowl.plugins.registry import (
     default_settings_file,
@@ -69,7 +71,11 @@ from probeowl.store import migrate
 from probeowl.store.audit import AuditEvent, append_event
 from probeowl.store.engine import create_store_engine, store_failure
 from probeowl.store.tables import LOCAL_WORKSPACE
-from probeowl.stored_masking import mask_stored_runs
+from probeowl.stored_masking import (
+    mask_stored_runs,
+    mask_stored_runs_alongside,
+    recent_activity,
+)
 
 HOST = "127.0.0.1"  # never anything else by default; see AGENTS.md
 WEB_ORIGINS_VARIABLE = "PROBEOWL_WEB_ORIGINS"
@@ -213,6 +219,7 @@ def serve(
         typer.echo(
             f"{len(interrupted)} runs were left running and are now not checked: interrupted"
         )
+    _say_runs_to_mask(store, applications, folder)
     # One folder object: its lock covers the catalog's writes and the probes' together.
     config_folder = ConfigFolder(folder)
     build = find_web_app()
@@ -338,6 +345,29 @@ def store_init(url: StoreUrl = None) -> None:
     create_store(url or default_store_url())
 
 
+# How lately the audit must have been written to for a store to count as in use.
+_RECENT = timedelta(minutes=10)
+# owl serve looks only at the newest runs when it starts, so a large store never slows it.
+_NEWEST_CHECKED = 200
+
+
+def _say_runs_to_mask(
+    store: Engine, applications: dict[str, LoadedApplication], folder: Path
+) -> None:
+    """One line when stored runs hold values the loaded configuration masks now (#214)."""
+    with store.connect() as conn:
+        changed, _ = mask_stored_runs(
+            conn, LOCAL_WORKSPACE, applications, False, newest=_NEWEST_CHECKED
+        )
+    if changed:
+        typer.echo(
+            f"{counted(len(changed), 'stored run')}, among the newest {_NEWEST_CHECKED}, "
+            f"{'holds' if len(changed) == 1 else 'hold'} values this configuration masks: they "
+            f"are masked as they are read; to mask them in the store, run: "
+            f"owl store mask-pii {folder} --apply"
+        )
+
+
 @store_app.command("mask-pii")
 def store_mask_pii(
     folder: Annotated[
@@ -349,24 +379,43 @@ def store_mask_pii(
     """Mask PII in stored runs: a PII key's subject, PII identifiers' values, and masked keys
     in REST requests, which runs stored before 0.2.4 kept.
 
-    A dry run by default: it lists each run it would change and what in it, never a value.
-    With --apply it writes them, in one transaction, and audits it. It uses the folder's
-    current configuration; a run of an entity it doesn't load is skipped and counted.
+    A dry run by default: it lists each run it would change, with the fields and the rule
+    behind each, never a value. With --apply it writes them, one run at a time, each with its
+    audit event, so it is safe while owl serve uses the store, and running it again masks only
+    what is left. It uses the folder's current configuration; a run of an entity it doesn't
+    load is skipped and counted.
     """
     applications = load_applications(folder)
     store = create_store_engine(url or default_store_url())
     migrate.check_current(store)
-    with store.begin() as conn:
-        changed, skipped = mask_stored_runs(conn, LOCAL_WORKSPACE, applications, apply)
-        if apply and changed:
+    running = 0
+    if apply:
+        with store.connect() as conn:
+            if recent_activity(conn, LOCAL_WORKSPACE, _RECENT):
+                typer.echo(
+                    "warning: other sessions are using this store; masking is safe; their pages "
+                    "show the change after a reload"
+                )
+        actor = Actor(kind=ActorKind.PERSON, name=getpass.getuser())
+
+        def audited(conn: Connection, run_id: str) -> None:
+            # With the run, in its transaction: masked and recorded, or neither.
             event = AuditEvent(
-                action="store_pii_masked",
-                actor=Actor(kind=ActorKind.PERSON, name=getpass.getuser()),
-                details={"runs": [each.run_id for each in changed]},
+                action="store_pii_masked", actor=actor, run_id=run_id, details={"runs": [run_id]}
             )
             append_event(conn, LOCAL_WORKSPACE, event)
+
+        changed, skipped, running = mask_stored_runs_alongside(
+            store, LOCAL_WORKSPACE, applications, audited
+        )
+    else:
+        with store.connect() as conn:
+            changed, skipped = mask_stored_runs(conn, LOCAL_WORKSPACE, applications, False)
     for each in changed:
-        typer.echo(f"{each.run_id}: {', '.join(each.fields)}")
+        # What it masks and the rule behind it, one to a line: names only, never a value.
+        typer.echo(f"{each.run_id}:")
+        for field in each.fields:
+            typer.echo(f"  {field}")
     held = sum(each.audit_events for each in changed)
     if held:
         typer.echo(
@@ -379,6 +428,11 @@ def store_mask_pii(
         )
     if skipped:
         typer.echo(f"{counted(skipped, 'run')} skipped: their entities aren't in {folder}")
+    if running:
+        typer.echo(
+            f"{counted(running, 'run')} still running left as they are: run this again when "
+            "they have finished"
+        )
     if not changed:
         typer.echo("Nothing to mask.")
     elif apply:

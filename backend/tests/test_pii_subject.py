@@ -226,7 +226,7 @@ def test_mask_pii_masks_old_runs_only_with_apply(setup: Setup) -> None:
     with setup.store.begin() as conn:
         changed, skipped = mask_stored_runs(conn, LOCAL_WORKSPACE, setup.applications, False)
     assert [c.run_id for c in changed] == [run_id]
-    assert "subject" in changed[0].fields
+    assert "subject (the root key topup_id is PII)" in changed[0].fields
     assert changed[0].audit_events == 2  # run_started and run_finished: append-only, so kept
     assert skipped == 0
     with setup.store.connect() as conn:
@@ -290,7 +290,13 @@ def test_owl_store_mask_pii_is_a_dry_run_unless_applied_and_prints_no_value(
     url = setup.store.url.render_as_string(hide_password=False)
     dry = CliRunner().invoke(cli.app, ["store", "mask-pii", str(folder), "--url", url])
     assert dry.exit_code == 0, dry.output
-    assert f"{run_id}: subject, identifier" in dry.output
+    # Each thing it masks, with the rule behind it: names only (#214).
+    assert (
+        f"{run_id}:\n"
+        "  subject (the root key topup_id is PII)\n"
+        "  identifier topup_id (a PII identifier)\n"
+        "  record evidence: topup_id (PII columns); its parameters (a masked key)\n"
+    ) in dry.output
     assert "1 run to mask. Nothing written: run with --apply." in dry.output
     assert "2 audit events of these runs still hold the value" in dry.output
     assert (

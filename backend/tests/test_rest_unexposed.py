@@ -316,7 +316,11 @@ def test_mask_pii_masks_unexposed_rest_fields_in_stored_runs_only_with_apply(
     run_id = stored_before(setup)
     dry = owl_mask(setup)
     assert dry.exit_code == 0, dry.output
-    assert "payment evidence" in dry.output and "expectations" in dry.output
+    # The fields it masks and the rule behind it, by name: never a value (#214).
+    assert (
+        "  payment evidence: customer, id (REST fields not exposed, or listed in mask)\n"
+        "  expectations (a detail or a failing row shows a value masked now)\n"
+    ) in dry.output
     assert EMAIL not in dry.output and "Nothing written" in dry.output
     assert EMAIL in everything_stored(setup, but_the_audit=True)
     applied = owl_mask(setup, "--apply")
