@@ -29,6 +29,10 @@ dependencies = [
     "mcp>=2.3,<3",
 ]
 
+[project.optional-dependencies]
+# A team store on PostgreSQL. The other store databases' drivers are the connectors' own.
+postgresql = ["psycopg[binary]>=3.2"]
+
 [project.scripts]
 owl = "probeowl.cli.start:main"
 
