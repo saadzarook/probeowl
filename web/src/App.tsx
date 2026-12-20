@@ -16,7 +16,7 @@ import { RunsPage } from "./pages/RunsPage";
 import { TablesPage } from "./pages/TablesPage";
 import { ValidatePage } from "./pages/ValidatePage";
 import { pluginScreens, type PluginScreen } from "./plugins";
-import { navItems, type NavItem } from "./routes";
+import { healthItem, navItems, type NavItem } from "./routes";
 import { SelectionProvider } from "./selection";
 
 /** A plugin's screen, which does not exist while the plugin is off. */
@@ -49,7 +49,7 @@ function pageFor(item: NavItem) {
   return <PlaceholderPage item={item} />;
 }
 
-/** Routes: Inspect, Validate, Probes, Tables and Connectors have their screens; the other entries are placeholder pages inside the shell. */
+/** Routes: every menu entry has its screen. Health, not built yet, keeps its address and says so. */
 export function App() {
   return (
     <SelectionProvider>
@@ -59,6 +59,7 @@ export function App() {
           {navItems.map((item) => (
             <Route key={item.path} path={item.path} element={pageFor(item)} />
           ))}
+          <Route path={healthItem.path} element={<PlaceholderPage item={healthItem} />} />
           <Route path="/probes/new-entity" element={<NewEntityPage />} />
           <Route path="/probes/entities/:entity" element={<EntityGraphPage />} />
           <Route path="/setup" element={<FirstRunPage />} />

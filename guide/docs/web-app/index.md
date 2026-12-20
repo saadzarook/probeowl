@@ -16,5 +16,6 @@ shows as a banner on every screen too.
 | [Knowledge base](knowledge-base.md) | Runbooks: the steps for a known problem, filled in from a run |
 | [Compare files](compare-files.md) | Two files side by side, masked (a tool) |
 
-**Health** (scheduled checks) and **Runs** (every investigation) are in the sidebar, but aren't
-built in this release. A run opens on the screen that started it, and the CLI prints its id.
+**Runs** lists every investigation with its record; a run also opens on the screen that started
+it, and the CLI prints its id. **Health** (scheduled checks) isn't built yet, and isn't in the
+menu until it is.
