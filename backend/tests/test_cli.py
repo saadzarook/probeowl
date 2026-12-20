@@ -143,6 +143,8 @@ def test_store_init_hides_the_password(monkeypatch: pytest.MonkeyPatch) -> None:
     # No PostgreSQL here: only the message is under test.
     monkeypatch.setattr(cli, "create_store_engine", lambda url: _NoEngine())
     monkeypatch.setattr(cli.migrate, "upgrade", lambda engine: None)
+    # Reading the schema's revision connects too (#214): a new store has none.
+    monkeypatch.setattr(cli.migrate, "revisions", lambda engine: (None, "0011"))
     result = owl("store", "init", "--url", "postgresql+psycopg://owl:s3cret@db.example/probeowl")
     assert result.exit_code == 0, result.output
     assert "s3cret" not in result.output

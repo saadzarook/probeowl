@@ -14,6 +14,61 @@ v0.4 phase (c) blocks and probe by example, v0.5 phase (d) New runbook. Template
 Backlog (#223).
 See docs/implementation-plan.md, Releases. -->
 
+Read the result: a patch release on 0.3.0, before 0.4.
+
+### Upgrading from 0.3.0
+
+- **Run `owl store upgrade`.** This release has a store migration (0011): each expectation's
+  result keeps its title and the rows a failed one is about. `owl serve` never upgrades a store
+  by itself. On a store left at 0.3.0 it stops with one line, `the store schema is at 0010, this
+  release needs 0011; run: owl store upgrade`, and so does every other `owl` command that opens
+  the store. Runs stored before are kept. There is no way back to the older schema: copy a
+  SQLite store's file first if you may return to 0.3.0.
+- **If your scripts read `owl validate` or `owl inspect` output, check them.** A failed
+  expectation over rows now prints the rows it is about on the lines beneath it. An expectation
+  with a title prints its title on the result's line and its rule on the next. The first line
+  of an expectation without a title is unchanged, and so are the exit codes.
+- **A PostgreSQL store** needs its driver as an extra: `uv tool install "probeowl[postgresql]"`.
+
+### Added
+
+- **Evidence shows the rows a location returned,** on Validate and Runs: a table in its own
+  scrolling frame, cards below 768 px. They are the rows `GET /api/runs/{id}` returns, masked by
+  the runner, so nothing new is fetched or shown (#210).
+- **Expectation titles.** An expectation may be `{rule, title}`: a title of up to 120 characters
+  that says what the rule means. Results, Runs and the CLI lead with it and keep the rule beside
+  it (#211).
+- **Failures name their rows and values.** A failed `count` names the rows it counted; a failed
+  `all` or `none` names the rows it fails for, each with the two values compared, such as
+  `C177031: active, revoked`. At most 5, with the total. They are marked in the Evidence table
+  and in Inspect's records. Every value is masked as everywhere else, and stored runs are masked
+  again as they are read. The run result gains `title`, `rows` and `rows_total` on each
+  expectation (additive) (#211).
+- **A `postgresql` extra** for a store on PostgreSQL: `uv tool install "probeowl[postgresql]"`
+  (#209).
+- The guide has an **Upgrading** page.
+
+### Changed
+
+- `owl store upgrade` says what it did: the schema it upgraded from and to, and what to run
+  next. A second run says there is nothing to upgrade (#214).
+- **Confirm all** confirms every table it can, then names each one it could not, with the
+  reason, instead of stopping at the first (#208).
+- The import no longer suggests the External key role for a column that looks like another
+  system's key: the catalog needs to know which system, and an import can't say. The label and
+  its reason still name the column (#208).
+
+### Fixed
+
+- Confirming a suggested label failed on a table with such a column, such as the wallet
+  example's `topups`, in Confirm all and in the entity graph's Fix (#208).
+- A PostgreSQL store ended `owl serve` in a traceback, because the package has no PostgreSQL
+  driver. A store whose driver is not installed now stops with one line naming the install
+  command (#209).
+- A store that is down, or refuses the login, ended `owl store init` and `owl serve` in a
+  traceback. It is one fixed line now, never the URL or the driver's text (#226).
+- `owl connector add` words a store left at an older release as `owl serve` does (#214).
+
 ## [0.3.0] - 2026-12-06
 
 The entity graph: phase (b) of No YAML required. New entity is one screen, built against a sample,

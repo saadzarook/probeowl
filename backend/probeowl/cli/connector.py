@@ -70,13 +70,11 @@ def run(folder: Path, application: str | None, store_url: str) -> None:
         "never in a file."
     )
     check_keychain()  # before any question: without a keychain nothing could be saved
-    if _usable_store(store_url) is None:
-        # Before any question too: nothing is written that the audit could not record.
-        shown = make_url(store_url).render_as_string(hide_password=True)
-        raise ConfigError(
-            f"the store at {shown} has no ProbeOwl tables at this release, so the change could "
-            "not be audited; run: owl store init"
-        )
+    problem = _store_problem(store_url)
+    if problem is not None:
+        # Before any question too: nothing is written that the audit could not record. The same
+        # line owl serve gives, so an unupgraded store reads the same everywhere (#214).
+        raise ConfigError(f"the change could not be audited: {problem}")
     # Errors are refused here, as at start, except probes waiting for the binding this may add.
     applications = load_applications(folder, allow_unbound=True)
     app = _pick(applications, application)
@@ -217,20 +215,25 @@ def _write(folder: Path, change: _Change) -> None:
         ) from err
 
 
-def _usable_store(store_url: str) -> str | None:
-    """The store, if it exists and is at this release; None says why not."""
+def _store_problem(store_url: str) -> str | None:
+    """Why the store cannot be used: missing, or not at this release. None when it can."""
     parsed = make_url(store_url)
     sqlite_file = parsed.database if parsed.get_backend_name() == "sqlite" else None
     if sqlite_file and not Path(sqlite_file).exists():
-        return None
+        return "the store has no ProbeOwl tables yet; run: owl store init"
     engine = create_store_engine(store_url)
     try:
         migrate.check_current(engine)
-    except ConfigError:
-        return None
+    except ConfigError as err:
+        return str(err)
     finally:
         engine.dispose()
-    return store_url
+    return None
+
+
+def _usable_store(store_url: str) -> str | None:
+    """The store, if it exists and is at this release."""
+    return store_url if _store_problem(store_url) is None else None
 
 
 def _put_back(change: _Change) -> None:
