@@ -225,6 +225,17 @@ need a DBA.
 SQLite on a network share loses writes when several people use it, so `owl store init` refuses
 one: use a server database for a team store.
 
+A store on SQL Server, Oracle or MariaDB needs nothing more. A store on PostgreSQL needs its
+driver, which is an extra of the package:
+
+```sh
+uv tool install "probeowl[postgresql]"
+export PROBEOWL_STORE_URL="postgresql+psycopg://<login>@<host>:5432/<database>"   # with its password
+owl store init
+```
+
+Without it, `owl` stops with one line that names this command.
+
 Keep a server store's password in `$PROBEOWL_STORE_URL`, never in `--url`, where it would sit in
 your shell's history. `owl serve` and `owl store` warn about one there, without showing it, and
 `owl mcp` refuses one, as it would end up in your assistant's config file.
