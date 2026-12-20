@@ -4,18 +4,11 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import type { AuditEvent, AuditFilters } from "../api/client";
 import { useAudit } from "../api/useAudit";
+import { AuditDetails } from "../components/AuditDetails";
 import { EmptyState } from "../components/EmptyState";
 import type { NavItem } from "../routes";
 import { formatTime } from "../runFormat";
 import { useSelection } from "../selection";
-
-/** "reason=incident probe=topup_completed": an event's details, compact, nested values as JSON. */
-function detailsText(details: AuditEvent["details"]): string {
-  return Object.entries(details ?? {})
-    .filter(([, value]) => value !== null && value !== undefined)
-    .map(([key, value]) => `${key}=${typeof value === "string" ? value : JSON.stringify(value)}`)
-    .join(" ");
-}
 
 /** The event's columns: a table from 768 px, cards below (rule 6). */
 const EVENT_COLUMNS: Column<AuditEvent>[] = [
@@ -24,7 +17,7 @@ const EVENT_COLUMNS: Column<AuditEvent>[] = [
   { header: "Action", cell: (event) => <code className="font-mono">{event.action}</code> },
   { header: "Where", cell: (event) => [event.application, event.environment].filter(Boolean).join(" / ") || "—" },
   { header: "Run", cell: (event) => (event.run_id ? <Link to={`/runs?run=${encodeURIComponent(event.run_id)}`}>Open run</Link> : "—") },
-  { header: "Details", cell: (event) => <code className="font-mono text-xs wrap-anywhere">{detailsText(event.details)}</code> },
+  { header: "Details", cell: (event) => <AuditDetails details={event.details} /> },
 ];
 
 /** The filters, applied when the form is sent: each one given narrows the list. */
