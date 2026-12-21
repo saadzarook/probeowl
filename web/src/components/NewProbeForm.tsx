@@ -1,5 +1,5 @@
 // Author: @SaadZarook
-import { Button } from "../ui";
+import { Button, Field, Input, Select } from "../ui";
 import { useState } from "react";
 import type { Entity } from "../api/client";
 import { probeIdProblem, type ProbeKindChoice } from "../draftYaml";
@@ -41,34 +41,27 @@ export function NewProbeForm({ entities, taken, initial, onStart, onCancel }: Ne
     >
       <h2 id="new-probe">New probe</h2>
       <p className="hint">Name it for what it checks, such as visitor_cards or topup_completed: the id names its file and every run of it.</p>
-      <label>
-        Probe id
-        <input value={probe} placeholder="such as visitor_cards" aria-invalid={problem !== undefined} aria-describedby="probe-id-problem" onChange={(e) => setProbe(e.target.value.trim())} />
-      </label>
-      <p id="probe-id-problem" className={problem ? "form-error" : "sr-only"} role={problem ? "alert" : undefined}>
-        {problem ?? ""}
-      </p>
-      <label>
-        Title
-        <input value={title} placeholder="such as A visitor's cards" onChange={(e) => setTitle(e.target.value)} />
-      </label>
-      <label>
-        Entity
-        <select value={entity} onChange={(e) => setEntity(e.target.value)}>
+      <Field id="new-probe-id" label="Probe id" error={problem}>
+        <Input value={probe} placeholder="such as visitor_cards" spellCheck={false} onChange={(e) => setProbe(e.target.value.trim())} />
+      </Field>
+      <Field id="new-probe-title" label="Title">
+        <Input value={title} placeholder="such as A visitor's cards" onChange={(e) => setTitle(e.target.value)} />
+      </Field>
+      <Field id="new-probe-entity" label="Entity">
+        <Select value={entity} onChange={(e) => setEntity(e.target.value)}>
           {entities.map((e) => (
             <option key={e.entity} value={e.entity}>
               {e.entity}
             </option>
           ))}
-        </select>
-      </label>
-      <label>
-        Kind
-        <select value={kind} onChange={(e) => setKind(e.target.value === "validate" ? "validate" : "inspect")}>
+        </Select>
+      </Field>
+      <Field id="new-probe-kind" label="Kind">
+        <Select value={kind} onChange={(e) => setKind(e.target.value === "validate" ? "validate" : "inspect")}>
           <option value="inspect">Inspect · current state</option>
           <option value="validate">Validate · one flow</option>
-        </select>
-      </label>
+        </Select>
+      </Field>
       <div className="wizard-nav">
         <Button variant="outline" type="button" onClick={onCancel}>
           Cancel

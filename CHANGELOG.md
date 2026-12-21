@@ -53,6 +53,9 @@ Read the result: a patch release on 0.3.0, before 0.4.
 
 - `owl store upgrade` says what it did: the schema it upgraded from and to, and what to run
   next. A second run says there is nothing to upgrade (#214).
+- The New probe form, an identifier's pattern and the missing-password prompt use the same
+  fields as every other form; the prompt is drawn as a question, not as an error. On Tables, long
+  connector and table names stay inside the detail panel (#217).
 - `owl store mask-pii` names, for each run, what it masks and the rule behind it, one to a line.
   `--apply` is safe while `owl serve` and other people use the store: one short transaction per
   run, each with its own `store_pii_masked` audit event naming that run, where there was one

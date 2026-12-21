@@ -1,5 +1,5 @@
 // Author: @SaadZarook
-import { Button } from "../ui";
+import { Button, Field, Input } from "../ui";
 import type { DraftIdentifier } from "../entityDraft";
 import { freeIdentifierName, type IdentifierCandidate as Candidate } from "../followKeys";
 import { patternMatches, suggestPattern } from "../patterns";
@@ -36,10 +36,9 @@ export function EntityIdentifiers({ rootKey, identifiers, candidates, sampleOf, 
       </p>
       <div className="wizard-row">
         <strong>{root.name}</strong> <span className="hint">the root key, always unique</span>
-        <label>
-          Pattern for {root.name}
-          <input value={root.pattern} placeholder="such as ^VP\d{8}$" onChange={(e) => onChange([{ ...root, pattern: e.target.value }, ...others])} />
-        </label>
+        <Field id="pattern-of-root-key" label={`Pattern for ${root.name}`}>
+          <Input value={root.pattern} placeholder="such as ^VP\d{8}$" spellCheck={false} onChange={(e) => onChange([{ ...root, pattern: e.target.value }, ...others])} />
+        </Field>
         <PatternSuggestion field={root.name} pattern={root.pattern} pii={root.pii} value={sampleOf(undefined, root.name)} onUse={(pattern) => onChange([{ ...root, pattern }, ...others])} />
       </div>
       <ul className="wizard-identifiers">{likely.map(row)}</ul>
@@ -81,10 +80,9 @@ export function EntityIdentifiers({ rootKey, identifiers, candidates, sampleOf, 
             <label>
               <input type="checkbox" checked={identifier.pii} onChange={(e) => edit(c, { pii: e.target.checked })} /> PII
             </label>
-            <label>
-              Pattern for {c.field}
-              <input value={identifier.pattern} onChange={(e) => edit(c, { pattern: e.target.value })} />
-            </label>
+            <Field id={`pattern-of-${c.location}-${c.field}`} label={`Pattern for ${c.field}`}>
+              <Input value={identifier.pattern} spellCheck={false} onChange={(e) => edit(c, { pattern: e.target.value })} />
+            </Field>
             <PatternSuggestion field={c.field} pattern={identifier.pattern} pii={identifier.pii || c.pii} value={sampleOf(c.location, c.field)} onUse={(pattern) => edit(c, { pattern })} />
           </>
         )}
