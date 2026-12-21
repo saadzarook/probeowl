@@ -60,6 +60,9 @@ Read the result: a patch release on 0.3.0, before 0.4.
   used in the last few minutes. **If a script reads its output, check it** (#214).
 - `owl serve` says in one line, as it starts, when stored runs hold values the configuration
   masks now, with the command to mask them (#214).
+- Evidence names the row cap a person set: `row cap 100 (one extra row is read to tell if there
+  are more)`, where it said `row cap 101 (LIMIT)`. The query shown is still the exact one sent,
+  `LIMIT 101` included. **If a script reads a run's `guards`, this line changed** (#217).
 - **Confirm all** confirms every table it can, then names each one it could not, with the
   reason, instead of stopping at the first (#208).
 - **Five messages say the control, the line and the fix** (#213). **If a script matches their
