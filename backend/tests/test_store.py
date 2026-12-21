@@ -9,7 +9,7 @@ import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
-from sqlalchemy import DateTime, Engine, bindparam, delete, insert, inspect, text, update
+from sqlalchemy import Engine, bindparam, delete, insert, inspect, text, update
 from sqlalchemy.exc import StatementError
 
 from probeowl.errors import ConfigError, GuardViolation, NotFoundError
@@ -26,7 +26,7 @@ from probeowl.store.engine import create_store_engine
 from probeowl.store.migrate import DIALECTS, VERSION_TABLE, _config, check_current, ddl, upgrade
 from probeowl.store.runs import get_run, list_runs, save_run
 from probeowl.store.schemas import latest_snapshot, latest_snapshots, save_snapshot
-from probeowl.store.tables import LOCAL_WORKSPACE, audit_events, metadata
+from probeowl.store.tables import LOCAL_WORKSPACE, UtcDateTime, audit_events, metadata
 from tests.store_databases import STORE_DATABASES, store_database_url
 
 T0 = datetime(2026, 10, 31, 9, 0, tzinfo=UTC)
@@ -413,11 +413,11 @@ def test_upgrading_a_store_that_holds_events_keeps_them_and_numbers_the_next(
                 text(
                     "INSERT INTO audit_events (workspace_id, id, occurred_at, action, actor_kind,"
                     " actor_name, details) VALUES (:w, :id, :at, :action, 'person', 's.khan', '{}')"
-                ).bindparams(bindparam("at", type_=DateTime())),
+                ).bindparams(bindparam("at", type_=UtcDateTime())),
                 {
                     "w": LOCAL_WORKSPACE,
                     "id": str(uuid.uuid4()),
-                    "at": (T0 + timedelta(minutes=n)).replace(tzinfo=None),
+                    "at": T0 + timedelta(minutes=n),
                     "action": f"old_{n}",
                 },
             )
