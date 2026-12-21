@@ -77,6 +77,10 @@ Read the result: a patch release on 0.3.0, before 0.4.
 - The import no longer suggests the External key role for a column that looks like another
   system's key: the catalog needs to know which system, and an import can't say. The label and
   its reason still name the column (#208).
+  Tables asks instead, beside the column: "Looks like a key of a REST API: choose which", with
+  the application's REST connectors. Choosing one marks it External key of that connector;
+  nothing is ticked until then. Follow a key in the entity graph offers the same column as the
+  key of a REST lookup, with no connector chosen for you (#228).
 
 ### Fixed
 
