@@ -62,10 +62,14 @@ def prepare(
     rules: DialectRules,
     max_rows: int,
     allowed_databases: Collection[str] = (),
+    *,
+    extra_row: bool = False,
 ) -> GuardedQuery:
     """Check sql is a single read-only SELECT, cap its rows, and bind its parameters.
 
     allowed_databases: the databases a qualified table name may name; any other is refused.
+    extra_row: max_rows is one more than the lookup may return, read only to tell if there are
+    more. The guards then name the cap a person set, not the number sent.
     """
     if max_rows < 1:
         raise GuardViolation(f"the row cap must be at least 1, not {max_rows}")
@@ -89,9 +93,12 @@ def prepare(
     bound: list[ParameterValue] | dict[str, ParameterValue] = values
     if rules.param_style == "qmark":
         bound = [values[name] for name in order]
+    cap = f"row cap {max_rows} ({rules.row_cap})"
+    if extra_row:
+        cap = f"row cap {max_rows - 1} (one extra row is read to tell if there are more)"
     guards = [
         "single SELECT",
-        f"row cap {max_rows} ({rules.row_cap})",
+        cap,
         f"{len(values)} parameters bound, none interpolated",
         "runs as written: only its parameters and row cap are filled in",
     ]

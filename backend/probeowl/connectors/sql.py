@@ -77,7 +77,12 @@ class SqlAdapter(ABC):
         self._refuse_values(sql, parameters)
         # One row more than allowed shows there are more, without reading them.
         query = prepare(
-            sql, parameters, self.rules, max_rows + 1, self._binding.databases_allowed()
+            sql,
+            parameters,
+            self.rules,
+            max_rows + 1,
+            self._binding.databases_allowed(),
+            extra_row=True,
         )
         started_at = datetime.now(UTC)
         start = time.monotonic()

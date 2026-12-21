@@ -69,6 +69,9 @@ Read the result: a patch release on 0.3.0, before 0.4.
   "Write a probe".
 - **Confirm all** confirms every table it can, then names each one it could not, with the
   reason, instead of stopping at the first (#208).
+- Evidence names the row cap a person set: `row cap 100 (one extra row is read to tell if there
+  are more)`, where it said `row cap 101 (LIMIT)`. The query shown is still the exact one sent,
+  `LIMIT 101` included. **If a script reads a run's `guards`, this line changed** (#217).
 - **Five messages say the control, the line and the fix** (#213). **If a script matches their
   text, check it.**
   - A certificate that can't be verified names the **TLS** choice, "Trust this server's
