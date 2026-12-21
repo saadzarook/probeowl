@@ -60,6 +60,10 @@ Read the result: a patch release on 0.3.0, before 0.4.
   used in the last few minutes. **If a script reads its output, check it** (#214).
 - `owl serve` says in one line, as it starts, when stored runs hold values the configuration
   masks now, with the command to mask them (#214).
+- In the entity graph (#217): an entity reopened in the same tab starts from the sample it was
+  last looked up with, in the same environment; a graph larger than its frame says the frame
+  scrolls; and after saving an entity that has probes, its probes are offered first, before
+  "Write a probe".
 - **Confirm all** confirms every table it can, then names each one it could not, with the
   reason, instead of stopping at the first (#208).
 - **Five messages say the control, the line and the fix** (#213). **If a script matches their

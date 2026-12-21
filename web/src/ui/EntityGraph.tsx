@@ -1,6 +1,6 @@
 // Author: @SaadZarook
 import dagre from "@dagrejs/dagre";
-import { useId, useMemo, useRef, type KeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Badge, type BadgeTone } from "./Badge";
 import { cn } from "./cn";
 
@@ -235,6 +235,18 @@ export function EntityGraph({ locations, keys, selected, onSelect, label }: Enti
   const spots = [...positions.values()];
   const width = Math.max(0, ...spots.map((p) => p.x + BOX.width)) + 16;
   const height = Math.max(0, ...spots.map((p) => p.y + p.height)) + 16;
+  // Whether the graph is larger than its frame: nothing else shows that the frame scrolls (#217).
+  const frame = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const el = frame.current;
+    if (el === null) return;
+    const measure = () => setScrolls(el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [width, height]);
   // A selection that is not a box (one just removed) leaves the first box as the tab stop.
   const focusable = locations.some((l) => l.id === selected) ? selected : locations[0]?.id;
 
@@ -247,7 +259,8 @@ export function EntityGraph({ locations, keys, selected, onSelect, label }: Enti
   }
 
   return (
-    <div className="overflow-auto rounded-lg border border-border bg-background" data-scrolls="x">
+    <>
+    <div ref={frame} className="overflow-auto rounded-lg border border-border bg-background" data-scrolls="x">
       <div role="group" aria-label={label} aria-describedby={`${id}-how`} className="relative" style={{ width, height }}>
         <span id={`${id}-how`} hidden>
           {locations.length} locations. Arrow keys follow the keys; Home goes to the root.
@@ -304,6 +317,8 @@ export function EntityGraph({ locations, keys, selected, onSelect, label }: Enti
         })}
       </div>
     </div>
+    {scrolls && <p className="m-0 mt-1 text-xs text-muted">The graph is larger than its frame: scroll the frame, or follow the keys with the arrow keys.</p>}
+    </>
   );
 }
 

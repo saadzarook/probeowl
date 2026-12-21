@@ -135,6 +135,8 @@ test("at 390 px the graph scrolls sideways inside its own frame, never the page"
   const frame = page.locator("[data-scrolls=x]").filter({ has: graph(page, "Top-up") });
   const sizes = await frame.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
   expect(sizes.scroll).toBeGreaterThan(sizes.client);
+  // Nothing else shows that the frame scrolls, so it says so (#217).
+  await expect(frame.locator("xpath=following-sibling::p[1]")).toHaveText("The graph is larger than its frame: scroll the frame, or follow the keys with the arrow keys.");
   // A box keeps its full size: the text is not shrunk to fit, as fitView would.
   const ledger = await graph(page, "Top-up").locator("[data-box=ledger]").boundingBox();
   expect(ledger?.width).toBeCloseTo(244, 0);
