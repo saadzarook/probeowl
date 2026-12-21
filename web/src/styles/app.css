@@ -175,6 +175,10 @@ body {
 .role-editor { display: grid; gap: 0.4rem; justify-items: end; }
 .role-boxes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem 0.75rem; border: 0; margin: 0; padding: 0; }
 .role-box { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.8rem; }
+/* A fieldset is as wide as its longest option unless told it may shrink: a long connector or table name ran the panel's edge (#217). */
+.role-boxes, .role-field { min-inline-size: 0; max-width: 100%; }
+.role-field select, .role-field input { min-width: 0; max-width: 100%; }
+.link-target label { display: grid; gap: 0.2rem; min-width: 0; }
 .role-field { display: grid; gap: 0.2rem; font-size: 0.8rem; color: var(--color-text-muted); }
 .role-field input { padding: 0.45rem 0.6rem; border: 1px solid var(--color-border); border-radius: 0.5rem; background: var(--color-card); color: var(--color-text); }
 .confirm { padding: 1rem 1.25rem; border-top: 1px solid var(--color-border); display: grid; gap: 0.75rem; }
@@ -375,7 +379,7 @@ input.mono { font-family: var(--font-mono); }
 .suggested-list { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.35rem; }
 
 /* A binding's password: a teammate's missing one, or Change password */
-.password-prompt { display: grid; gap: 0.5rem; margin: 0.75rem 0; padding: 0.8rem 0.9rem; border: 1px solid var(--color-production); border-left-width: 3px; border-radius: 0.6rem; background: var(--color-card); max-width: 36rem; }
+.password-prompt { display: grid; gap: 0.5rem; margin: 0.75rem 0; padding: 0.8rem 0.9rem; border: 1px solid var(--color-border); border-left: 3px solid var(--color-primary); border-radius: 0.6rem; background: var(--color-card); max-width: 36rem; }
 .password-prompt label { display: grid; gap: 0.25rem; }
 .password-prompt p { margin: 0; }
 

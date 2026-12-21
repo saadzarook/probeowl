@@ -238,3 +238,23 @@ test("a link with no target is refused in plain words, said once (#213)", async 
   expect(text.split("needs where it points").length - 1).toBe(1);
   expect(text).not.toContain("Value error");
 });
+
+for (const width of [1440, 390]) {
+  test(`long connector and table names stay inside the detail panel at ${width} px (#217)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/tables");
+    const detail = page.getByRole("region", { name: "Table topups" });
+    await expect(detail.getByRole("group", { name: "Link target of ledger_txn_id" })).toBeVisible();
+    // As on a real application: names far longer than the examples'.
+    await page.evaluate(() => {
+      for (const option of document.querySelectorAll(".table-detail .link-target option")) {
+        option.textContent = `probeowl_test_ledger_database_uat · ${option.textContent ?? ""}_with_a_long_name`;
+      }
+    });
+    const past = await detail.evaluate((panel) => {
+      const edge = panel.getBoundingClientRect().right;
+      return [...panel.querySelectorAll("*")].filter((e) => e.getBoundingClientRect().right > edge + 1).map((e) => e.tagName);
+    });
+    expect(past).toEqual([]);
+  });
+}

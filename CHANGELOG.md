@@ -73,6 +73,9 @@ Read the result: a patch release on 0.3.0, before 0.4.
   - A single `=` in an expectation says "use == to compare".
   - A refused catalog entry says what to do, without "Value error", and the web app says it
     once.
+- The New probe form, an identifier's pattern and the missing-password prompt use the same
+  fields as every other form; the prompt is drawn as a question, not as an error. On Tables, long
+  connector and table names stay inside the detail panel (#217).
 - The import no longer suggests the External key role for a column that looks like another
   system's key: the catalog needs to know which system, and an import can't say. The label and
   its reason still name the column (#208).
