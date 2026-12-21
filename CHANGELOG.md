@@ -79,6 +79,13 @@ Read the result: a patch release on 0.3.0, before 0.4.
   first line still finds the version and the address where they were** (#217).
 - A plan check that passes with no index to name says "the plan reads no table in full", not
   "reads no table" (#217).
+- Small things from the review of 0.3.0, across the web app (#217):
+  - "owl serve reloaded its configuration" is no longer shown after your own save or your own
+    Reload configuration, only when the configuration changed elsewhere; and it goes when you
+    move to another screen. Setup no longer sends its preview again after Create.
+  - "Review and commit it with git" is said after the first write, not after every one.
+  - The first tab stop is **Skip to content**.
+  - An address no screen answers to says so, instead of showing Inspect.
 - The import no longer suggests the External key role for a column that looks like another
   system's key: the catalog needs to know which system, and an import can't say. The label and
   its reason still name the column (#208).

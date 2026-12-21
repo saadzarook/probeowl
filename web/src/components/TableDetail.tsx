@@ -22,6 +22,7 @@ import {
 import type { ImportedTable } from "../followKeys";
 import { ChangePreview } from "./ChangePreview";
 import { CopyButton } from "./CopyButton";
+import { GitHint } from "./GitHint";
 import { EmptyState } from "./EmptyState";
 import { LinkTargetPicker } from "./LinkTargetPicker";
 
@@ -198,7 +199,7 @@ export function TableDetail({ row, application, schema, environmentTitle, enviro
         {preview && <ChangePreview change={preview} stale={stale} />}
         {written && (
           <p role="status" className="written">
-            Written to <code>{written.path}</code>. Review and commit it with git.
+            Written to <code>{written.path}</code>.<GitHint />
           </p>
         )}
         {change.error && (

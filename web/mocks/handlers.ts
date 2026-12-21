@@ -220,6 +220,11 @@ let nextRun = 1;
  * As owl serve answers: with how many times it reloaded its configuration. localStorage "mock-configuration"
  * stands for an owl reload run in a terminal while the page is open.
  */
+/** As owl serve does after a setup write: it reloads, so its answers carry the next configuration. */
+function reloadedByAWrite(): void {
+  localStorage.setItem("mock-configuration", String(Number(localStorage.getItem("mock-configuration") ?? "0") + 1));
+}
+
 function json(body: Parameters<typeof HttpResponse.json>[0], init?: ResponseInit) {
   const headers = new Headers(init?.headers);
   headers.set(CONFIGURATION_HEADER, localStorage.getItem("mock-configuration") ?? "0");
@@ -789,6 +794,7 @@ export const handlers = [
     const text = `application: ${application}\ntitle: ${body.title}\nowner: ${body.owner}\nenvironments:\n${environments.join("\n")}`;
     const change = fileChange(`${application}/application.yaml`, text, body.base);
     if (change.written) {
+      reloadedByAWrite();
       createdApplications.push({
         name: application,
         title: body.title,
@@ -808,7 +814,10 @@ export const handlers = [
       : `    base_url: ${body.binding.base_url}`;
     const text = `connector: ${connector}\ntype: ${body.type}\nenvironments:\n  ${body.environment}:\n${binding}`;
     const change = fileChange(`${application}/connectors/${connector}.yaml`, text, body.base);
-    if (change.written) addedConnectors.add(`${application}/${connector}`);
+    if (change.written) {
+      reloadedByAWrite();
+      addedConnectors.add(`${application}/${connector}`);
+    }
     return json(change);
   }),
 

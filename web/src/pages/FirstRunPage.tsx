@@ -1,4 +1,5 @@
 // Author: @SaadZarook
+import { GitHint } from "../components/GitHint";
 import { Button, buttonClass, Field, Input } from "../ui";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -187,7 +188,7 @@ export function FirstRunPage() {
       <section className="card wizard-form" aria-labelledby="connection-step">
         <h2 id="connection-step">First connection</h2>
         <p role="status" className="written">
-          {created.title} was created: <code>{created.change.path}</code>. Review and commit it with git.
+          {created.title} was created: <code>{created.change.path}</code>.<GitHint />
         </p>
         <p className="hint">Next, connect it to a database or API in one of its environments. Passwords go to this machine's keychain, never to a file.</p>
         <div className="wizard-nav">

@@ -50,8 +50,10 @@ export const api = createClient<paths>({ baseUrl: "", headers: { "X-ProbeOwl-Req
 
 // Every answer says which configuration it came from, so a reload elsewhere reaches open screens.
 api.use({
-  onResponse({ response }) {
-    noteConfiguration(response.headers.get(CONFIGURATION_HEADER));
+  onResponse({ request, response }) {
+    // This page's own writes and its own Reload configuration reload owl serve once themselves.
+    const own = response.ok && (request.method === "PUT" || new URL(request.url).pathname === "/api/config/reload");
+    noteConfiguration(response.headers.get(CONFIGURATION_HEADER), own);
     return undefined;
   },
 });
