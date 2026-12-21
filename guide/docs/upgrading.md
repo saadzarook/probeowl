@@ -15,10 +15,10 @@ owl check probeowl         # names any file the new release reads differently
   `~/.probeowl/store.db`. Started on a store from an older release, it stops with one line:
 
     ```text
-    error: the store schema is at 0010, this release needs 0011; run: owl store upgrade
+    error: the store schema is at 0010, this release needs 0012; run: owl store upgrade
     ```
 
-    `owl store upgrade` says what it did: `Upgraded its schema from 0010 to 0011`. Runs stored
+    `owl store upgrade` says what it did: `Upgraded its schema from 0010 to 0012`. Runs stored
     before are kept. There is no way back to the older schema, so copy a SQLite store's file
     first if you may want to return to the older release. A server store named by
     `$PROBEOWL_STORE_URL` is upgraded the same way; where only a DBA may change tables,
@@ -29,8 +29,9 @@ owl check probeowl         # names any file the new release reads differently
 
 ## 0.3.1, from 0.3.0
 
-- **Run `owl store upgrade`.** This release has a store migration (0011): each expectation's
-  result keeps its title and the rows a failed one is about.
+- **Run `owl store upgrade`.** This release has two store migrations (0011 and 0012): each
+  expectation's result keeps its title and the rows a failed one is about, and audit events
+  keep the order they were written in.
 - **Scripts that read `owl validate` or `owl inspect` output.** A failed expectation over rows
   now prints the rows it is about on the lines beneath it. An expectation with a
   [title](writing-probes.md#titles-say-what-a-rule-means) prints its title on the result's line
