@@ -52,6 +52,13 @@ Read the result: a patch release on 0.3.0, before 0.4.
 
 - `owl store upgrade` says what it did: the schema it upgraded from and to, and what to run
   next. A second run says there is nothing to upgrade (#214).
+- `owl store mask-pii` names, for each run, what it masks and the rule behind it, one to a line.
+  `--apply` is safe while `owl serve` and other people use the store: one short transaction per
+  run, each with its own `store_pii_masked` audit event naming that run, where there was one
+  event for the whole pass. It leaves a run that is still running, and warns when the store was
+  used in the last few minutes. **If a script reads its output, check it** (#214).
+- `owl serve` says in one line, as it starts, when stored runs hold values the configuration
+  masks now, with the command to mask them (#214).
 - **Confirm all** confirms every table it can, then names each one it could not, with the
   reason, instead of stopping at the first (#208).
 - **Five messages say the control, the line and the fix** (#213). **If a script matches their
