@@ -379,17 +379,38 @@ def test_paging_through_events_of_the_same_instant_gives_each_once(engine: Engin
     assert seen == ["step_4", "step_3", "step_2", "step_1", "step_0"]
 
 
-def test_events_stored_before_the_sequence_keep_their_order_and_come_first(
+def test_two_sessions_writing_in_the_same_instant_are_listed_in_the_order_written(
     engine: Engine,
 ) -> None:
+    # The store numbers the events, not each session: a second engine is a second session.
+    other = create_store_engine(engine.url.render_as_string(hide_password=False))
+    try:
+        for n, event in enumerate(same_instant(6)):
+            with (engine if n % 2 == 0 else other).begin() as conn:
+                append_event(conn, LOCAL_WORKSPACE, event)
+    finally:
+        other.dispose()
+    with engine.connect() as conn:
+        listed = [e.action for e in list_events(conn, LOCAL_WORKSPACE)]
+        numbers = list(conn.execute(text("SELECT seq FROM audit_events ORDER BY seq")).scalars())
+    assert listed == [f"step_{n}" for n in range(6)]
+    assert len(set(numbers)) == 6
+
+
+def test_sqlite_events_stored_before_the_sequence_keep_their_order_and_come_first(
+    tmp_path: Path,
+) -> None:
+    store = create_store_engine(f"sqlite:///{tmp_path / 'old.db'}")
+    upgrade(store)
     old = same_instant(2)
-    with engine.begin() as conn:
+    with store.begin() as conn:
         for event in old:
-            # As a release before 0012 stored it: no sequence.
+            # As migration 0012 leaves an event stored before it on SQLite: numbered 0.
             conn.execute(
                 insert(audit_events).values(
                     workspace_id=LOCAL_WORKSPACE,
                     id=event.id,
+                    seq=0,
                     occurred_at=event.occurred_at,
                     action=event.action,
                     actor_kind=event.actor.kind.value,
@@ -397,9 +418,9 @@ def test_events_stored_before_the_sequence_keep_their_order_and_come_first(
                     details={},
                 )
             )
-        new = audit_event(action="after")
-        append_event(conn, LOCAL_WORKSPACE, new)
-    with engine.connect() as conn:
+        append_event(conn, LOCAL_WORKSPACE, audit_event(action="after"))
+    with store.connect() as conn:
         listed = [e.action for e in list_events(conn, LOCAL_WORKSPACE)]
-    # The old two by id, as they always were, then the one written with a sequence.
+    store.dispose()
+    # The old two by id, as they always were, then the one the store numbered.
     assert listed == ["step_1", "step_0", "after"]
