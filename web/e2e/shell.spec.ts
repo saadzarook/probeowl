@@ -225,3 +225,38 @@ for (const width of [1440, 390]) {
     await expect(page.getByText("Health is not built yet")).toBeVisible();
   });
 }
+
+test("the first tab stop skips to the content", async ({ page }) => {
+  await page.goto("/inspect");
+  await expect(page.getByRole("heading", { level: 1, name: "Inspect" })).toBeVisible();
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to content" });
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeInViewport();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test("an address no screen answers to says so, and never shows Inspect in its place", async ({ page }) => {
+  await page.goto("/no-such-screen");
+  await expect(page).toHaveURL(/\/no-such-screen$/);
+  await expect(page.getByRole("heading", { level: 1, name: "No screen at this address" })).toBeVisible();
+  await expect(page.getByRole("main")).toContainText("/no-such-screen");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.getByRole("main").getByRole("link", { name: "Go to Inspect" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Inspect" })).toBeVisible();
+});
+
+test("an owl reload elsewhere is said on the screen that was open, and gone on the next", async ({ page }) => {
+  await page.goto("/runs");
+  await expect(page.getByRole("heading", { level: 1, name: "Runs" })).toBeVisible();
+  await page.evaluate(() => localStorage.setItem("mock-configuration", "1"));
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Audit" }).click();
+  const banner = page.getByRole("status").filter({ hasText: "owl serve reloaded its configuration" });
+  await expect(banner).toBeVisible();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Tables" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Tables" })).toBeVisible();
+  await expect(banner).toHaveCount(0);
+  await page.evaluate(() => localStorage.removeItem("mock-configuration"));
+});

@@ -1,4 +1,5 @@
 // Author: @SaadZarook
+import { GitHint } from "./GitHint";
 import { Button, buttonClass } from "../ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link as RouterLink } from "react-router-dom";
@@ -95,7 +96,7 @@ export function ConfirmSuggested({ application, connector, environment }: Confir
             <>
               {confirmAll.data.done.length > 0 && (
                 <p role="status" className="written">
-                  Confirmed {confirmAll.data.done.length} {confirmAll.data.done.length === 1 ? "table's label" : "tables' labels"} in <code>{application.name}/catalog.yaml</code>. Review and commit it with git.
+                  Confirmed {confirmAll.data.done.length} {confirmAll.data.done.length === 1 ? "table's label" : "tables' labels"} in <code>{application.name}/catalog.yaml</code>.<GitHint />
                 </p>
               )}
               {confirmAll.data.left.length > 0 && (

@@ -9,6 +9,7 @@ import { FirstRunPage } from "./pages/FirstRunPage";
 import { InspectPage } from "./pages/InspectPage";
 import { KnowledgeBasePage } from "./pages/KnowledgeBasePage";
 import { EntityGraphPage, NewEntityPage } from "./pages/NewEntityPage";
+import { NotFoundPage } from "./pages/NotFoundPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { ProbeEditorPage } from "./pages/ProbeEditorPage";
 import { AuditPage } from "./pages/AuditPage";
@@ -67,7 +68,7 @@ export function App() {
           {pluginScreens.map((screen) => (
             <Route key={screen.path} path={screen.path} element={<PluginPage screen={screen} />} />
           ))}
-          <Route path="*" element={<Navigate to="/inspect" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
     </SelectionProvider>
