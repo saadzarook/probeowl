@@ -93,8 +93,9 @@ Read the result: a patch release on 0.3.0, before 0.4.
   running: it is stored as Not checked once the store answers again (#233).
 - `owl connector add` words a store left at an older release as `owl serve` does (#214).
 - Two audit events written in the same instant are always listed in the order they were
-  written. They were ordered by time and then by a random id, so a run could be listed as
-  finished before it started (#241).
+  written, whichever session wrote them: the store database numbers them itself. They were
+  ordered by time and then by a random id, so a run could be listed as finished before it
+  started (#241).
 
 ## [0.3.0] - 2026-12-06
 

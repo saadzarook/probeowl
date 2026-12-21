@@ -6,9 +6,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
-from sqlalchemy import Engine, delete, insert, inspect, text, update
+from sqlalchemy import DateTime, Engine, bindparam, delete, insert, inspect, text, update
 from sqlalchemy.exc import StatementError
 
 from probeowl.errors import ConfigError, GuardViolation, NotFoundError
@@ -22,7 +23,7 @@ from probeowl.store.audit import (
     list_recent_events,
 )
 from probeowl.store.engine import create_store_engine
-from probeowl.store.migrate import DIALECTS, VERSION_TABLE, check_current, ddl, upgrade
+from probeowl.store.migrate import DIALECTS, VERSION_TABLE, _config, check_current, ddl, upgrade
 from probeowl.store.runs import get_run, list_runs, save_run
 from probeowl.store.schemas import latest_snapshot, latest_snapshots, save_snapshot
 from probeowl.store.tables import LOCAL_WORKSPACE, audit_events, metadata
@@ -395,6 +396,42 @@ def test_two_sessions_writing_in_the_same_instant_are_listed_in_the_order_writte
         numbers = list(conn.execute(text("SELECT seq FROM audit_events ORDER BY seq")).scalars())
     assert listed == [f"step_{n}" for n in range(6)]
     assert len(set(numbers)) == 6
+
+
+def test_upgrading_a_store_that_holds_events_keeps_them_and_numbers_the_next(
+    engine: Engine,
+) -> None:
+    # Back to the schema 0.3.0's successor had before 0012, with two events in it.
+    _drop_everything(engine)
+    config = _config(engine.url.render_as_string(hide_password=False))
+    with engine.begin() as conn:
+        config.attributes["connection"] = conn
+        command.upgrade(config, "0011")
+    with engine.begin() as conn:
+        for n in range(2):
+            conn.execute(
+                text(
+                    "INSERT INTO audit_events (workspace_id, id, occurred_at, action, actor_kind,"
+                    " actor_name, details) VALUES (:w, :id, :at, :action, 'person', 's.khan', '{}')"
+                ).bindparams(bindparam("at", type_=DateTime())),
+                {
+                    "w": LOCAL_WORKSPACE,
+                    "id": str(uuid.uuid4()),
+                    "at": (T0 + timedelta(minutes=n)).replace(tzinfo=None),
+                    "action": f"old_{n}",
+                },
+            )
+
+    upgrade(engine)
+
+    with engine.begin() as conn:
+        for event in same_instant(2):
+            append_event(conn, LOCAL_WORKSPACE, event.model_copy(update={"occurred_at": T0}))
+    with engine.connect() as conn:
+        listed = [e.action for e in list_events(conn, LOCAL_WORKSPACE)]
+    # The stored events are still there, in time order; the new ones, at the first one's
+    # instant, come after it in the order written.
+    assert listed == ["old_0", "step_0", "step_1", "old_1"]
 
 
 def test_sqlite_events_stored_before_the_sequence_keep_their_order_and_come_first(
