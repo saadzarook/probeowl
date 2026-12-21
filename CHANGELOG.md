@@ -100,6 +100,10 @@ Read the result: a patch release on 0.3.0, before 0.4.
   request is answered with a 503 and the same fixed line, and the log has that line and no
   traceback, where the driver's text could reach the log. A run in flight is no longer left
   running: it is stored as Not checked once the store answers again (#233).
+- The Probe editor no longer makes the browser report a refused style. Typing over a selected
+  line of YAML made Chrome write the old text's colour onto the line as a style attribute, which
+  the page's policy refuses; nothing showed, but the console and the policy's report did. The
+  editor now makes that change itself (#217).
 - `owl connector add` words a store left at an older release as `owl serve` does (#214).
 - Two audit events written in the same instant are always listed in the order they were
   written, whichever session wrote them: the store database numbers them itself. They were
