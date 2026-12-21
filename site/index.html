@@ -121,7 +121,7 @@ p { margin: 0; }
 section.s { padding-block: 88px 0; }
 .s-head { display: grid; gap: 14px; margin-bottom: 40px; }
 
-/* New in 0.3: one compact band, the graph as it looks, three short items in the steps' rules */
+/* What's new: one compact band, the screen as it looks, three short items in the steps' rules */
 .new-shot { margin: 0 0 28px; border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; background: var(--surface); }
 .new-shot img { display: block; width: 100%; height: auto; }
 .new-shot figcaption { padding: 10px 14px; color: var(--fg-quiet); font-size: 14px; border-top: 1px solid var(--rule); }
@@ -134,6 +134,10 @@ section.new { padding-block: 56px 0; }
 .new-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
 .new-list li { border-top: 2px solid var(--amber-bright); padding-top: 14px; display: grid; gap: 8px; align-content: start; }
 .new-list p { color: var(--fg-quiet); font-size: 15.5px; }
+/* A tall screenshot: beside its three items when there is room, above them when not. */
+.new-body { display: grid; grid-template-columns: minmax(0, 540px) minmax(0, 1fr); gap: 40px; align-items: start; }
+.new-body .new-shot { margin: 0; }
+.new-body .new-list { grid-template-columns: minmax(0, 1fr); }
 .new-note { margin-top: 20px; color: var(--fg-quiet); font-size: 14.5px; max-width: 80ch; }
 kbd { font-family: var(--font-mono); font-size: 0.82em; font-weight: 500; padding: 1px 6px; border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 4px; background: var(--surface); }
 
@@ -265,6 +269,7 @@ footer { margin-top: 96px; border-top: 1px solid var(--rule); }
   .steps, .outcomes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .aud, .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .new-list { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .new-body { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .timeline { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .tl:not(:last-child)::before { top: 12px; left: 11px; width: 2px; height: calc(100% + 16px); }
   .tl.now::before { background: linear-gradient(to bottom, var(--amber-bright), var(--rule)) !important; }
@@ -398,7 +403,7 @@ footer { margin-top: 96px; border-top: 1px solid var(--rule); }
           </div>
           <a class="btn btn-amber" href="./guide/">Read the guide</a>
         </div>
-        <p class="meta"><a href="https://github.com/saadzarook/probeowl/releases/tag/v0.3.0">v0.3.0 pre-release</a> · <a href="#new">what’s new</a> · Apache 2.0 · runs on your machine</p>
+        <p class="meta"><a href="https://github.com/saadzarook/probeowl/releases/tag/v0.3.1">v0.3.1 pre-release</a> · <a href="#new">what’s new</a> · Apache 2.0 · runs on your machine</p>
       </div>
 
       <figure class="term" style="margin:0" aria-label="A ProbeOwl run in the terminal">
@@ -425,19 +430,23 @@ footer { margin-top: 96px; border-top: 1px solid var(--rule); }
 
   <section class="s new" id="new" aria-labelledby="new-h">
     <div class="new-head">
-      <p class="eyebrow">New in 0.3</p>
-      <h2 id="new-h">Build an entity on a real record.</h2>
+      <p class="eyebrow">New in 0.3.1</p>
+      <h2 id="new-h">Results that explain themselves.</h2>
     </div>
+    <div class="new-body">
     <figure class="new-shot">
-      <img class="shot-light" src="images/entity-graph-light.png" width="751" height="481" alt="The entity graph for a top-up, built against the sample tp_91f2c7: the Top-up record leads to Provider payment, Webhook deliveries and Ledger entries. Three are Found; Webhook deliveries is Missing.">
-      <img class="shot-dark" src="images/entity-graph-dark.png" width="751" height="481" alt="The same entity graph in the dark theme.">
-      <figcaption>A top-up built against one real ID. The webhook that never arrived shows as Missing before a single check is written.</figcaption>
+      <img class="shot-light" src="images/result-light.png" width="540" height="1018" alt="The checks of a failed run on the top-up tp_91f2c7. The first failed check leads with its title, Exactly one webhook delivery, with its rule, 2 == 1, and the two rows it counted beneath. The Evidence table below shows both webhook rows, each marked Fails.">
+      <img class="shot-dark" src="images/result-dark.png" width="540" height="1018" alt="The same result in the dark theme.">
+      <figcaption>A webhook delivered twice. The check says what it means, and the two rows it counted are marked in the evidence.</figcaption>
     </figure>
     <ul class="new-list">
-      <li><h3>The entity graph</h3><p>Pick a table and give one real ID. Each place the record’s data lives is a box with its outcome on that ID, Found, Missing or Blocked, looked up as you build, outside Production, through every guard.</p></li>
-      <li><h3>Follow a key</h3><p>ProbeOwl offers the tables and APIs that share a key with the box you’ve selected, and says why. A missing label or link shows on its box as a fix, written to the catalog after a preview.</p></li>
-      <li><h3>Validate on the sample</h3><p>Save a probe and run it on the same ID in one step, with a reason, and a reference in Production. A newcomer reaches a first Validate in 42 actions, down from 50 in 0.2.2 and 61 in 0.1.0.</p></li>
+      <li><h3>Checks with titles</h3><p>Give a check a title, such as “At most one active card”, and the result leads with it, on Validate, in Runs and in the terminal. The rule stays beside it for whoever wants it.</p></li>
+      <li><h3>The rows behind a failure</h3><p>Evidence shows the rows each lookup returned, masked as everywhere else. A failed check names the rows and values it failed on, and marks them in the table.</p></li>
+      <li><h3>Read without the query</h3><p>The examples plant three faults. In 0.3.0 the result alone explained 1 of 3; in 0.3.1 it explains 3 of 3, in words and with the record’s own values, with no SQL or YAML to read.</p></li>
     </ul>
+    </div>
+    <p class="new-note"><strong>Upgrading from 0.3.0:</strong> run <code>owl store upgrade</code> once; until you do, <code>owl serve</code> stops with one line that says so. Scripts that read <code>owl validate</code> output should be checked: a failed check now prints its rows beneath it. <a href="./guide/upgrading/">Upgrading</a></p>
+    <p class="new-note">New in 0.3: build an entity on a real record. Pick a table and give one real ID, and each place the record’s data lives is a box with its outcome, Found, Missing or Blocked. Follow a key offers the tables and APIs that share one, and Validate on the sample runs a saved probe on the same ID. A newcomer reaches a first Validate in 42 actions, down from 50 in 0.2.2 and 61 in 0.1.0.</p>
     <p class="new-note"><strong>Security fix in 0.2.4:</strong> a REST lookup whose key is masked kept that key in the request line of its evidence. Update if a REST lookup’s key is masked, then run <code>owl store mask-pii</code>. <a href="https://github.com/saadzarook/probeowl/security/advisories/GHSA-wwhv-83mx-34v4">Advisory</a></p>
     <p class="new-note"><strong>Security fix in 0.2.3:</strong> a REST lookup’s path could leave its connector’s base URL. Update if you use a REST connector. <a href="https://github.com/saadzarook/probeowl/security/advisories/GHSA-wx48-24m4-7gww">Advisory</a></p>
     <p class="new-note">New in 0.2: set up in the browser. <code>owl serve</code> opens first-run setup and Add connection, with the password going straight to your system keychain; <kbd>Ctrl</kbd>+<kbd>K</kbd> searches everything; and <code>owl mcp</code> lets an AI assistant draft a probe for you to check and paste.</p>
@@ -702,12 +711,12 @@ footer { margin-top: 96px; border-top: 1px solid var(--rule); }
     <div class="s-head">
       <p class="eyebrow">Testing</p>
       <h2 id="tested-h">Tested like it reads production.</h2>
-      <p class="lede">ProbeOwl reads systems people depend on, so each guard is tested the way it would fail. The numbers are v0.3.0’s, from its release checks on 6 Dec 2026.</p>
+      <p class="lede">ProbeOwl reads systems people depend on, so each guard is tested the way it would fail. The numbers are v0.3.1’s, from its release checks on 22 Dec 2026.</p>
     </div>
     <div class="stats">
-      <div><span class="num">2,552</span><span class="what">backend tests</span></div>
-      <div><span class="num">447</span><span class="what">browser tests on mocks, and 22 live against real databases</span></div>
-      <div><span class="num">152</span><span class="what">database tests, run on installed SQL Server, Oracle, MariaDB and PostgreSQL</span></div>
+      <div><span class="num">2,645</span><span class="what">backend tests</span></div>
+      <div><span class="num">466</span><span class="what">browser tests on mocks, and 22 live against real databases</span></div>
+      <div><span class="num">172</span><span class="what">database tests, run on installed SQL Server, Oracle, MariaDB and PostgreSQL</span></div>
       <div><span class="num">4</span><span class="what">end-to-end exit checks</span></div>
     </div>
     <div class="safety-wrap" style="margin-top:24px">
@@ -794,7 +803,7 @@ footer { margin-top: 96px; border-top: 1px solid var(--rule); }
           <div class="tl-head"><span class="ver">v0.3</span><span class="chip chip-done">Shipped 6 Dec 2026</span></div>
           <h3>The entity graph</h3>
           <ul><li>Start from a table and a sample ID</li><li>Follow keys, see Found or Missing</li><li>Validate on the sample</li></ul>
-          <a href="https://github.com/saadzarook/probeowl/releases/tag/v0.3.0">Release notes</a>
+          <a href="https://github.com/saadzarook/probeowl/releases/tag/v0.3.1">0.3.1 release notes</a>
         </div>
       </li>
       <li class="tl now">
@@ -810,8 +819,8 @@ footer { margin-top: 96px; border-top: 1px solid var(--rule); }
         <span class="marker" aria-hidden="true"></span>
         <div class="card">
           <div class="tl-head"><span class="ver">0.5</span><span class="chip">Planned</span></div>
-          <h3>Templates and runbooks</h3>
-          <ul><li>Starter probes for common checks</li><li>A form for writing runbooks</li></ul>
+          <h3>Runbooks</h3>
+          <ul><li>A form for writing runbooks</li><li>The last screen that asked for YAML</li></ul>
           <a href="https://github.com/saadzarook/probeowl/milestone/5">Milestone</a>
         </div>
       </li>
@@ -822,14 +831,14 @@ footer { margin-top: 96px; border-top: 1px solid var(--rule); }
       <p class="m-head">Actions</p>
       <div class="bar"><span class="lbl">v0.1 measured</span><span class="track"><span class="fill" style="--w:100%"></span></span><span class="n">61</span></div>
       <div class="bar"><span class="lbl">v0.2.2 measured</span><span class="track"><span class="fill" style="--w:82%"></span></span><span class="n">50</span></div>
-      <div class="bar"><span class="lbl">v0.3.0 measured</span><span class="track"><span class="fill" style="--w:69%"></span></span><span class="n">42</span></div>
+      <div class="bar"><span class="lbl">v0.3.1 measured</span><span class="track"><span class="fill" style="--w:69%"></span></span><span class="n">42</span></div>
       <div class="bar"><span class="lbl">0.4 target</span><span class="track"><span class="fill target" style="--w:49%"></span></span><span class="n">≤30</span></div>
       <p class="m-head">Characters typed</p>
       <div class="bar"><span class="lbl">v0.1 measured</span><span class="track"><span class="fill" style="--w:100%"></span></span><span class="n">366</span></div>
       <div class="bar"><span class="lbl">v0.2.2 measured</span><span class="track"><span class="fill" style="--w:72%"></span></span><span class="n">264</span></div>
-      <div class="bar"><span class="lbl">v0.3.0 measured</span><span class="track"><span class="fill" style="--w:68%"></span></span><span class="n">249</span></div>
+      <div class="bar"><span class="lbl">v0.3.1 measured</span><span class="track"><span class="fill" style="--w:68%"></span></span><span class="n">249</span></div>
       <div class="bar"><span class="lbl">0.4 target</span><span class="track"><span class="fill target" style="--w:33%"></span></span><span class="n">≤120</span></div>
-      <p class="note">Every command, answer, click and field a newcomer needs, from installing ProbeOwl to a first Validate on the card example. v0.1.0, v0.2.2 and v0.3.0 are measured, counted the same way by a scripted run on each release wheel. 0.3’s entity graph met its target of about 42 actions; its 249 characters are 9 over the target of about 240, less than the 10 of the sample ID it asks for. 0.4 is a target, measured when it ships.</p>
+      <p class="note">Every command, answer, click and field a newcomer needs, from installing ProbeOwl to a first Validate on the card example. v0.1.0, v0.2.2 and v0.3.1 are measured, counted the same way by a scripted run on each release wheel. 0.3’s entity graph met its target of about 42 actions; its 249 characters are 9 over the target of about 240, less than the 10 of the sample ID it asks for. 0.3.1 measures the same as 0.3.0: it changes how a result reads, not the path to it. 0.4 is a target, measured when it ships.</p>
     </div>
   </section>
 
