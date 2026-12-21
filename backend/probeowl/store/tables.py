@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     Column,
     Date,
@@ -185,6 +186,9 @@ audit_events = Table(
     Column("environment", String(NAME)),
     Column("run_id", String(ID)),
     Column("details", JsonText, nullable=False),
+    # The order events were written in, strictly increasing: it settles two events of the same
+    # instant, which a coarse clock gives. None on events stored before 0012: read as 0.
+    Column("seq", BigInteger),
     Index(None, "workspace_id", "occurred_at"),
     Index(None, "workspace_id", "run_id"),
 )

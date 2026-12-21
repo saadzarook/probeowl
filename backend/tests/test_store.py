@@ -1,4 +1,5 @@
 # Author: @SaadZarook
+import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -7,13 +8,19 @@ from typing import Any
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
-from sqlalchemy import Engine, delete, inspect, text, update
+from sqlalchemy import Engine, delete, insert, inspect, text, update
 from sqlalchemy.exc import StatementError
 
 from probeowl.errors import ConfigError, GuardViolation, NotFoundError
 from probeowl.model import Actor, Run, RunStatus
 from probeowl.model.schema import ColumnSchema, SchemaSnapshot, TableSchema
-from probeowl.store.audit import AuditEvent, append_event, list_events
+from probeowl.store.audit import (
+    AuditEvent,
+    AuditFilter,
+    append_event,
+    list_events,
+    list_recent_events,
+)
 from probeowl.store.engine import create_store_engine
 from probeowl.store.migrate import DIALECTS, VERSION_TABLE, check_current, ddl, upgrade
 from probeowl.store.runs import get_run, list_runs, save_run
@@ -331,3 +338,68 @@ def test_the_latest_schema_snapshot_per_connector_and_environment(engine: Engine
     ]
     assert one.tables[0].table == "new"
     assert one.imported_at == T0 + timedelta(minutes=5)
+
+
+# --- Events of the same instant (#241) -------------------------------------------------------
+
+
+def same_instant(count: int) -> list[AuditEvent]:
+    """Events written one after another with one timestamp, their ids in the opposite order."""
+    ids = sorted((str(uuid.uuid4()) for _ in range(count)), reverse=True)
+    return [audit_event(id=event_id, action=f"step_{n}") for n, event_id in enumerate(ids)]
+
+
+def test_events_of_the_same_instant_are_listed_in_the_order_written(engine: Engine) -> None:
+    events = same_instant(4)
+    with engine.begin() as conn:
+        for event in events:
+            append_event(conn, LOCAL_WORKSPACE, event)
+    with engine.connect() as conn:
+        listed = list_events(conn, LOCAL_WORKSPACE)
+        newest_first = list_recent_events(conn, LOCAL_WORKSPACE, AuditFilter(), None, 10)
+    # Never by id, which would list them backwards here.
+    assert [e.action for e in listed] == ["step_0", "step_1", "step_2", "step_3"]
+    assert [e.action for e in newest_first] == ["step_3", "step_2", "step_1", "step_0"]
+
+
+def test_paging_through_events_of_the_same_instant_gives_each_once(engine: Engine) -> None:
+    events = same_instant(5)
+    with engine.begin() as conn:
+        for event in events:
+            append_event(conn, LOCAL_WORKSPACE, event)
+    seen: list[str] = []
+    before: tuple[datetime, str] | None = None
+    with engine.connect() as conn:
+        for _ in range(5):
+            page = list_recent_events(conn, LOCAL_WORKSPACE, AuditFilter(), before, 2)
+            if not page:
+                break
+            seen += [e.action for e in page]
+            before = (page[-1].occurred_at, page[-1].id)
+    assert seen == ["step_4", "step_3", "step_2", "step_1", "step_0"]
+
+
+def test_events_stored_before_the_sequence_keep_their_order_and_come_first(
+    engine: Engine,
+) -> None:
+    old = same_instant(2)
+    with engine.begin() as conn:
+        for event in old:
+            # As a release before 0012 stored it: no sequence.
+            conn.execute(
+                insert(audit_events).values(
+                    workspace_id=LOCAL_WORKSPACE,
+                    id=event.id,
+                    occurred_at=event.occurred_at,
+                    action=event.action,
+                    actor_kind=event.actor.kind.value,
+                    actor_name=event.actor.name,
+                    details={},
+                )
+            )
+        new = audit_event(action="after")
+        append_event(conn, LOCAL_WORKSPACE, new)
+    with engine.connect() as conn:
+        listed = [e.action for e in list_events(conn, LOCAL_WORKSPACE)]
+    # The old two by id, as they always were, then the one written with a sequence.
+    assert listed == ["step_1", "step_0", "after"]

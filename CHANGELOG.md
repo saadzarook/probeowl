@@ -18,10 +18,11 @@ Read the result: a patch release on 0.3.0, before 0.4.
 
 ### Upgrading from 0.3.0
 
-- **Run `owl store upgrade`.** This release has a store migration (0011): each expectation's
-  result keeps its title and the rows a failed one is about. `owl serve` never upgrades a store
+- **Run `owl store upgrade`.** This release has two store migrations (0011 and 0012): each
+  expectation's result keeps its title and the rows a failed one is about, and audit events
+  keep the order they were written in. `owl serve` never upgrades a store
   by itself. On a store left at 0.3.0 it stops with one line, `the store schema is at 0010, this
-  release needs 0011; run: owl store upgrade`, and so does every other `owl` command that opens
+  release needs 0012; run: owl store upgrade`, and so does every other `owl` command that opens
   the store. Runs stored before are kept. There is no way back to the older schema: copy a
   SQLite store's file first if you may return to 0.3.0.
 - **If your scripts read `owl validate` or `owl inspect` output, check them.** A failed
@@ -91,6 +92,9 @@ Read the result: a patch release on 0.3.0, before 0.4.
   traceback, where the driver's text could reach the log. A run in flight is no longer left
   running: it is stored as Not checked once the store answers again (#233).
 - `owl connector add` words a store left at an older release as `owl serve` does (#214).
+- Two audit events written in the same instant are always listed in the order they were
+  written. They were ordered by time and then by a random id, so a run could be listed as
+  finished before it started (#241).
 
 ## [0.3.0] - 2026-12-06
 
