@@ -2,12 +2,13 @@
 """owl store mask-pii beside sessions using the store, and what owl serve says at start (#214)."""
 
 import threading
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
-from sqlalchemy import Connection, update
+from sqlalchemy import Connection, Engine, update
 from typer.testing import CliRunner
 
 from probeowl.cli import main as cli
@@ -17,6 +18,7 @@ from probeowl.store.tables import LOCAL_WORKSPACE, runs
 from probeowl.stored_masking import mask_stored_runs, mask_stored_runs_alongside
 from tests.conftest import Setup
 from tests.test_pii_subject import TOPUP, a_run, everything_stored, key_is_pii, pii_key_folder
+from tests.test_store import engine, store_url  # noqa: F401  (the stores' fixtures)
 
 
 def owl_mask(setup: Setup, folder: Path, *more: str) -> Any:
@@ -118,8 +120,13 @@ def test_a_quiet_store_gets_no_warning(
 
 
 def test_masking_while_another_session_reads_and_writes_the_same_store(
-    setup: Setup, tmp_path: Path
+    setup: Setup,
+    engine: Engine,  # noqa: F811  (the fixture imported above)
+    tmp_path: Path,
 ) -> None:
+    # On every store database: a team's store is a server, where sessions really are separate
+    # connections. `engine` is SQLite here, and each server database in its CI job.
+    setup = replace(setup, store=engine)
     api = setup.client()
     ids = [a_run(api)["id"] for _ in range(6)]
     folder = pii_key_folder(tmp_path)
