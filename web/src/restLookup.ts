@@ -1,5 +1,5 @@
 // Author: @SaadZarook
-import type { CatalogTable, Run } from "./api/client";
+import type { CatalogTable, Run, TableReview } from "./api/client";
 import { DEFAULT_MAX_FANOUT, isRest, type DraftColumn, type DraftLocation } from "./entityDraft";
 import { humanized, uniqueName } from "./followKeys";
 
@@ -98,6 +98,18 @@ export function restLinks(location: DraftLocation, catalog: CatalogTable[], rest
     if (!target || !restConnectors.includes(target.connector)) return [];
     return [{ from: { location: location.name, column: c.column }, connector: target.connector }];
   });
+}
+
+/**
+ * The location's columns that look like another system's key, by the backend's own rule, and that the
+ * catalog does not link yet: offered as a question, since nothing says which REST API (#228).
+ */
+export function looksLikeRestKeys(location: DraftLocation, review: TableReview[], linked: RestLink[]): string[] {
+  if (isRest(location) || location.maxFanout !== undefined) return [];
+  const table = location.table.split(".").at(-1) ?? location.table;
+  const found = review.find((t) => t.connector === location.connector && t.table.toLowerCase() === table.toLowerCase());
+  const keys = found?.suggestion?.other_system_keys ?? [];
+  return location.columns.map((c) => c.column).filter((column) => keys.includes(column) && !linked.some((l) => l.from.column === column));
 }
 
 /** The REST paths of the draft, each as connector and lookup: what Check sample sends for the first time. */

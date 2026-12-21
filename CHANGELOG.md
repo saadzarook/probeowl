@@ -18,10 +18,11 @@ Read the result: a patch release on 0.3.0, before 0.4.
 
 ### Upgrading from 0.3.0
 
-- **Run `owl store upgrade`.** This release has a store migration (0011): each expectation's
-  result keeps its title and the rows a failed one is about. `owl serve` never upgrades a store
+- **Run `owl store upgrade`.** This release has two store migrations (0011 and 0012): each
+  expectation's result keeps its title and the rows a failed one is about, and audit events
+  keep the order they were written in. `owl serve` never upgrades a store
   by itself. On a store left at 0.3.0 it stops with one line, `the store schema is at 0010, this
-  release needs 0011; run: owl store upgrade`, and so does every other `owl` command that opens
+  release needs 0012; run: owl store upgrade`, and so does every other `owl` command that opens
   the store. Runs stored before are kept. There is no way back to the older schema: copy a
   SQLite store's file first if you may return to 0.3.0.
 - **If your scripts read `owl validate` or `owl inspect` output, check them.** A failed
@@ -73,6 +74,11 @@ Read the result: a patch release on 0.3.0, before 0.4.
   - A single `=` in an expectation says "use == to compare".
   - A refused catalog entry says what to do, without "Value error", and the web app says it
     once.
+- `owl serve` says what to do with its address: `ProbeOwl 0.3.1 on http://127.0.0.1:7878 (open
+  this address in your browser)`, with the API docs on the next line. **A script that reads the
+  first line still finds the version and the address where they were** (#217).
+- A plan check that passes with no index to name says "the plan reads no table in full", not
+  "reads no table" (#217).
 - Small things from the review of 0.3.0, across the web app (#217):
   - "owl serve reloaded its configuration" is no longer shown after your own save or your own
     Reload configuration, only when the configuration changed elsewhere; and it goes when you
@@ -83,6 +89,10 @@ Read the result: a patch release on 0.3.0, before 0.4.
 - The import no longer suggests the External key role for a column that looks like another
   system's key: the catalog needs to know which system, and an import can't say. The label and
   its reason still name the column (#208).
+  Tables asks instead, beside the column: "Looks like a key of a REST API: choose which", with
+  the application's REST connectors. Choosing one marks it External key of that connector;
+  nothing is ticked until then. Follow a key in the entity graph offers the same column as the
+  key of a REST lookup, with no connector chosen for you (#228).
 
 ### Fixed
 
@@ -98,6 +108,10 @@ Read the result: a patch release on 0.3.0, before 0.4.
   traceback, where the driver's text could reach the log. A run in flight is no longer left
   running: it is stored as Not checked once the store answers again (#233).
 - `owl connector add` words a store left at an older release as `owl serve` does (#214).
+- Two audit events written in the same instant are always listed in the order they were
+  written, whichever session wrote them: the store database numbers them itself. They were
+  ordered by time and then by a random id, so a run could be listed as finished before it
+  started (#241).
 
 ## [0.3.0] - 2026-12-06
 

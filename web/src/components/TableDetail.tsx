@@ -36,11 +36,13 @@ interface TableDetailProps {
   environment: string;
   /** Every imported table of the application here, on any connector: what a link can point to. */
   targets: ImportedTable[];
+  /** The application's REST connectors: what a column that looks like another system's key can be a key of. */
+  restConnectors: string[];
   onImport: () => void;
 }
 
 /** One table: editable label, owner, description and column roles, what the review found, and the preview-then-confirm flow. */
-export function TableDetail({ row, application, schema, environmentTitle, environment, targets, onImport }: TableDetailProps) {
+export function TableDetail({ row, application, schema, environmentTitle, environment, targets, restConnectors, onImport }: TableDetailProps) {
   const [draft, setDraft] = useState(() => startingDraft(row, application.owner));
   const change = useConfirmTable(application.name);
   const imported = importedTable(row, schema?.snapshot?.tables);
@@ -65,6 +67,10 @@ export function TableDetail({ row, application, schema, environmentTitle, enviro
       const key = Object.keys(d.columns).find((k) => sameName(k, column)) ?? column;
       return { ...d, columns: { ...d.columns, [key]: { ...(d.columns[key] ?? NO_MARKS), ...patch } } };
     });
+  // Named by the backend's own rule; asked about, never ticked for the person (#228).
+  const looksLikeKeys = row.suggestion?.other_system_keys ?? [];
+  const markRestKey = (column: string, roles: ColumnRole[], connector: string) =>
+    editColumn(column, { roles: ROLES.filter((r) => r === "external_key" || roles.includes(r)), target: connector });
   const toggleRole = (column: string, roles: ColumnRole[], role: ColumnRole, on: boolean) =>
     editColumn(column, { roles: on ? ROLES.filter((r) => r === role || roles.includes(r)) : roles.filter((r) => r !== role) });
 
@@ -152,6 +158,18 @@ export function TableDetail({ row, application, schema, environmentTitle, enviro
                 {marks.roles.includes("link") && (
                   <LinkTargetPicker column={column.name} target={marks.target} tables={targets} onChange={(target) => editColumn(column.name, { target })} />
                 )}
+                {looksLikeKeys.some((k) => sameName(k, column.name)) && !marks.roles.includes("external_key") && !marks.roles.includes("link") &&
+                  (restConnectors.length > 0 ? (
+                    <label className="role-field">
+                      Looks like a key of a REST API: choose which
+                      <select value="" onChange={(e) => e.target.value !== "" && markRestKey(column.name, marks.roles, e.target.value)}>
+                        <option value="">Choose…</option>
+                        {restConnectors.map((c) => <option key={c} value={c}>{c}</option>)}
+                      </select>
+                    </label>
+                  ) : (
+                    <p className="hint m-0">Looks like a key of a REST API. Add the API as a REST connector to mark it.</p>
+                  ))}
                 {marks.roles.includes("external_key") && !marks.roles.includes("link") && (
                   <label className="role-field">
                     Target of {column.name}

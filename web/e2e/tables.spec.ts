@@ -245,3 +245,28 @@ test("a link with no target is refused in plain words, said once (#213)", async 
   expect(text.split("needs where it points").length - 1).toBe(1);
   expect(text).not.toContain("Value error");
 });
+
+test("a column that looks like a REST API's key is asked about, never ticked: choosing its connector marks it", async ({ page }) => {
+  await openTables(page);
+  await page.getByRole("button", { name: /user_provider_ids/ }).click();
+  const detail = page.getByRole("region", { name: "Table user_provider_ids" });
+  const key = detail.getByRole("listitem").filter({ hasText: "provider_user_id" });
+  const external = key.getByRole("checkbox", { name: "External key", exact: true });
+  const ask = key.getByLabel("Looks like a key of a REST API: choose which");
+  await expect(external).not.toBeChecked();
+  await expect(ask).toHaveValue("");
+  // Only the column the backend's rule names is asked about.
+  await expect(detail.getByLabel("Looks like a key of a REST API: choose which")).toHaveCount(1);
+  // As suggested, the entry leaves the column out.
+  await detail.getByRole("button", { name: "Preview" }).click();
+  await expect(detail.getByText("+    table: user_provider_ids")).toBeVisible();
+  await expect(detail).not.toContainText("provider_user_id:");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  await ask.selectOption("checkout_api");
+  await expect(external).toBeChecked();
+  await expect(key.getByLabel("Target of provider_user_id")).toHaveValue("checkout_api");
+  await expect(ask).toHaveCount(0);
+  await detail.getByRole("button", { name: "Preview" }).click();
+  await expect(detail).toContainText(/provider_user_id:\s*\+\s+roles: \[external_key\]\s*\+\s+links_to: \{connector: checkout_api\}/);
+});

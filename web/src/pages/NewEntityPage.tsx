@@ -608,6 +608,7 @@ function EntityGraphScreen({ opening }: { opening?: string }) {
                 catalog={catalogTables}
                 rowCeilings={rowCeilings}
                 restConnectors={restConnectors}
+                review={review.data?.tables ?? []}
                 onChange={setLocations}
               />
               <EntityIdentifiers

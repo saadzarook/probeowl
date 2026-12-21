@@ -714,3 +714,23 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+test("a column that looks like a REST API's key is offered in Follow a key, with no connector chosen for it", async ({ page }) => {
+  await start(page, /Wallet/, "uat");
+  await page.getByRole("combobox", { name: "Root table" }).selectOption({ label: "wallet_db · user_provider_ids" });
+  const rest = page.getByRole("group", { name: "REST lookup" });
+  const asked = rest.getByRole("list", { name: "Columns that look like a key of a REST API" });
+  await expect(asked).toContainText("user_provider_ids.provider_user_id Looks like a key of a REST API: choose which");
+  await asked.getByRole("button", { name: "Use provider_user_id" }).click();
+  await expect(rest.getByLabel(/^Key, a field of /)).toHaveValue("provider_user_id");
+  await expect(rest.getByLabel("REST connector")).toHaveValue("");
+  // Nothing is added until the person says which API.
+  await rest.getByLabel("Path under the base URL").fill("/users");
+  await rest.getByRole("button", { name: "Add the REST lookup" }).click();
+  await expect(rest.getByText("Choose the REST API this is a key of.")).toBeVisible();
+  await expect(page.getByRole("listitem", { name: "Location users" })).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
+  await rest.getByLabel("REST connector").selectOption("checkout_api");
+  await rest.getByRole("button", { name: "Add the REST lookup" }).click();
+  await expect(page.getByRole("listitem", { name: "Location users" })).toBeVisible();
+});
