@@ -73,6 +73,11 @@ Read the result: a patch release on 0.3.0, before 0.4.
   - A single `=` in an expectation says "use == to compare".
   - A refused catalog entry says what to do, without "Value error", and the web app says it
     once.
+- `owl serve` says what to do with its address: `ProbeOwl 0.3.1 on http://127.0.0.1:7878 (open
+  this address in your browser)`, with the API docs on the next line. **A script that reads the
+  first line still finds the version and the address where they were** (#217).
+- A plan check that passes with no index to name says "the plan reads no table in full", not
+  "reads no table" (#217).
 - The import no longer suggests the External key role for a column that looks like another
   system's key: the catalog needs to know which system, and an import can't say. The label and
   its reason still name the column (#208).

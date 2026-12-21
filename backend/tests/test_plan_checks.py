@@ -105,6 +105,17 @@ def test_a_small_table_read_whole_only_warns(setup: Setup) -> None:
     assert report.can_save
 
 
+def test_a_plan_with_no_scan_and_no_index_named_passes_in_words_that_are_not_a_fault(
+    setup: Setup,
+) -> None:
+    # MariaDB answers a placeholder lookup with "No tables used": it passes, and says so (#217).
+    plans = Plans(lambda sql: [PlanStep("No tables used", Access.OTHER, None)])
+    report = check_draft(wallet(setup), PROBE, None, "uat", plans)
+    rows = plan_rows(report)
+    assert rows and all(c.status is CheckStatus.PASS for c in rows)
+    assert all(c.message.startswith("the plan reads no table in full") for c in rows)
+
+
 def test_an_alias_in_the_plan_is_named_as_its_table(setup: Setup) -> None:
     lookup = "SELECT t.id AS topup_id, t.customer_email FROM topups t WHERE t.id = :topup_id"
 
