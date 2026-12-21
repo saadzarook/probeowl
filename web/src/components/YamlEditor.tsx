@@ -46,6 +46,21 @@ function continueListItem(view: EditorView): boolean {
   return true;
 }
 
+/**
+ * Typing over a selection, done by the editor, not the browser. Chrome keeps the colour of the
+ * text it replaces by writing a style attribute on the line; the page's policy refuses that and
+ * reports it, on every such keystroke. The editor's own input handlers (closing brackets) go first.
+ */
+function typeOverSelection(event: InputEvent, view: EditorView): boolean {
+  const { from, to, empty } = view.state.selection.main;
+  const text = event.data;
+  if (event.inputType !== "insertText" || !text || empty || view.composing || view.state.readOnly) return false;
+  event.preventDefault();
+  const insert = () => view.state.update(view.state.replaceSelection(text), { scrollIntoView: true, userEvent: "input.type" });
+  if (!view.state.facet(EditorView.inputHandler).some((handle) => handle(view, from, to, text, insert))) view.dispatch(insert());
+  return true;
+}
+
 interface YamlEditorProps {
   value: string;
   label: string;
@@ -100,6 +115,7 @@ export function YamlEditor({ value, label, onChange, readOnly = false, completio
         syntaxHighlighting(darkHighlight),
         EditorView.contentAttributes.of({ "aria-label": label }),
         EditorView.editable.of(!readOnly),
+        EditorView.domEventHandlers({ beforeinput: typeOverSelection }),
         // CodeMirror's styles go in a <style> that carries the page's nonce (#110).
         ...(cspNonce ? [EditorView.cspNonce.of(cspNonce)] : []),
         EditorView.updateListener.of((update) => {
