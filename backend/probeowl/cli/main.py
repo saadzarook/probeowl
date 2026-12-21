@@ -224,10 +224,10 @@ def serve(
     config_folder = ConfigFolder(folder)
     build = find_web_app()
     # The version first: the guide's install check is this line, not a separate owl --version.
-    typer.echo(
-        f"ProbeOwl {version('probeowl')} on http://{HOST}:{port} "
-        "(API docs at /docs, contract at /openapi.json)"
-    )
+    address = f"http://{HOST}:{port}"
+    opened = "open this address in your browser" if build is not None else "the API only"
+    typer.echo(f"ProbeOwl {version('probeowl')} on {address} ({opened})")
+    typer.echo("API docs at /docs, contract at /openapi.json")
     if build is None:
         typer.echo("The web app is not built here: cd web && npm run build, or npm run dev")
     guide = find_guide()

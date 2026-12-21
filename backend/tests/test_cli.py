@@ -218,7 +218,17 @@ def test_serve_binds_to_localhost_with_runs(
     assert kwargs == {"host": "127.0.0.1", "port": 7979, "use_colors": False}  # no terminal here
     assert app.state.runs is not None
     # Its version on the first line: the guide's check that the install worked.
-    assert f"ProbeOwl {version('probeowl')} on http://127.0.0.1:7979 " in result.output
+    first, second = _serve_lines(result.output)
+    assert first.startswith(f"ProbeOwl {version('probeowl')} on http://127.0.0.1:7979 (")
+    # It says what to do with the address, or that there is no web app to open (#217).
+    assert first.endswith(("(open this address in your browser)", "(the API only)"))
+    assert second == "API docs at /docs, contract at /openapi.json"
+
+
+def _serve_lines(output: str) -> tuple[str, str]:
+    lines = output.splitlines()
+    at = next(n for n, line in enumerate(lines) if line.startswith("ProbeOwl "))
+    return lines[at], lines[at + 1]
 
 
 def test_serve_takes_the_config_folder_from_the_environment(
