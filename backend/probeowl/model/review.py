@@ -21,6 +21,12 @@ class LabelSuggestion(ProbeOwlModel):
         "a column named for another imported table's key, such as visitor_profile_id for "
         "visitor_profile.id.",
     )
+    other_system_keys: list[str] = Field(
+        default_factory=list,
+        description="Columns that look like another system's key, such as provider_payment_id. "
+        "They get no role: the catalog needs to know which system, and an import cannot say. "
+        "A person chooses its connector, or leaves it.",
+    )
 
 
 class Drift(ProbeOwlModel):

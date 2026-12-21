@@ -153,6 +153,14 @@ def test_another_systems_key_gets_no_role_since_its_target_cannot_be_guessed() -
     assert "provider_user_id" not in mapping.columns
 
 
+def test_another_systems_key_is_named_for_a_person_to_choose_its_connector() -> None:
+    # Named beside the roles, never as one: the screens ask which REST API it is a key of (#228).
+    assert suggest(TOPUPS).other_system_keys == ["provider_payment_id"]
+    mapping = suggest(table("user_provider_ids", "user_id", "provider_user_id", rows=3))
+    assert mapping.other_system_keys == ["provider_user_id"]
+    assert suggest(VISITORS).other_system_keys == []
+
+
 ALL_TABLES = [*WALLET_TABLES, VISITORS, CARDS]
 
 

@@ -51,6 +51,8 @@ export const walletSuggestions: TableReview[] = [
       reasons: ["holds a provider's id for each user"],
       // No role for provider_user_id: an import can't say where another system's key points (#208).
       columns: { user_id: ["primary_key"] },
+      // Named beside the roles: the screens ask which REST API it is a key of (#228).
+      other_system_keys: ["provider_user_id"],
     },
     imported_in: both,
   },

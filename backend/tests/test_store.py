@@ -1,24 +1,32 @@
 # Author: @SaadZarook
+import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
+from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
-from sqlalchemy import Engine, delete, inspect, text, update
+from sqlalchemy import Engine, bindparam, delete, insert, inspect, text, update
 from sqlalchemy.exc import StatementError
 
 from probeowl.errors import ConfigError, GuardViolation, NotFoundError
 from probeowl.model import Actor, Run, RunStatus
 from probeowl.model.schema import ColumnSchema, SchemaSnapshot, TableSchema
-from probeowl.store.audit import AuditEvent, append_event, list_events
+from probeowl.store.audit import (
+    AuditEvent,
+    AuditFilter,
+    append_event,
+    list_events,
+    list_recent_events,
+)
 from probeowl.store.engine import create_store_engine
-from probeowl.store.migrate import DIALECTS, VERSION_TABLE, check_current, ddl, upgrade
+from probeowl.store.migrate import DIALECTS, VERSION_TABLE, _config, check_current, ddl, upgrade
 from probeowl.store.runs import get_run, list_runs, save_run
 from probeowl.store.schemas import latest_snapshot, latest_snapshots, save_snapshot
-from probeowl.store.tables import LOCAL_WORKSPACE, audit_events, metadata
+from probeowl.store.tables import LOCAL_WORKSPACE, UtcDateTime, audit_events, metadata
 from tests.store_databases import STORE_DATABASES, store_database_url
 
 T0 = datetime(2026, 10, 31, 9, 0, tzinfo=UTC)
@@ -331,3 +339,125 @@ def test_the_latest_schema_snapshot_per_connector_and_environment(engine: Engine
     ]
     assert one.tables[0].table == "new"
     assert one.imported_at == T0 + timedelta(minutes=5)
+
+
+# --- Events of the same instant (#241) -------------------------------------------------------
+
+
+def same_instant(count: int) -> list[AuditEvent]:
+    """Events written one after another with one timestamp, their ids in the opposite order."""
+    ids = sorted((str(uuid.uuid4()) for _ in range(count)), reverse=True)
+    return [audit_event(id=event_id, action=f"step_{n}") for n, event_id in enumerate(ids)]
+
+
+def test_events_of_the_same_instant_are_listed_in_the_order_written(engine: Engine) -> None:
+    events = same_instant(4)
+    with engine.begin() as conn:
+        for event in events:
+            append_event(conn, LOCAL_WORKSPACE, event)
+    with engine.connect() as conn:
+        listed = list_events(conn, LOCAL_WORKSPACE)
+        newest_first = list_recent_events(conn, LOCAL_WORKSPACE, AuditFilter(), None, 10)
+    # Never by id, which would list them backwards here.
+    assert [e.action for e in listed] == ["step_0", "step_1", "step_2", "step_3"]
+    assert [e.action for e in newest_first] == ["step_3", "step_2", "step_1", "step_0"]
+
+
+def test_paging_through_events_of_the_same_instant_gives_each_once(engine: Engine) -> None:
+    events = same_instant(5)
+    with engine.begin() as conn:
+        for event in events:
+            append_event(conn, LOCAL_WORKSPACE, event)
+    seen: list[str] = []
+    before: tuple[datetime, str] | None = None
+    with engine.connect() as conn:
+        for _ in range(5):
+            page = list_recent_events(conn, LOCAL_WORKSPACE, AuditFilter(), before, 2)
+            if not page:
+                break
+            seen += [e.action for e in page]
+            before = (page[-1].occurred_at, page[-1].id)
+    assert seen == ["step_4", "step_3", "step_2", "step_1", "step_0"]
+
+
+def test_two_sessions_writing_in_the_same_instant_are_listed_in_the_order_written(
+    engine: Engine,
+) -> None:
+    # The store numbers the events, not each session: a second engine is a second session.
+    other = create_store_engine(engine.url.render_as_string(hide_password=False))
+    try:
+        for n, event in enumerate(same_instant(6)):
+            with (engine if n % 2 == 0 else other).begin() as conn:
+                append_event(conn, LOCAL_WORKSPACE, event)
+    finally:
+        other.dispose()
+    with engine.connect() as conn:
+        listed = [e.action for e in list_events(conn, LOCAL_WORKSPACE)]
+        numbers = list(conn.execute(text("SELECT seq FROM audit_events ORDER BY seq")).scalars())
+    assert listed == [f"step_{n}" for n in range(6)]
+    assert len(set(numbers)) == 6
+
+
+def test_upgrading_a_store_that_holds_events_keeps_them_and_numbers_the_next(
+    engine: Engine,
+) -> None:
+    # Back to the schema 0.3.0's successor had before 0012, with two events in it.
+    _drop_everything(engine)
+    config = _config(engine.url.render_as_string(hide_password=False))
+    with engine.begin() as conn:
+        config.attributes["connection"] = conn
+        command.upgrade(config, "0011")
+    with engine.begin() as conn:
+        for n in range(2):
+            conn.execute(
+                text(
+                    "INSERT INTO audit_events (workspace_id, id, occurred_at, action, actor_kind,"
+                    " actor_name, details) VALUES (:w, :id, :at, :action, 'person', 's.khan', '{}')"
+                ).bindparams(bindparam("at", type_=UtcDateTime())),
+                {
+                    "w": LOCAL_WORKSPACE,
+                    "id": str(uuid.uuid4()),
+                    "at": T0 + timedelta(minutes=n),
+                    "action": f"old_{n}",
+                },
+            )
+
+    upgrade(engine)
+
+    with engine.begin() as conn:
+        for event in same_instant(2):
+            append_event(conn, LOCAL_WORKSPACE, event.model_copy(update={"occurred_at": T0}))
+    with engine.connect() as conn:
+        listed = [e.action for e in list_events(conn, LOCAL_WORKSPACE)]
+    # The stored events are still there, in time order; the new ones, at the first one's
+    # instant, come after it in the order written.
+    assert listed == ["old_0", "step_0", "step_1", "old_1"]
+
+
+def test_sqlite_events_stored_before_the_sequence_keep_their_order_and_come_first(
+    tmp_path: Path,
+) -> None:
+    store = create_store_engine(f"sqlite:///{tmp_path / 'old.db'}")
+    upgrade(store)
+    old = same_instant(2)
+    with store.begin() as conn:
+        for event in old:
+            # As migration 0012 leaves an event stored before it on SQLite: numbered 0.
+            conn.execute(
+                insert(audit_events).values(
+                    workspace_id=LOCAL_WORKSPACE,
+                    id=event.id,
+                    seq=0,
+                    occurred_at=event.occurred_at,
+                    action=event.action,
+                    actor_kind=event.actor.kind.value,
+                    actor_name=event.actor.name,
+                    details={},
+                )
+            )
+        append_event(conn, LOCAL_WORKSPACE, audit_event(action="after"))
+    with store.connect() as conn:
+        listed = [e.action for e in list_events(conn, LOCAL_WORKSPACE)]
+    store.dispose()
+    # The old two by id, as they always were, then the one the store numbered.
+    assert listed == ["step_1", "step_0", "after"]

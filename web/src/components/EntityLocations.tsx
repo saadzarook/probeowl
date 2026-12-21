@@ -1,12 +1,12 @@
 // Author: @SaadZarook
 import { Button, Field, FormGrid, Input, Select } from "../ui";
 import { useState } from "react";
-import type { CatalogTable } from "../api/client";
+import type { CatalogTable, TableReview } from "../api/client";
 import { DEFAULT_MAX_FANOUT, DEFAULT_MAX_ROWS, isRest, sourceText, type DraftLocation } from "../entityDraft";
 import { linkedLocation, reasonText, suggestedLinks, tableReference, type ImportedTable, type Link } from "../followKeys";
 import type { BoxFix } from "../boxFixes";
 import { masked, type Failure } from "../locationChecks";
-import { restLinks } from "../restLookup";
+import { looksLikeRestKeys, restLinks } from "../restLookup";
 import { LocationFailures } from "./LocationFailures";
 import { RestLookupForm } from "./RestLookupForm";
 
@@ -143,10 +143,13 @@ interface FollowKeysProps extends Omit<EntityLocationsProps, "inUse" | "checks" 
   selected: DraftLocation;
   /** The application's REST connectors, which a key can be looked up in. */
   restConnectors: string[];
+  /** The catalog review's tables: their suggestions name the columns that look like another system's key. */
+  review: TableReview[];
 }
 
 /** Follow a key: the tables that share a key with the selected location, and a link chosen by hand. */
-export function FollowKeys({ locations, selected, rootKey, tables, catalog, rowCeilings, restConnectors, onChange }: FollowKeysProps) {
+export function FollowKeys({ locations, selected, rootKey, tables, catalog, rowCeilings, restConnectors, review, onChange }: FollowKeysProps) {
+  const links = restLinks(selected, catalog, restConnectors);
   const suggestions = suggestedLinks(locations, tables, catalog).filter((s) => s.from.location === selected.name);
   const title = selected.title || selected.name;
   const add = (link: Link) => {
@@ -202,7 +205,8 @@ export function FollowKeys({ locations, selected, rootKey, tables, catalog, rowC
           rootKey={rootKey}
           locations={locations}
           connectors={restConnectors}
-          links={restLinks(selected, catalog, restConnectors)}
+          links={links}
+          looksLike={looksLikeRestKeys(selected, review, links)}
           onAdd={addRest}
         />
       )}
