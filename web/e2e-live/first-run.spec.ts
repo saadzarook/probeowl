@@ -58,7 +58,7 @@ test("an empty owl serve opens setup, and Create writes application.yaml and loa
   await page.getByLabel("Password").fill("not-the-password");
   await page.getByRole("button", { name: "Test connection" }).click();
   const refused = page.getByRole("alert").filter({ hasText: "Not connected" });
-  await expect(refused).toContainText("authentication failed; check the binding's login and secret", { timeout: 30_000 });
+  await expect(refused).toContainText("authentication failed; check the login and password", { timeout: 30_000 });
   await expect(refused).not.toContainText("127.0.0.1");
   await page.getByLabel("Password").fill(password ?? "");
   await page.getByRole("button", { name: "Test connection" }).click();
@@ -99,7 +99,7 @@ test("an empty owl serve opens setup, and Create writes application.yaml and loa
   await change.getByLabel(`Password for ${connector}`, { exact: true }).fill("not-the-password");
   await change.getByRole("button", { name: "Change password" }).click();
   const notChanged = change.getByRole("alert");
-  await expect(notChanged).toContainText("Not changed: authentication failed; check the binding's login and secret", { timeout: 30_000 });
+  await expect(notChanged).toContainText("Not changed: authentication failed; check the login and password", { timeout: 30_000 });
   await expect(notChanged).not.toContainText("127.0.0.1");
   await change.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("button", { name: "Test connection" }).click();

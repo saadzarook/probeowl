@@ -109,7 +109,7 @@ driver: `uv tool install "probeowl[postgresql]"` ([`owl store`](cli.md#owl-store
 ## "authentication failed"
 
 ```text
-authentication failed; check the binding's login and secret
+authentication failed; check the login and password
 ```
 
 The login or its password is wrong. Check the binding's `user`. If the password changed, use

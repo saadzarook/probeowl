@@ -75,7 +75,8 @@ class Column(ProbeOwlModel):
         is_link = ColumnRole.LINK in self.roles or ColumnRole.EXTERNAL_KEY in self.roles
         if is_link != (self.links_to is not None):
             raise ValueError(
-                "links_to is required for link and external key columns, and only them"
+                "a link or external key column needs where it points (links_to), and no other "
+                "column takes one: choose its target, or untick the role"
             )
         return self
 

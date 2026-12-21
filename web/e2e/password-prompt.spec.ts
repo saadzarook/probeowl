@@ -166,7 +166,7 @@ test("a new password that does not connect is not saved; Save anyway is there fo
   await prompt.getByLabel("Password for wallet_db", { exact: true }).fill("wrong"); // the mock refuses it
   await prompt.getByRole("button", { name: "Change password" }).click();
   const refused = prompt.getByRole("alert");
-  await expect(refused).toContainText("Not changed: authentication failed; check the binding's login and secret");
+  await expect(refused).toContainText("Not changed: authentication failed; check the login and password");
   await expect(refused).toContainText("The saved password is still in place");
   await expect(refused).toContainText("stops working in Production");
   expect(puts).toEqual([]); // the old one is kept

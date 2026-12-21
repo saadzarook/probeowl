@@ -71,14 +71,14 @@ def test_only_one_time_column() -> None:
 def test_link_needs_links_to() -> None:
     columns = topups()["columns"]
     columns["ledger_txn_id"].pop("links_to")
-    with pytest.raises(ValidationError, match="links_to is required"):
+    with pytest.raises(ValidationError, match="needs where it points"):
         Catalog.model_validate(catalog(topups(columns=columns)))
 
 
 def test_links_to_only_on_link_columns() -> None:
     columns = topups()["columns"]
     columns["id"]["links_to"] = {"connector": "checkout_api"}
-    with pytest.raises(ValidationError, match="links_to is required"):
+    with pytest.raises(ValidationError, match="needs where it points"):
         Catalog.model_validate(catalog(topups(columns=columns)))
 
 

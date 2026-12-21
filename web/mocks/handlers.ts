@@ -862,7 +862,7 @@ export const handlers = [
         { field: "password", message: "required unless use_saved_password is true" },
       ]);
     }
-    const reason = body.password === "wrong" ? "authentication failed; check the binding's login and secret" : null;
+    const reason = body.password === "wrong" ? "authentication failed; check the login and password" : null;
     return json({ connector: body.connector, environment: body.environment, reachable: reason === null, reason, duration_ms: 31 });
   }),
 
@@ -880,6 +880,13 @@ export const handlers = [
   http.put("/api/applications/:application/catalog/tables/:connector/:table", async ({ params, request }) => {
     const application = String(params["application"]);
     const { entry, base } = (await request.json()) as { entry: CatalogTable; base?: string | null };
+    // As the backend's own validation answers: a link or an external key with no target, by its field (#213).
+    const untargeted = Object.entries(entry.columns).find(([, c]) => (c.roles.includes("link") || c.roles.includes("external_key")) && !c.links_to);
+    if (untargeted) {
+      const field = `entry.columns.${untargeted[0]}`;
+      const message = "a link or external key column needs where it points (links_to), and no other column takes one: choose its target, or untick the role";
+      return problem(422, "Unprocessable Content", `${field}: ${message}`, [{ field, message }]);
+    }
     if (entry.label === "transaction" && !Object.values(entry.columns).some((c) => c.roles.includes("time"))) {
       return problem(422, "Unprocessable Content", "a transaction table needs a time column");
     }

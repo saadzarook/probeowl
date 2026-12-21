@@ -14,7 +14,8 @@ export const walletSuggestions: TableReview[] = [
     suggestion: {
       label: "master",
       reasons: ["one row per wallet, keyed by id", "no time column"],
-      columns: { id: ["primary_key"], user_id: ["link"] },
+      // No link for user_id: the backend suggests one only with its target, and no users table is imported.
+      columns: { id: ["primary_key"] },
     },
     imported_in: both,
   },
