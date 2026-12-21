@@ -203,6 +203,13 @@ test("confirming wallets as Master shows the diff, writes it and drops the banne
   await expect(detail).toContainText("Written to wallet/catalog.yaml. Review and commit it with git.");
   await expect(page.getByRole("status", { name: "Needs review" })).toContainText("3 suggested labels not yet confirmed");
   await expect(page.getByRole("row", { name: /wallets/ })).not.toContainText("suggested");
+
+  // The git reminder is said after the first write, not after every one (#217).
+  await page.getByRole("button", { name: /currencies/ }).click();
+  const next = page.getByRole("region", { name: "Table currencies" });
+  await next.getByRole("button", { name: "Preview" }).click();
+  await next.getByRole("button", { name: "Confirm" }).click();
+  await expect(next.getByRole("status").filter({ hasText: "Written to" })).toHaveText("Written to wallet/catalog.yaml.");
 });
 
 test("a conflict offers Preview again, an invalid entry shows why", async ({ page }) => {
