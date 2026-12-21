@@ -85,7 +85,13 @@ def suggest(
     status = next((c for c, roles in columns.items() if ColumnRole.STATUS in roles), None)
     external = [c for c, roles in columns.items() if ColumnRole.EXTERNAL_KEY in roles]
     label, reasons = _label(table, time, status, external)
-    return LabelSuggestion(label=label, reasons=reasons, columns=_confirmable(columns), links=links)
+    return LabelSuggestion(
+        label=label,
+        reasons=reasons,
+        columns=_confirmable(columns),
+        links=links,
+        other_system_keys=external,
+    )
 
 
 def _confirmable(columns: dict[str, list[ColumnRole]]) -> dict[str, list[ColumnRole]]:

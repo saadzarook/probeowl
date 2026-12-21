@@ -2303,6 +2303,11 @@ export interface components {
             links?: {
                 [key: string]: components["schemas"]["LinkTarget"];
             };
+            /**
+             * Other System Keys
+             * @description Columns that look like another system's key, such as provider_payment_id. They get no role: the catalog needs to know which system, and an import cannot say. A person chooses its connector, or leaves it.
+             */
+            other_system_keys?: string[];
         };
         /**
          * LinkTarget

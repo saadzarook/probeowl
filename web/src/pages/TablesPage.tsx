@@ -3,6 +3,7 @@ import { Button } from "../ui";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useCatalog, useCatalogReview, useSchemas } from "../api/useCatalog";
+import { useConnectors } from "../api/useConnectors";
 import { useEntities } from "../api/useEntities";
 import { EmptyState } from "../components/EmptyState";
 import { ImportDialog } from "../components/ImportDialog";
@@ -22,6 +23,8 @@ export function TablesPage({ item }: { item: NavItem }) {
   const catalog = useCatalog(application?.name);
   const entities = useEntities(application?.name);
   const review = useCatalogReview(application?.name);
+  const connectors = useConnectors(application?.name, environment?.name);
+  const restConnectors = (connectors.data ?? []).filter((c) => c.type === "rest").map((c) => c.connector);
   const tables = catalog.data?.tables ?? [];
   const rows = buildRows(tables, review.data);
   const sqlConnectors = [
@@ -90,6 +93,7 @@ export function TablesPage({ item }: { item: NavItem }) {
               environmentTitle={environment.title}
               environment={environment.name}
               targets={targets}
+              restConnectors={restConnectors}
               onImport={() => setImporting(true)}
             />
           )}
