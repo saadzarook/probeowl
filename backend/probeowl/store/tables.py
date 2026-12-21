@@ -10,11 +10,13 @@ from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     Column,
     Date,
     DateTime,
     ForeignKeyConstraint,
+    Identity,
     Index,
     Integer,
     MetaData,
@@ -185,8 +187,13 @@ audit_events = Table(
     Column("environment", String(NAME)),
     Column("run_id", String(ID)),
     Column("details", JsonText, nullable=False),
+    # The order events were written in, numbered by the store database itself, so it holds
+    # across every session: it settles two events of the same instant, which a coarse clock
+    # gives. SQLite cannot number a column that is not the key; see store.audit.append_event.
+    Column("seq", BigInteger, Identity(), nullable=False),
     Index(None, "workspace_id", "occurred_at"),
     Index(None, "workspace_id", "run_id"),
+    Index(None, "seq"),
 )
 
 catalog_tables = Table(

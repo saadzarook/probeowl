@@ -150,7 +150,9 @@ def _verdict(
             "index it before it grows"
         )
     used = [s.describe() for s in steps if s.access is Access.INDEX]
-    return CheckStatus.PASS, "; ".join(used) if used else "reads no table"
+    # A plan with no scan and no index step named, such as a lookup the database answers from
+    # a constant: say what was checked, not "reads no table", which a person reads as a fault.
+    return CheckStatus.PASS, "; ".join(used) if used else "the plan reads no table in full"
 
 
 def _rows(count: int | None) -> str:

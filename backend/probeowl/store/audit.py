@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import Field, JsonValue
-from sqlalchemy import Connection, and_, insert, or_, select
+from sqlalchemy import Connection, and_, func, insert, or_, select
 
 from probeowl.model.common import Name, ProbeOwlModel
 from probeowl.model.run import Actor
@@ -27,22 +27,26 @@ class AuditEvent(ProbeOwlModel):
 
 
 def append_event(conn: Connection, workspace_id: str, event: AuditEvent) -> None:
-    """Append one event to the audit."""
-    conn.execute(
-        insert(audit_events).values(
-            workspace_id=workspace_id,
-            id=event.id,
-            occurred_at=event.occurred_at,
-            action=event.action,
-            actor_kind=event.actor.kind.value,
-            actor_name=event.actor.name,
-            actor_on_behalf_of=event.actor.on_behalf_of,
-            application=event.application,
-            environment=event.environment,
-            run_id=event.run_id,
-            details=event.details,
-        )
-    )
+    """Append one event to the audit, after every event already in the store."""
+    values: dict[str, Any] = {
+        "workspace_id": workspace_id,
+        "id": event.id,
+        "occurred_at": event.occurred_at,
+        "action": event.action,
+        "actor_kind": event.actor.kind.value,
+        "actor_name": event.actor.name,
+        "actor_on_behalf_of": event.actor.on_behalf_of,
+        "application": event.application,
+        "environment": event.environment,
+        "run_id": event.run_id,
+        "details": event.details,
+    }
+    if conn.dialect.name == "sqlite":
+        # Every other store database numbers the event itself. SQLite numbers only a primary
+        # key, so the insert takes one more than the highest: SQLite lets one session write at
+        # a time, so no two events get the same number.
+        values["seq"] = select(func.coalesce(func.max(audit_events.c.seq), 0) + 1).scalar_subquery()
+    conn.execute(insert(audit_events).values(**values))
 
 
 def list_events(conn: Connection, workspace_id: str, run_id: str | None = None) -> list[AuditEvent]:
@@ -50,7 +54,10 @@ def list_events(conn: Connection, workspace_id: str, run_id: str | None = None) 
     query = select(audit_events).where(audit_events.c.workspace_id == workspace_id)
     if run_id is not None:
         query = query.where(audit_events.c.run_id == run_id)
-    rows = conn.execute(query.order_by(audit_events.c.occurred_at, audit_events.c.id))
+    # By time, then the order written, so two events of one instant never swap (#241).
+    rows = conn.execute(
+        query.order_by(audit_events.c.occurred_at, audit_events.c.seq, audit_events.c.id)
+    )
     return [_event(row) for row in rows]
 
 
@@ -73,7 +80,7 @@ def list_recent_events(
     limit: int,
 ) -> list[AuditEvent]:
     """Audit events newest first, filtered, starting after before: the (occurred_at, id) of the
-    last event already listed, the id breaking ties."""
+    last event already listed. Events of one instant are in the order written, newest first."""
     c = audit_events.c
     query = select(audit_events).where(c.workspace_id == workspace_id)
     if found.actor is not None:
@@ -87,8 +94,19 @@ def list_recent_events(
             query = query.where(column == value)
     if before is not None:
         at, event_id = before
-        query = query.where(or_(c.occurred_at < at, and_(c.occurred_at == at, c.id < event_id)))
-    query = query.order_by(c.occurred_at.desc(), c.id.desc()).limit(limit)
+        # The page's last event is named by its time and id; its sequence is read from it, so
+        # the next page starts exactly after it in the same order.
+        last = (
+            select(c.seq).where(c.workspace_id == workspace_id, c.id == event_id).scalar_subquery()
+        )
+        query = query.where(
+            or_(
+                c.occurred_at < at,
+                and_(c.occurred_at == at, last > c.seq),
+                and_(c.occurred_at == at, last == c.seq, c.id < event_id),
+            )
+        )
+    query = query.order_by(c.occurred_at.desc(), c.seq.desc(), c.id.desc()).limit(limit)
     return [_event(row) for row in conn.execute(query)]
 
 

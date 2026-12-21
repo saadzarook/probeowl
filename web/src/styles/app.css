@@ -180,7 +180,7 @@ body {
 .role-field select, .role-field input { min-width: 0; max-width: 100%; }
 .link-target label { display: grid; gap: 0.2rem; min-width: 0; }
 .role-field { display: grid; gap: 0.2rem; font-size: 0.8rem; color: var(--color-text-muted); }
-.role-field input { padding: 0.45rem 0.6rem; border: 1px solid var(--color-border); border-radius: 0.5rem; background: var(--color-card); color: var(--color-text); }
+.role-field input, .role-field select { padding: 0.45rem 0.6rem; border: 1px solid var(--color-border); border-radius: 0.5rem; background: var(--color-card); color: var(--color-text); }
 .confirm { padding: 1rem 1.25rem; border-top: 1px solid var(--color-border); display: grid; gap: 0.75rem; }
 .confirm-actions { display: flex; gap: 0.5rem; }
 .confirm p { margin: 0; }

@@ -35,14 +35,14 @@ def test_an_upgrade_says_from_and_to_and_what_to_run_next(tmp_path: Path) -> Non
     assert result.exit_code == 0, result.output
     lines = result.output.splitlines()
     assert lines[0] == f"Store ready: {tmp_path / 'store.db'}"
-    assert lines[1] == "Upgraded its schema from 0010 to 0011. Runs stored before are kept."
+    assert lines[1] == "Upgraded its schema from 0010 to 0012. Runs stored before are kept."
     assert lines[2].startswith("Next: owl store mask-pii <config folder> lists stored runs")
 
 
 def test_a_second_upgrade_says_there_is_nothing_to_do(tmp_path: Path) -> None:
     url = store_at("head", tmp_path / "store.db")
     result = runner.invoke(cli.app, ["store", "upgrade", "--url", url])
-    assert result.output.splitlines()[1:] == ["Already at schema 0011: nothing to upgrade."]
+    assert result.output.splitlines()[1:] == ["Already at schema 0012: nothing to upgrade."]
 
 
 def test_a_new_store_is_only_ready(tmp_path: Path) -> None:
@@ -62,6 +62,6 @@ def test_connector_add_gives_owl_serves_line_for_a_store_left_at_an_older_releas
     assert result.exit_code != 0
     assert str(result.exception) == (
         "the change could not be audited: the store schema is at 0010, this release needs "
-        "0011; run: owl store upgrade"
+        "0012; run: owl store upgrade"
     )
     assert "Connector id" not in result.output
