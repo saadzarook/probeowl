@@ -14,7 +14,11 @@ v0.4 phase (c) blocks and probe by example, v0.5 phase (d) New runbook. Template
 Backlog (#223).
 See docs/implementation-plan.md, Releases. -->
 
-Read the result: a patch release on 0.3.0, before 0.4.
+## [0.3.1] - 2026-12-22
+
+Read the result: a patch release on 0.3.0, before 0.4. A failed result now says what failed in
+words and shows the record's own values. Of the examples' three planted faults, a result alone
+explains 3, where 0.3.0's explained 1 (`dev/measure/results/v0.3.1.md`).
 
 ### Upgrading from 0.3.0
 
