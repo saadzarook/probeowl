@@ -148,7 +148,7 @@ plugins.
     - **The MCP server**, `owl mcp`, for drafting configuration with an AI assistant, or v0.2.1 if
       not ready.
   - **v0.3, phase (b).** The entity graph builder, outlined in [v0.3.md](v0.3.md).
-  - **v0.4, phase (c).** Blocks, and probe by example.
+  - **v0.4, phase (c).** Blocks, and probe by example, outlined in [v0.4.md](v0.4.md).
   - **v0.5, phase (d).** The New runbook form. Templates are on the Backlog (#223) until blocks
     have been used on real systems: they may make most templates unnecessary.
 
