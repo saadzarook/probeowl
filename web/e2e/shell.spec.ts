@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
-const routes = ["Inspect", "Validate", "Health", "Probes", "Knowledge base", "Tables", "Connectors", "Runs", "Audit"];
+const routes = ["Inspect", "Validate", "Probes", "Knowledge base", "Tables", "Connectors", "Runs", "Audit"];
 
 test("shell shows sidebar, top bar, Production banner and empty state", async ({ page }) => {
   await page.goto("/");
@@ -203,3 +203,60 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+for (const width of [1440, 390]) {
+  test(`Health is not in the menu or the search until it exists, at ${width} px; its address says so (#216)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    if (width < 1024) await page.getByRole("button", { name: "Menu" }).click();
+    const nav = page.getByRole("navigation", { name: "Main" });
+    await expect(nav.getByRole("link", { name: "Validate" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Health" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type("health");
+    await expect(page.getByRole("dialog").getByRole("option", { name: /^Health/ })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    await page.goto("/health");
+    await expect(page).toHaveURL(/\/health$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Health" })).toBeVisible();
+    await expect(page.getByText("Health is not built yet")).toBeVisible();
+  });
+}
+
+test("the first tab stop skips to the content", async ({ page }) => {
+  await page.goto("/inspect");
+  await expect(page.getByRole("heading", { level: 1, name: "Inspect" })).toBeVisible();
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to content" });
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeInViewport();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test("an address no screen answers to says so, and never shows Inspect in its place", async ({ page }) => {
+  await page.goto("/no-such-screen");
+  await expect(page).toHaveURL(/\/no-such-screen$/);
+  await expect(page.getByRole("heading", { level: 1, name: "No screen at this address" })).toBeVisible();
+  await expect(page.getByRole("main")).toContainText("/no-such-screen");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.getByRole("main").getByRole("link", { name: "Go to Inspect" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Inspect" })).toBeVisible();
+});
+
+test("an owl reload elsewhere is said on the screen that was open, and gone on the next", async ({ page }) => {
+  await page.goto("/runs");
+  await expect(page.getByRole("heading", { level: 1, name: "Runs" })).toBeVisible();
+  await page.evaluate(() => localStorage.setItem("mock-configuration", "1"));
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Audit" }).click();
+  const banner = page.getByRole("status").filter({ hasText: "owl serve reloaded its configuration" });
+  await expect(banner).toBeVisible();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Tables" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Tables" })).toBeVisible();
+  await expect(banner).toHaveCount(0);
+  await page.evaluate(() => localStorage.removeItem("mock-configuration"));
+});

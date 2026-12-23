@@ -12,7 +12,7 @@ from probeowl.catalog.suggest import KeyTable, key_tables, suggest
 from probeowl.catalog.usage import tables_used
 from probeowl.cli import main as cli
 from probeowl.cli import server
-from probeowl.model.catalog import ColumnRole, LinkTarget, TableLabel
+from probeowl.model.catalog import CatalogTable, ColumnRole, LinkTarget, TableLabel
 from probeowl.model.schema import ColumnSchema, IndexSchema, SchemaSnapshot, TableSchema
 from tests.conftest import Setup
 from tests.test_catalog_import_api import Database, client
@@ -71,6 +71,9 @@ WALLET_TABLES = [
         indexes=(("created_at",),),
     ),
 ]
+# The retest's tables: cards.visitor_profile_id holds visitor_profile.id.
+VISITORS = table("visitor_profile", "email", "status", "created_at:datetime")
+CARDS = table("cards", "visitor_profile_id", "status", "valid_from:date", key=("card_id",))
 
 
 @pytest.mark.parametrize(
@@ -136,13 +139,42 @@ def test_suggested_column_roles() -> None:
     assert roles["created_at"] == [ColumnRole.TIME]
     assert roles["status"] == [ColumnRole.STATUS]
     assert roles["customer_email"] == [ColumnRole.PII]
-    assert roles["provider_payment_id"] == [ColumnRole.EXTERNAL_KEY]
     assert "amount" not in roles
 
 
-# The retest's tables: cards.visitor_profile_id holds visitor_profile.id.
-VISITORS = table("visitor_profile", "email", "status", "created_at:datetime")
-CARDS = table("cards", "visitor_profile_id", "status", "valid_from:date", key=("card_id",))
+def test_another_systems_key_gets_no_role_since_its_target_cannot_be_guessed() -> None:
+    # The catalog requires where an external key points, and no import says which system that
+    # is: a role suggested without it could never be confirmed as suggested (#208).
+    found = suggest(TOPUPS)
+    assert "provider_payment_id" not in found.columns
+    mapping = suggest(table("user_provider_ids", "user_id", "provider_user_id", rows=3))
+    assert mapping.label is TableLabel.EXTERNAL_MAPPING
+    assert mapping.reasons == ["holds another system's key (provider_user_id)"]
+    assert "provider_user_id" not in mapping.columns
+
+
+def test_another_systems_key_is_named_for_a_person_to_choose_its_connector() -> None:
+    # Named beside the roles, never as one: the screens ask which REST API it is a key of (#228).
+    assert suggest(TOPUPS).other_system_keys == ["provider_payment_id"]
+    mapping = suggest(table("user_provider_ids", "user_id", "provider_user_id", rows=3))
+    assert mapping.other_system_keys == ["provider_user_id"]
+    assert suggest(VISITORS).other_system_keys == []
+
+
+ALL_TABLES = [*WALLET_TABLES, VISITORS, CARDS]
+
+
+@pytest.mark.parametrize("schema", ALL_TABLES, ids=lambda t: t.table)
+def test_every_suggestion_can_be_confirmed_as_suggested(schema: TableSchema) -> None:
+    keys = key_tables([("db", t) for t in ALL_TABLES])
+    found = suggest(schema, "db", keys)
+    columns = {
+        name: {"roles": roles, **({"links_to": found.links[name]} if name in found.links else {})}
+        for name, roles in found.columns.items()
+    }
+    CatalogTable(
+        connector="db", table=schema.table, label=found.label, owner="a-team", columns=columns
+    )
 
 
 def test_a_column_named_for_another_tables_key_is_suggested_as_a_link_to_it() -> None:
@@ -191,7 +223,7 @@ def test_another_systems_key_is_not_suggested_as_a_link() -> None:
     ]
     found = suggest(payments, "wallet_db", keys)
     assert found.links == {}
-    assert found.columns["provider_payment_id"] == [ColumnRole.EXTERNAL_KEY]
+    assert "provider_payment_id" not in found.columns
 
 
 def test_without_a_known_name_the_first_date_column_is_the_time_column() -> None:

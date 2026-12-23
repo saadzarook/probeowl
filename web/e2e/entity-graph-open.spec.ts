@@ -147,3 +147,32 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+test("an entity reopened in the same tab starts from the sample it was looked up with (#217)", async ({ page }) => {
+  await open(page);
+  await page.getByLabel("Sample", { exact: true }).fill("tp_91f2c7");
+  await expect(graph(page).getByRole("button", { name: /^Top-up record Found/ })).toBeVisible();
+  // Away, without a reload, and back: as from the Probes screen.
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Runs" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Runs" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("topup in the entity graph");
+  await expect(page.getByLabel("Sample", { exact: true })).toHaveValue("tp_91f2c7");
+  await expect(graph(page).getByRole("button", { name: /^Top-up record Found/ })).toBeVisible();
+  // Another environment's sample is not carried over.
+  await page.getByRole("banner").getByLabel("Environment").selectOption("prod");
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("topup in the entity graph");
+  await expect(page.getByLabel("Sample", { exact: true })).toHaveValue("");
+});
+
+test("after saving an entity that has probes, its probes are the way on (#217)", async ({ page }) => {
+  await open(page);
+  await page.getByLabel("Title").fill("Wallet top-up");
+  await page.getByRole("button", { name: "Save topup" }).click();
+  await page.getByRole("button", { name: "Write wallet/entities/topup.yaml" }).click();
+  const saved = page.getByRole("status", { name: "Entity saved" });
+  await expect(saved.getByRole("link", { name: "Open topup_completed" })).toHaveAttribute("href", "/probes?probe=topup_completed");
+  await expect(saved.getByRole("link", { name: "Write a probe for topup" })).toBeVisible();
+  expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
+});

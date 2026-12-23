@@ -1,5 +1,6 @@
 // Author: @SaadZarook
 import type { Run } from "../../src/api/client";
+import { withTitles } from "./titles";
 import { topUpEntity, walletProbes } from "./entities";
 import { cardAccessCatalog, schemaSnapshots, walletCatalog } from "./catalog";
 import { cardAccessReview, walletReviewTables } from "./review";
@@ -87,7 +88,9 @@ const cardRuns = ["visitor_profile_id:VP00012931", "card_id:C204518", "email:a.r
 /** Every mocked runbook that mirrors a real one; `npm run check:mocks` compares them with examples/. */
 export const mockedRunbooks = [{ file: "mocks/fixtures/runbooks.ts", application: "wallet", runbook: topUpNotCredited }];
 
-export const mockedRuns = [
+export { EXAMPLE_TITLES, withTitles } from "./titles";
+
+const untitledRuns = [
   { file: "mocks/fixtures/runs.ts", name: "runningValidateRun", run: runningValidateRun("run_a") },
   { file: "mocks/fixtures/runs.ts", name: "failedValidateRun", run: failedValidateRun("run_b") },
   { file: "mocks/fixtures/runs.ts", name: "skippedValidateRun", run: skippedValidateRun("run_j") },
@@ -99,6 +102,8 @@ export const mockedRuns = [
   { file: "mocks/fixtures/probeChecks.ts", name: "draftRun", run: draftRun("run_k") },
   ...cardRuns,
 ];
+/** Each with its expectations' titles, as the handlers return them. */
+export const mockedRuns = untitledRuns.map((r) => ({ ...r, run: withTitles(r.run) }));
 
 /** Every mocked connector status list that mirrors a real application; `npm run check:mocks` compares them with examples/. */
 export const mockedConnectors = [

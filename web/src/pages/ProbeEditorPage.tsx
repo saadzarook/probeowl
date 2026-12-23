@@ -113,7 +113,16 @@ export function ProbeEditorPage({ item }: { item: NavItem }) {
   const [opened, setOpened] = useState<{ application: string; name: string; text: string }>();
   const [openError, setOpenError] = useState<{ probe: string; message: string }>();
 
-  const fields = probeYaml === undefined ? undefined : readFields(probeYaml);
+  // The draft's settings, read from its YAML. While the YAML can't be read, the settings stay as
+  // they last were, read-only, so a slip in the editor never looks like a lost probe (#213).
+  const readable = probeYaml === undefined ? undefined : readFields(probeYaml);
+  const [lastReadable, setLastReadable] = useState<{ scope: string; text: string }>();
+  const keptHere = lastReadable !== undefined && lastReadable.scope === name ? lastReadable : undefined;
+  if (probeYaml !== undefined && readable !== undefined && keptHere?.text !== probeYaml) {
+    setLastReadable({ scope: name ?? "", text: probeYaml });
+  }
+  const kept = probeYaml !== undefined && keptHere !== undefined ? readFields(keptHere.text) : undefined;
+  const fields = readable ?? kept;
   const entityName = fields?.entity || undefined;
   const entity = useEntity(name, entityName);
   const entityFile = useEntityYaml(name, entityName);
@@ -143,7 +152,7 @@ export function ProbeEditorPage({ item }: { item: NavItem }) {
   let saveBlocked: string | undefined;
   if (existing && !isOpened) saveBlocked = `A probe named ${savedName} already exists: open it to edit it.`;
   else if (isOpened && probeYaml !== undefined && sameText(probeYaml, opened.text) && !entityChanged) saveBlocked = "Nothing to save";
-  else if (!isOpened && fields !== undefined && fields.title.trim() === "") saveBlocked = "Give the probe a title to save it";
+  else if (!isOpened && readable !== undefined && readable.title.trim() === "") saveBlocked = "Give the probe a title to save it";
   else if (checks.data?.can_save !== true) saveBlocked = "Fix the failed checks to save";
   const canSave = enabled && environment !== undefined && savedName !== "" && saveBlocked === undefined;
 
@@ -248,10 +257,10 @@ export function ProbeEditorPage({ item }: { item: NavItem }) {
       <div className="editor-grid">
         <section className="card editor-fields" aria-label="Probe settings">
           <Field id="probe-title" label="Title">
-            <Input value={fields?.title ?? ""} placeholder="What people read in Runs" onChange={(e) => setProbeYaml(setField(probeYaml, "title", e.target.value))} disabled={!fields} />
+            <Input value={fields?.title ?? ""} placeholder="What people read in Runs" onChange={(e) => setProbeYaml(setField(probeYaml, "title", e.target.value))} disabled={!readable} />
           </Field>
           <Field id="probe-entity" label="Entity">
-            <Select value={fields?.entity ?? ""} onChange={(e) => setProbeYaml(setField(probeYaml, "entity", e.target.value))} disabled={!fields}>
+            <Select value={fields?.entity ?? ""} onChange={(e) => setProbeYaml(setField(probeYaml, "entity", e.target.value))} disabled={!readable}>
               {entities.data.map((e) => (
                 <option key={e.entity} value={e.entity}>
                   {e.entity}
@@ -260,13 +269,13 @@ export function ProbeEditorPage({ item }: { item: NavItem }) {
             </Select>
           </Field>
           <Field id="probe-kind" label="Kind">
-            <Select value={fields?.kind ?? ""} onChange={(e) => setProbeYaml(setField(probeYaml, "kind", e.target.value))} disabled={!fields}>
+            <Select value={fields?.kind ?? ""} onChange={(e) => setProbeYaml(setField(probeYaml, "kind", e.target.value))} disabled={!readable}>
               <option value="inspect">Inspect · current state</option>
               <option value="validate">Validate · one flow</option>
             </Select>
           </Field>
           <Field id="probe-owner" label="Owner">
-            <Input value={fields?.owner ?? ""} onChange={(e) => setProbeYaml(setField(probeYaml, "owner", e.target.value))} disabled={!fields} />
+            <Input value={fields?.owner ?? ""} onChange={(e) => setProbeYaml(setField(probeYaml, "owner", e.target.value))} disabled={!readable} />
           </Field>
           {/* A label like every other field's, not a legend of its own size (audit 14). */}
           <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
@@ -360,9 +369,9 @@ export function ProbeEditorPage({ item }: { item: NavItem }) {
           <p className="hint">{application?.title ?? ""} / {item.label}</p>
           {/* Plex Sans, with the probe's id inside it in Plex Mono (rule 4). */}
           <h1>
-            {probeYaml !== undefined && probeName(probeYaml) ? (
+            {probeYaml !== undefined && (probeName(probeYaml) || fields?.probe) ? (
               <>
-                Probe <code className="font-mono">{probeName(probeYaml)}</code>
+                Probe <code className="font-mono">{probeName(probeYaml) || fields?.probe}</code>
               </>
             ) : (
               item.label

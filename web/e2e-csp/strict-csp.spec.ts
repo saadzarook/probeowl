@@ -117,6 +117,23 @@ for (const theme of THEMES) {
       await page.keyboard.press("Enter");
       await page.keyboard.type("- expect: count(ledger) == 2");
       await expect(yaml).toContainText("- expect: count(ledger) == 2");
+      // Typed over a selection that is a whole line and starts with coloured text (#217): Chrome
+      // would keep the colour by writing a style attribute on the line, which the policy refuses
+      // and reports. The editor makes the change itself. A line at the left edge, so Shift+Home
+      // takes all of it.
+      await page.keyboard.press("Control+End");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("note: typed first");
+      await page.keyboard.press("Shift+Home");
+      await page.keyboard.type("note: typed over");
+      await expect(yaml).toContainText("note: typed over");
+      await expect(yaml).not.toContainText("typed first");
+      // The editor's own input handlers still run: a bracket typed over a selection goes around it.
+      await page.keyboard.press("Shift+Home");
+      await page.keyboard.type("(");
+      await expect(yaml).toContainText("(note: typed over)");
+      // A violation is reported a moment after the keystroke that caused it.
+      await page.waitForTimeout(250);
       expect(await violations()).toEqual([]);
     });
 

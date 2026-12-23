@@ -8,6 +8,7 @@ import { notImported, useCatalog, useCatalogReview, useSchemas } from "../api/us
 import { useConnectors } from "../api/useConnectors";
 import { useEntities, useEntityYaml } from "../api/useEntities";
 import { useEntityCheck } from "../api/useEntityCheck";
+import { useProbes } from "../api/useProbes";
 import { useSampleRuns, type SampleRequest } from "../api/useSampleRuns";
 import { boxFix, type BoxFix } from "../boxFixes";
 import { BoxFixPanel } from "../components/BoxFixPanel";
@@ -25,7 +26,7 @@ import { sampleValue } from "../patterns";
 import { REASON_LABELS, REFERENCE_PLACEHOLDER } from "../reasons";
 import { restLookups, withFieldsSeen } from "../restLookup";
 import { boxOutcome, graphOf, lastCheck, sampleProbeYaml } from "../sampleRun";
-import { rememberSample } from "../samples";
+import { rememberSample, sampleOf } from "../samples";
 import { useSelection } from "../selection";
 
 // New entity is one screen, the entity graph (#163): the root table, a sample (one real subject's
@@ -125,7 +126,11 @@ function EntityGraphScreen({ opening }: { opening?: string }) {
 
   const [draft, setDraft] = useState<EntityDraft>({ entity: "", title: "", owner: "", rootKey: "", locations: [], identifiers: [] });
   const [root, setRoot] = useState("");
-  const [sample, setSample] = useState("");
+  // An entity reopened in this tab starts from the sample it was last looked up with here (#217).
+  const [sample, setSample] = useState(() => {
+    const kept = application && opening ? sampleOf(application.name, opening) : undefined;
+    return kept && kept.environment === environment?.name ? kept.value : "";
+  });
   const [selected, setSelected] = useState("");
   const [acknowledged, setAcknowledged] = useState(false);
   const [preview, setPreview] = useState<{ change: EntityChange; yaml: string }>();
@@ -186,6 +191,12 @@ function EntityGraphScreen({ opening }: { opening?: string }) {
   // catalog counts by its content: its query refetches whenever the tab is returned to.
   const draftNow = { entity: current.entity, yaml, environment: environment?.name ?? "", catalogVersion: JSON.stringify(catalog.data ?? null), ...(probes ? { probes } : {}) };
   const [created, setCreated] = useState(false);
+  // Read once it is written: what the entity's own probes are, to lead back to them.
+  const itsProbes = useProbes(application?.name, created ? (opening ?? undefined) : undefined);
+  useEffect(() => {
+    // Kept for this tab only, as after a write (#168): reopening the entity starts from it.
+    if (application && environment && opening && sample.trim() !== "") rememberSample(application.name, opening, { value: sample.trim(), environment: environment.name });
+  }, [application, environment, opening, sample]);
   const checkable = !created && current.locations.length > 0 && problems.length === 0;
   const check = useEntityCheck(application?.name ?? "", draftNow, application !== undefined && environment !== undefined && checkable, !production);
 
@@ -415,9 +426,20 @@ function EntityGraphScreen({ opening }: { opening?: string }) {
           . {opening === undefined ? "Now write its first probe." : "Review and commit the files with git."}
         </p>
         {/* Validate, as the guide's first application goes on to (#101); the kind can be changed there. */}
-        <RouterLink className={buttonClass()} to={`/probes?new=validate&entity=${encodeURIComponent(current.entity)}`}>
-          Write a probe for {current.entity}
-        </RouterLink>
+        {/* An entity that has probes leads back to them; writing another comes after (#217). */}
+        <div className="flex flex-wrap gap-2">
+          {(itsProbes.data ?? []).map((p, index) => (
+            <RouterLink key={p.name} className={buttonClass({ variant: index === 0 ? "primary" : "outline" })} to={`/probes?probe=${encodeURIComponent(p.name)}`}>
+              Open {p.name}
+            </RouterLink>
+          ))}
+          <RouterLink
+            className={buttonClass({ variant: (itsProbes.data ?? []).length > 0 ? "outline" : "primary" })}
+            to={`/probes?new=validate&entity=${encodeURIComponent(current.entity)}`}
+          >
+            Write a probe for {current.entity}
+          </RouterLink>
+        </div>
       </section>
     );
   } else if (tables.length === 0) {
@@ -608,6 +630,7 @@ function EntityGraphScreen({ opening }: { opening?: string }) {
                 catalog={catalogTables}
                 rowCeilings={rowCeilings}
                 restConnectors={restConnectors}
+                review={review.data?.tables ?? []}
                 onChange={setLocations}
               />
               <EntityIdentifiers

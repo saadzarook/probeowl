@@ -43,17 +43,19 @@ class Unreachable(NamedTuple):
 
 
 _MESSAGES = {
-    Failure.AUTHENTICATION: "authentication failed; check the binding's login and secret",
+    Failure.AUTHENTICATION: "authentication failed; check the login and password",
     Failure.CONNECTION: (
         "the connection was refused or could not be made; "
         "check the database is up and the binding is right"
     ),
     Failure.TLS_NOT_TRUSTED: (
-        "the server's TLS certificate could not be verified; install a certificate signed by "
-        "a trusted authority, or see trust_server_certificate"
+        "the server's TLS certificate could not be verified; for a test server, choose Trust "
+        "this server's certificate under TLS and say why (trust_server_certificate in its "
+        "file); otherwise install a certificate signed by a trusted authority"
     ),
     Failure.TLS_NOT_OFFERED: (
-        "the connection could not be made over TLS; check the server offers it, or see encrypt"
+        "the connection could not be made over TLS; check the server offers it, or choose No "
+        "TLS and say why (encrypt: false in its file)"
     ),
     Failure.LOCK_NOT_GRANTED: "a lock was not granted in time: another session holds it",
     Failure.REFUSED: "refused by the database; the owl serve log says why",

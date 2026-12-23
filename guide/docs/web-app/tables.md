@@ -16,6 +16,10 @@ table it is, and which of its columns matter.
   neither is suggested. A link's target is picked from the imported tables and their columns, or
   typed with **Other, not imported here…**. A Transaction, Log or Audit table may be read by a
   link column, so marking it is what lets an entity look up rows by it.
+- A column that looks like another system's key, such as `provider_payment_id`, is never marked
+  for you: ProbeOwl can't tell which system it belongs to. Tables asks beside it, **Looks like a
+  key of a REST API: choose which**. Choose the REST connector and the column becomes an
+  external key of it; leave it and the table is confirmed without the mark.
 - **Confirm** writes the entry to the application's `catalog.yaml`, showing you the change first.
 - Alongside, it shows **drift** between environments, such as a column only UAT has, and which
   probes read each table.

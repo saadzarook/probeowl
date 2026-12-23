@@ -44,6 +44,10 @@ export function Shell() {
 
   return (
     <div className="min-h-screen lg:flex">
+      {/* The first tab stop: past the menu and the top bar, straight to the page (#217). */}
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
       <Sidebar />
       <div className="min-w-0 flex-1 px-4 pb-6 md:px-8 md:pb-8">
         <TopBar onSearch={openSearch} />
@@ -67,7 +71,7 @@ export function Shell() {
         {application && environment?.production && !isToolPath(location.pathname) && <ProductionBanner applicationName={application.title} />}
         <KillSwitchBanner />
         <ReloadedBanner />
-        <main>
+        <main id="main" tabIndex={-1}>
           {error ? (
             <div className="error-state" role="alert">
               <p>{error}</p>

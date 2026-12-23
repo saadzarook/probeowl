@@ -10,6 +10,7 @@ import { AmbiguousMatches, showValue } from "./AmbiguousMatches";
 import { CliCommand } from "./CliCommand";
 import { Button, type Column, ListOrTable } from "../ui";
 import { EvidencePanel } from "./EvidencePanel";
+import { ExpectationRows, failingRows } from "./ExpectationRows";
 import { OutcomeChip } from "./OutcomeChip";
 import { NotChecked } from "./NotChecked";
 import { NotApplicableNote } from "./NotApplicableNote";
@@ -61,7 +62,7 @@ function SummaryCard({ location }: { location: LocationResult }) {
 }
 
 /** A "many" location: one table row per record, with the follow-up lookups in their own columns. */
-function RecordsTable({ location, followUps, searched }: { location: LocationResult; followUps: LocationResult[]; searched: string }) {
+function RecordsTable({ location, followUps, searched, failing }: { location: LocationResult; followUps: LocationResult[]; searched: string; failing: ReadonlySet<number> }) {
   const rows: Row[] = location.evidence?.rows ?? [];
   const total = location.evidence?.rows_total ?? rows.length;
   const columns = Object.keys(rows[0] ?? {});
@@ -73,8 +74,11 @@ function RecordsTable({ location, followUps, searched }: { location: LocationRes
     const problem = own.find((f) => f.outcome !== "found");
     // Not configured is a known gap in this environment, not a fault: shown, never highlighted (#25).
     const fault = problem !== undefined && problem.outcome !== "not_configured";
-    const note = problem?.reason ?? (Object.values(row).some((v) => v === searched) ? "searched record" : undefined);
-    return { row, index, own, problem, fault, note };
+    // A row a failed expectation is about is marked too, in words as well as shade (#211).
+    const fails = failing.has(index);
+    const marks = [Object.values(row).some((v) => v === searched) ? "searched record" : undefined, fails ? "fails a check" : undefined].filter(Boolean);
+    const note = problem?.reason ?? (marks.length > 0 ? marks.join(" · ") : undefined);
+    return { row, index, own, problem, fault: fault || fails, note };
   });
   const tableColumns: Column<(typeof records)[number]>[] = [
     ...columns.map((c) => ({ header: titleCase(c), cell: ({ row }: (typeof records)[number]) => showValue(row[c]) })),
@@ -130,9 +134,11 @@ function Expectations({ expectations, running }: { expectations: ExpectationEval
         {expectations.map((e) => (
           <li key={`${e.step}:${e.expectation}`}>
             <ResultChip evaluation={e} />
-            <div>
+            <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+              {e.title && <p className="m-0 font-semibold text-foreground">{e.title}</p>}
               <code>{e.expectation}</code>
               {e.detail && <p className="hint">{e.detail}</p>}
+              <ExpectationRows evaluation={e} />
             </div>
           </li>
         ))}
@@ -245,6 +251,7 @@ export function InspectResult({ runId, entity, onInspect, onStarted }: InspectRe
                   location={l}
                   followUps={locations.filter((f) => f.parent === l.location)}
                   searched={run.identifier_value}
+                  failing={failingRows(run.expectations ?? [], l.location)}
                 />
               ) : (
                 <SummaryCard key={l.location} location={l} />
@@ -257,7 +264,7 @@ export function InspectResult({ runId, entity, onInspect, onStarted }: InspectRe
                 <details key={l.location} className="evidence-details">
                   <summary>Evidence · {l.title}</summary>
                   {/* Evidence names the location by its id: the expressions use it. */}
-                  <EvidencePanel title={l.location} location={l} />
+                  <EvidencePanel title={l.location} location={l} rows={false} />
                 </details>
               ))}
           </div>

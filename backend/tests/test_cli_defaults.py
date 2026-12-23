@@ -201,7 +201,9 @@ def test_connector_add_refuses_a_named_store_without_tables_before_any_question(
     args = ["connector", "add", "--config", str(folder), "--application", "wallet"]
     result = CliRunner().invoke(cli.app, args, input="reports_db\n")
     assert result.exit_code != 0
-    assert "has no ProbeOwl tables at this release" in str(result.exception)
+    assert str(result.exception) == (
+        "the change could not be audited: the store has no ProbeOwl tables yet; run: owl store init"
+    )
     assert "Connector id" not in result.output
     assert not (folder / "wallet" / "connectors" / "reports_db.yaml").exists()
 

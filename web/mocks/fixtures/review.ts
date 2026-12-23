@@ -14,7 +14,8 @@ export const walletSuggestions: TableReview[] = [
     suggestion: {
       label: "master",
       reasons: ["one row per wallet, keyed by id", "no time column"],
-      columns: { id: ["primary_key"], user_id: ["link"] },
+      // No link for user_id: the backend suggests one only with its target, and no users table is imported.
+      columns: { id: ["primary_key"] },
     },
     imported_in: both,
   },
@@ -48,7 +49,10 @@ export const walletSuggestions: TableReview[] = [
     suggestion: {
       label: "external_mapping",
       reasons: ["holds a provider's id for each user"],
-      columns: { user_id: ["primary_key"], provider_user_id: ["external_key"] },
+      // No role for provider_user_id: an import can't say where another system's key points (#208).
+      columns: { user_id: ["primary_key"] },
+      // Named beside the roles: the screens ask which REST API it is a key of (#228).
+      other_system_keys: ["provider_user_id"],
     },
     imported_in: both,
   },

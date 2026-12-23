@@ -1,6 +1,7 @@
 # Author: @SaadZarook
 """The FastAPI app. Every error leaves as RFC 9457 problem details, never a stack trace."""
 
+import logging
 from collections.abc import Awaitable, Callable, Iterable, Sequence
 from http import HTTPStatus
 from importlib.metadata import version
@@ -12,6 +13,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from fastapi.routing import APIRoute
 from pydantic import JsonValue
+from sqlalchemy.exc import DBAPIError
 from starlette.exceptions import HTTPException
 
 from probeowl.api.guide_site import mount_guide
@@ -44,6 +46,9 @@ from probeowl.reload import ConfigReloader
 from probeowl.runs import RunService
 from probeowl.secret_writes import SecretWrites
 from probeowl.setup_writes import SetupWrites
+from probeowl.store.engine import store_failure
+
+log = logging.getLogger(__name__)
 
 DEFAULT_PORT = 7878
 
@@ -117,7 +122,11 @@ async def _http_error(request: Request, exc: Exception) -> JSONResponse:
 async def _validation_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, RequestValidationError)
     # The first part of a location is where the value came from (body, query, path).
-    fields = {".".join(str(part) for part in e["loc"][1:]): e["msg"] for e in exc.errors()}
+    # Pydantic leads a validator's own message with "Value error, ": a person needs the rest.
+    fields = {
+        ".".join(str(part) for part in e["loc"][1:]): str(e["msg"]).removeprefix("Value error, ")
+        for e in exc.errors()
+    }
     detail = "; ".join(f"{field}: {message}" for field, message in fields.items())
     return problem(request, 422, detail, fields)
 
@@ -139,6 +148,19 @@ async def _probeowl_error(request: Request, exc: Exception) -> JSONResponse:
         locations,
         checks,
     )
+
+
+async def _store_error(request: Request, exc: Exception) -> JSONResponse:
+    """A store that went down, or refuses the login, under a running owl serve: a 503 with one
+    fixed line. Never the driver's text or the URL, in the answer or in the log (#233)."""
+    assert isinstance(exc, DBAPIError)  # registered for DBAPIError only
+    line = store_failure(exc)
+    if line is None:
+        # Not the store being away: a fault to see in the log, as any other.
+        log.exception("an unexpected store error during %s %s", request.method, request.url.path)
+        return problem(request, 500, "An unexpected error occurred; see the ProbeOwl log.")
+    log.error("%s %s could not be answered: %s", request.method, request.url.path, line)
+    return problem(request, 503, line)
 
 
 async def _unexpected_error(request: Request, exc: Exception) -> JSONResponse:
@@ -262,6 +284,7 @@ def create_app(
     app.add_exception_handler(HTTPException, _http_error)
     app.add_exception_handler(RequestValidationError, _validation_error)
     app.add_exception_handler(ProbeOwlError, _probeowl_error)
+    app.add_exception_handler(DBAPIError, _store_error)
     app.add_exception_handler(Exception, _unexpected_error)
     if reloader is not None:
         app.middleware("http")(_configuration_header(reloader))

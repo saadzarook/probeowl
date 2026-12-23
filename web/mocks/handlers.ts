@@ -37,6 +37,7 @@ import {
   inactiveVisitorRun,
   notConfiguredCardRun,
   plantedCardRun,
+  withTitles,
   runningCardRun,
   runningValidateRun,
   skippedCardRun,
@@ -219,6 +220,11 @@ let nextRun = 1;
  * As owl serve answers: with how many times it reloaded its configuration. localStorage "mock-configuration"
  * stands for an owl reload run in a terminal while the page is open.
  */
+/** As owl serve does after a setup write: it reloads, so its answers carry the next configuration. */
+function reloadedByAWrite(): void {
+  localStorage.setItem("mock-configuration", String(Number(localStorage.getItem("mock-configuration") ?? "0") + 1));
+}
+
 function json(body: Parameters<typeof HttpResponse.json>[0], init?: ResponseInit) {
   const headers = new Headers(init?.headers);
   headers.set(CONFIGURATION_HEADER, localStorage.getItem("mock-configuration") ?? "0");
@@ -372,8 +378,21 @@ function seedRuns() {
     });
   }
 }
-function seedCardRun() {
-  polls.set("run_card", {
+/**
+ * tp_91f2c7 as a probe that also expects exactly one webhook delivery returns it: a failed count
+ * that names the two rows it counted. No example has that rule: a mock only (#211).
+ */
+function webhookTwice(run: Run): Run {
+  const counted = {
+    step: 2, expectation: "count(webhook) == 1", title: "Exactly one webhook delivery", result: "fail" as const, detail: "2 == 1", not_applicable: false,
+    rows: [{ location: "webhook", row: 0, label: "8801" }, { location: "webhook", row: 1, label: "8802" }], rows_total: 2,
+  };
+  return { ...run, expectations: [counted, ...(run.expectations ?? [])] };
+}
+
+function seedCardRun(id = "run_card") {
+  if (polls.has(id)) return;
+  polls.set(id, {
     seen: POLLS_BEFORE_FINISHED,
     request: { application: "card_access", environment: "uat", probe: "visitor_cards", value: "VP00012931", identifier: "visitor_profile_id", investigation: { reason: "incident", reference: "SUP-1" } },
   });
@@ -775,6 +794,7 @@ export const handlers = [
     const text = `application: ${application}\ntitle: ${body.title}\nowner: ${body.owner}\nenvironments:\n${environments.join("\n")}`;
     const change = fileChange(`${application}/application.yaml`, text, body.base);
     if (change.written) {
+      reloadedByAWrite();
       createdApplications.push({
         name: application,
         title: body.title,
@@ -794,7 +814,10 @@ export const handlers = [
       : `    base_url: ${body.binding.base_url}`;
     const text = `connector: ${connector}\ntype: ${body.type}\nenvironments:\n  ${body.environment}:\n${binding}`;
     const change = fileChange(`${application}/connectors/${connector}.yaml`, text, body.base);
-    if (change.written) addedConnectors.add(`${application}/${connector}`);
+    if (change.written) {
+      reloadedByAWrite();
+      addedConnectors.add(`${application}/${connector}`);
+    }
     return json(change);
   }),
 
@@ -848,7 +871,7 @@ export const handlers = [
         { field: "password", message: "required unless use_saved_password is true" },
       ]);
     }
-    const reason = body.password === "wrong" ? "authentication failed; check the binding's login and secret" : null;
+    const reason = body.password === "wrong" ? "authentication failed; check the login and password" : null;
     return json({ connector: body.connector, environment: body.environment, reachable: reason === null, reason, duration_ms: 31 });
   }),
 
@@ -866,6 +889,13 @@ export const handlers = [
   http.put("/api/applications/:application/catalog/tables/:connector/:table", async ({ params, request }) => {
     const application = String(params["application"]);
     const { entry, base } = (await request.json()) as { entry: CatalogTable; base?: string | null };
+    // As the backend's own validation answers: a link or an external key with no target, by its field (#213).
+    const untargeted = Object.entries(entry.columns).find(([, c]) => (c.roles.includes("link") || c.roles.includes("external_key")) && !c.links_to);
+    if (untargeted) {
+      const field = `entry.columns.${untargeted[0]}`;
+      const message = "a link or external key column needs where it points (links_to), and no other column takes one: choose its target, or untick the role";
+      return problem(422, "Unprocessable Content", `${field}: ${message}`, [{ field, message }]);
+    }
     if (entry.label === "transaction" && !Object.values(entry.columns).some((c) => c.roles.includes("time"))) {
       return problem(422, "Unprocessable Content", "a transaction table needs a time column");
     }
@@ -880,6 +910,11 @@ export const handlers = [
     });
     if (base === undefined || base === null) return json(change(false));
     if (CONFLICTS_ONCE.delete(entry.table)) versions.set(application, (versions.get(application) ?? 0) + 1);
+    // A connector named orders_busy: catalog.yaml changes under its cards table, every time, as when
+    // someone else is editing the file. Confirm all then leaves cards and confirms the rest (#208).
+    if (entry.connector === "orders_busy" && entry.table === "cards") {
+      return problem(409, "Conflict", `${path} changed since its preview; preview the change again.`);
+    }
     if (base !== (catalogOf(application) === undefined ? "absent" : baseOf(application))) {
       return problem(409, "Conflict", `${path} changed since its preview; preview the change again.`);
     }
@@ -1055,12 +1090,16 @@ export const handlers = [
     const id = String(params["run_id"]);
     if (SEEDED_RUNS.includes(id) && !polls.has(id)) seedRuns();
     if (id === "run_card") seedCardRun();
+    if (id === "run_webhook_twice" && !polls.has(id)) {
+      polls.set(id, { seen: POLLS_BEFORE_FINISHED, request: { application: "wallet", environment: "uat", probe: "topup_completed", value: "tp_91f2c7", investigation: { reason: "incident", reference: "WALLET-482" } } });
+    }
     const poll = polls.get(id);
     if (poll === undefined) return problem(404, "Not Found", "No such run.");
     polls.set(id, { ...poll, seen: poll.seen + 1 });
     const running = poll.seen < POLLS_BEFORE_FINISHED;
     const { request } = poll;
-    const run = poll.sample ? sampleRun(id, poll.sample, request.value, running) : runFor(id, request, running);
+    const found = poll.sample ? sampleRun(id, poll.sample, request.value, running) : runFor(id, request, running);
+    const run = withTitles(id === "run_webhook_twice" ? webhookTwice(found) : found);
     const matches = piiKey() ? [...(run.matches ?? [])].sort((a, b) => a.subject.localeCompare(b.subject)).map(masked) : run.matches;
     return json(masked({
       ...run,
@@ -1223,7 +1262,7 @@ export const handlers = [
     const from = polls.get(id);
     if (from === undefined) return problem(404, "Not Found", "No such run.");
     const body = (await request.json()) as { subjects?: string[]; value?: string; picks?: number[] };
-    const run = runFor(id, from.request, false);
+    const run = withTitles(runFor(id, from.request, false));
     const known = (run.matches ?? []).map((m) => m.subject).sort();
     let subjects = body.subjects ?? [];
     if (piiKey()) {

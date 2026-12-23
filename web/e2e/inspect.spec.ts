@@ -135,3 +135,24 @@ test("a finished inspect run can be compared with a healthy record too", async (
   await expect(section.getByRole("button", { name: "Paste an ID" })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
+
+test("a titled expectation leads with its title, and failures name their rows and values (#211)", async ({ page }) => {
+  await page.goto("/runs?run=run_card");
+  const result = page.getByRole("region", { name: "Inspect result" });
+  const expectations = result.locator(".expectations > li");
+  await expect(expectations).toHaveCount(3);
+
+  // The title, then the rule, then the rows it is about: a count names what it counted.
+  const count = expectations.nth(0);
+  await expect(count.locator("p").first()).toHaveText("At most one active card");
+  await expect(count.locator("code")).toHaveText("count(cards where status == 'active') <= 1");
+  await expect(count.getByRole("list", { name: "Rows of At most one active card" }).getByRole("listitem")).toHaveText(["C204518", "C198220"]);
+  // A comparison per row gives the row and its two values.
+  await expect(expectations.nth(2).getByRole("listitem")).toHaveText(["C177031: active, revoked"]);
+
+  // The rows failed expectations are about are marked in the records, in words as well as shade.
+  const table = result.getByRole("table");
+  await expect(table.getByRole("row", { name: /C204518/ })).toContainText("fails a check");
+  await expect(table.getByRole("row", { name: /C204518/ })).toHaveAttribute("data-highlight", "missing");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});

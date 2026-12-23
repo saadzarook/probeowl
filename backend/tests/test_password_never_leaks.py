@@ -48,7 +48,7 @@ class Refusing:
     """A draft connection whose login fails, as a wrong password does."""
 
     def unreachable(self) -> Unreachable | None:
-        message = "authentication failed; check the binding's login and secret"
+        message = "authentication failed; check the login and password"
         return Unreachable(Failure.AUTHENTICATION, message)
 
     def close(self) -> None:

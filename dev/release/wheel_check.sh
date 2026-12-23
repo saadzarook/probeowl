@@ -57,6 +57,17 @@ for case in uat prod-uat; do
   "$OWL" check "$folder" || fail "owl check ($case)"
 done
 
+echo "== a PostgreSQL store without its driver: one line naming the extra, no traceback (#209)"
+# The wheel alone has no PostgreSQL driver. The address is never reached: the driver is missed first.
+out=$(PROBEOWL_STORE_URL="postgresql+psycopg://probeowl@127.0.0.1:1/probeowl" "$OWL" store init 2>&1) && fail "owl store init passed without a PostgreSQL driver"
+echo "$out" | grep -qF 'install it with: uv tool install "probeowl[postgresql]"' || { echo "$out"; fail "the missing driver's line"; }
+echo "$out" | grep -q "Traceback" && { echo "$out"; fail "a traceback for a missing driver"; }
+
+echo "== a store that is down: one line with a fixed reason, no traceback, never its URL (#226)"
+out=$("$OWL" store init --url "mariadb+pymysql://probeowl@127.0.0.1:1/probeowl" 2>&1) && fail "owl store init passed on a closed port"
+echo "$out" | grep -qF "error: the store could not be reached" || { echo "$out"; fail "the line for a store that is down"; }
+echo "$out" | grep -q "Traceback\|127.0.0.1" && { echo "$out"; fail "a traceback or the store's address for a store that is down"; }
+
 echo "== owl serve's first page"
 "$OWL" serve --config "$WORK/prod-uat/probeowl" --port "$PORT" --url "sqlite:///$WORK/prod-uat/store.db" >"$WORK/serve.log" 2>&1 &
 pids+=($!)

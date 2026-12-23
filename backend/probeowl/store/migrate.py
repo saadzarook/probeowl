@@ -40,13 +40,20 @@ def ddl(dialect: str) -> str:
     return output.getvalue()
 
 
-def check_current(engine: Engine) -> None:
-    """Raise ConfigError unless the store's schema is the newest one."""
+def revisions(engine: Engine) -> tuple[str | None, str]:
+    """The store's schema revision, None with no ProbeOwl tables, and the one this release needs."""
     head = ScriptDirectory.from_config(_config(str(engine.url))).get_current_head()
+    assert head is not None  # the package always has migrations
     with engine.connect() as connection:
         current = MigrationContext.configure(
             connection, opts={"version_table": VERSION_TABLE}
         ).get_current_revision()
+    return current, head
+
+
+def check_current(engine: Engine) -> None:
+    """Raise ConfigError unless the store's schema is the newest one."""
+    current, head = revisions(engine)
     if current is None:
         raise ConfigError("the store has no ProbeOwl tables yet; run: owl store init")
     if current != head:

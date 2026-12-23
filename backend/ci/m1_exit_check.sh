@@ -36,7 +36,9 @@ validate 1 topup tp_91f2c7 $prod
 # ledger_db is Oracle Free, never a Data Guard standby, so its lag is unknown, and in Production a
 # Missing there, and each expectation reading it, says it may not have arrived yet (#153).
 expect '^  ledger +Missing - replica lag unknown, the record may not have arrived yet$'
-expect '^  fail count\(ledger\) == 2  \(0 == 2\)  - reads a Missing record that may not have arrived yet: replica lag unknown$'
+# An expectation with a title prints it on the result's line, and its rule on the next (#237).
+expect '^  fail The ledger has exactly one double entry$'
+expect '^       count\(ledger\) == 2  \(0 == 2\)  - reads a Missing record that may not have arrived yet: replica lag unknown$'
 # The run's line names the probe by its title first: "Run <id>: Top-up completed (wallet/topup_completed) on ...".
 missing_run=$(echo "$output" | sed -n 's/^Run \([0-9a-f-]\{36\}\): .*(wallet\/topup_completed) on .*/\1/p')
 if [ -z "$missing_run" ]; then

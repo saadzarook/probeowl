@@ -43,8 +43,12 @@ test("the id follows the name without environment words, and can be changed", as
 
 test("environments: Dev, UAT and Production suggested, the diff live, nothing written until Create", async ({ page }) => {
   const puts: { base?: string; environments: { name: string }[] }[] = [];
+  const refused: number[] = [];
   page.on("request", (r) => {
     if (r.method() === "PUT" && new URL(r.url()).pathname === "/api/applications/card_access") puts.push(r.postDataJSON());
+  });
+  page.on("response", (r) => {
+    if (r.request().method() === "PUT" && r.status() >= 400) refused.push(r.status());
   });
   await page.goto("/setup");
   await nameIt(page, "Card access", "access-team");
@@ -81,6 +85,11 @@ test("environments: Dev, UAT and Production suggested, the diff live, nothing wr
   expect(written?.environments.map((e) => e.name)).toEqual(["uat", "prod"]);
   await expect(page.getByRole("status").filter({ hasText: "was created" })).toContainText("Card access was created: card_access/application.yaml");
   await expect(page.getByRole("link", { name: "Add its first connection" })).toHaveAttribute("href", "/connectors/new?environment=uat");
+  // owl serve reloaded for this page's own write: that is no news here, and nothing is sent
+  // again because of it (the preview, sent again, was refused with a 409) (#217).
+  await expect(page.getByText("owl serve reloaded its configuration")).toHaveCount(0);
+  expect(puts.at(-1)).toBe(written);
+  expect(refused).toEqual([]);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   // The new application is loaded and chosen.
   await page.getByRole("link", { name: "Later" }).click();

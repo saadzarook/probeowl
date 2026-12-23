@@ -120,12 +120,16 @@ probe: visitor_cards
 kind: inspect
 entity: visitor
 expect:
-  - count(cards where status == 'active') <= 1
-  - all(cards where status == 'active', valid_to > now())
-  - all(cards, controller.status == status)     # database and controller agree
+  - rule: count(cards where status == 'active') <= 1
+    title: At most one active card
+  - rule: all(cards where status == 'active', valid_to > now())
+    title: No active card is past its end date
+  - rule: all(cards, controller.status == status)
+    title: The door controller agrees with the database
 ```
 
-The last line checks the two systems agree. Inside `all(cards, ...)`, each card is checked in
+Each expectation is a rule with a [title](writing-probes.md#titles-say-what-a-rule-means), which
+results lead with. The last rule checks the two systems agree. Inside `all(cards, ...)`, each card is checked in
 turn: `status` is that card's status in the database, and `controller.status` is what the door
 controller said about the same card. One card that disagrees fails the expectation, and the
 result lists the cards that do. The example visitor `VP00012931` has three planted problems for you to find.
@@ -162,16 +166,34 @@ The limits belong to the connector, not to the probe:
 ## When a connector has no binding in an environment
 
 A connector with no binding in an environment is **Not configured** there, and the Connectors
-screen says so. In this release, a probe that needs it can't run in that environment at all:
-`owl check`, and so `owl serve`, refuse the folder until you either
+screen says so. What a probe that needs it does depends on the environment.
 
-- bind it there: `owl connector add --application card_access`, then give
-  `door_controller_api`'s id and answer for the missing environment; or
+**Outside Production**, the probe runs. The unbound location is Not configured and isn't looked
+up, any location keyed from it is Blocked, and the expectations that read either are **not
+applicable**: they count against nothing. So a run with nothing else wrong passes, with a note on
+screen and in the CLI:
+
+```text
+note: 1 check not applicable in uat: door_controller_api has no binding here
+```
+
+`owl check` and the save checks warn about it, naming the location and the environment, and
+don't refuse. To make it count in a script, add `--strict`: `owl validate` and `owl inspect` then
+exit 2 for a run with checks that were not applicable. A run is still refused when its root
+location, or the lookup of the identifier it was given, has no binding, since nothing could be
+found.
+
+**In Production** it is an error: the probe can't be saved there, `owl serve` won't load it, and
+a run is refused before any lookup. A Production result never looks complete with a system
+missing.
+
+Either way, you can close the gap:
+
+- bind the connector there: **Add connection** on Connectors, or `owl connector add --application
+  card_access`, giving `door_controller_api`'s id and answering for the missing environment; or
 - leave that environment out of the probe, so it is offered only where every location is bound:
 
-  ```yaml
-  probe: visitor_cards
-  environments: [prod]
-  ```
-
-A later release will run the locations it can and show just the unbound one as Not configured.
+    ```yaml
+    probe: visitor_cards
+    environments: [prod]
+    ```

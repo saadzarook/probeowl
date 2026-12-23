@@ -41,11 +41,23 @@ def test_c204518_shows_its_visitors_three_card_issues(api: Setup) -> None:
     assert re.search(r"^  cards\s+Found$", out, re.M)
     for row in (1, 2, 3):
         assert re.search(rf"^  controller\[cards {row}\]\s+Found$", out, re.M)
-    assert "  fail count(cards where status == 'active') <= 1  (2 <= 1)" in out
+    # Each expectation: its title, its rule, then the rows it is about (#211, #237).
     assert (
-        "  fail all(cards where status == 'active', valid_to > now())  (fails for C198220)" in out
-    )
-    assert "  fail all(cards, controller.status == status)  (fails for C177031)" in out
+        "  fail At most one active card\n"
+        "       count(cards where status == 'active') <= 1  (2 <= 1)\n"
+        "       C204518\n"
+        "       C198220\n"
+    ) in out
+    assert (
+        "  fail No active card is past its end date\n"
+        "       all(cards where status == 'active', valid_to > now())  (fails for C198220)\n"
+        "       C198220: "
+    ) in out
+    assert (
+        "  fail The door controller agrees with the database\n"
+        "       all(cards, controller.status == status)  (fails for C177031)\n"
+        "       C177031: active, revoked\n"
+    ) in out
     assert re.search(r"^Run [0-9a-f-]{36}: failed$", out, re.M)
 
 

@@ -203,6 +203,13 @@ test("confirming wallets as Master shows the diff, writes it and drops the banne
   await expect(detail).toContainText("Written to wallet/catalog.yaml. Review and commit it with git.");
   await expect(page.getByRole("status", { name: "Needs review" })).toContainText("3 suggested labels not yet confirmed");
   await expect(page.getByRole("row", { name: /wallets/ })).not.toContainText("suggested");
+
+  // The git reminder is said after the first write, not after every one (#217).
+  await page.getByRole("button", { name: /currencies/ }).click();
+  const next = page.getByRole("region", { name: "Table currencies" });
+  await next.getByRole("button", { name: "Preview" }).click();
+  await next.getByRole("button", { name: "Confirm" }).click();
+  await expect(next.getByRole("status").filter({ hasText: "Written to" })).toHaveText("Written to wallet/catalog.yaml.");
 });
 
 test("a conflict offers Preview again, an invalid entry shows why", async ({ page }) => {
@@ -223,3 +230,63 @@ test("a conflict offers Preview again, an invalid entry shows why", async ({ pag
   await currencies.getByRole("button", { name: "Preview" }).click();
   await expect(currencies.getByRole("alert")).toContainText("a transaction table needs a time column");
 });
+
+test("a link with no target is refused in plain words, said once (#213)", async ({ page }) => {
+  await openTables(page);
+  await page.getByRole("button", { name: /currencies/ }).click();
+  const detail = page.getByRole("region", { name: "Table currencies" });
+  const code = detail.getByRole("listitem").filter({ has: page.locator("code").getByText("code", { exact: true }) });
+  await code.getByRole("checkbox", { name: "External key", exact: true }).check();
+  await detail.getByRole("button", { name: "Preview" }).click();
+  const alert = detail.getByRole("alert");
+  await expect(alert).toContainText("a link or external key column needs where it points (links_to)");
+  await expect(alert).toContainText("choose its target, or untick the role");
+  const text = await alert.innerText();
+  expect(text.split("needs where it points").length - 1).toBe(1);
+  expect(text).not.toContain("Value error");
+});
+
+test("a column that looks like a REST API's key is asked about, never ticked: choosing its connector marks it", async ({ page }) => {
+  await openTables(page);
+  await page.getByRole("button", { name: /user_provider_ids/ }).click();
+  const detail = page.getByRole("region", { name: "Table user_provider_ids" });
+  const key = detail.getByRole("listitem").filter({ hasText: "provider_user_id" });
+  const external = key.getByRole("checkbox", { name: "External key", exact: true });
+  const ask = key.getByLabel("Looks like a key of a REST API: choose which");
+  await expect(external).not.toBeChecked();
+  await expect(ask).toHaveValue("");
+  // Only the column the backend's rule names is asked about.
+  await expect(detail.getByLabel("Looks like a key of a REST API: choose which")).toHaveCount(1);
+  // As suggested, the entry leaves the column out.
+  await detail.getByRole("button", { name: "Preview" }).click();
+  await expect(detail.getByText("+    table: user_provider_ids")).toBeVisible();
+  await expect(detail).not.toContainText("provider_user_id:");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  await ask.selectOption("checkout_api");
+  await expect(external).toBeChecked();
+  await expect(key.getByLabel("Target of provider_user_id")).toHaveValue("checkout_api");
+  await expect(ask).toHaveCount(0);
+  await detail.getByRole("button", { name: "Preview" }).click();
+  await expect(detail).toContainText(/provider_user_id:\s*\+\s+roles: \[external_key\]\s*\+\s+links_to: \{connector: checkout_api\}/);
+});
+
+for (const width of [1440, 390]) {
+  test(`long connector and table names stay inside the detail panel at ${width} px (#217)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/tables");
+    const detail = page.getByRole("region", { name: "Table topups" });
+    await expect(detail.getByRole("group", { name: "Link target of ledger_txn_id" })).toBeVisible();
+    // As on a real application: names far longer than the examples'.
+    await page.evaluate(() => {
+      for (const option of document.querySelectorAll(".table-detail .link-target option")) {
+        option.textContent = `probeowl_test_ledger_database_uat · ${option.textContent ?? ""}_with_a_long_name`;
+      }
+    });
+    const past = await detail.evaluate((panel) => {
+      const edge = panel.getBoundingClientRect().right;
+      return [...panel.querySelectorAll("*")].filter((e) => e.getBoundingClientRect().right > edge + 1).map((e) => e.tagName);
+    });
+    expect(past).toEqual([]);
+  });
+}

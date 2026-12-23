@@ -1,5 +1,5 @@
 // Author: @SaadZarook
-import { Button } from "../ui";
+import { Button, Field, Input } from "../ui";
 import { useMutation } from "@tanstack/react-query";
 import { useId, useState, type FormEvent } from "react";
 import { saveSecret, SecretExistsError, testDraftConnection, type DraftConnection } from "../api/client";
@@ -73,9 +73,8 @@ export function PasswordPrompt({ application, connector, environment, environmen
           ? "The new one is tested first, and replaces what this machine's keychain has only if it connects."
           : `${connector} has no password saved on this machine, as when its file came from a teammate. It goes to this machine's keychain only.`}
       </p>
-      <label>
-        Password for {connector}
-        <input
+      <Field id={`${id}-password`} label={`Password for ${connector}`}>
+        <Input
           type="password"
           value={password}
           autoComplete="new-password"
@@ -84,7 +83,7 @@ export function PasswordPrompt({ application, connector, environment, environmen
             setFailed(undefined);
           }}
         />
-      </label>
+      </Field>
       <div className="wizard-nav">
         <Button type="submit" disabled={password === "" || busy}>
           {label}

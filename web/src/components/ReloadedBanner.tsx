@@ -2,6 +2,7 @@
 import { Button } from "../ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { onConfigurationReloaded } from "../api/configuration";
 
 /**
@@ -11,22 +12,24 @@ import { onConfigurationReloaded } from "../api/configuration";
  */
 export function ReloadedBanner() {
   const client = useQueryClient();
-  const [reloaded, setReloaded] = useState(false);
+  // Where it was said: it is about the screen that was open, so it goes when the person moves on.
+  const [reloaded, setReloaded] = useState<string>();
+  const { pathname } = useLocation();
 
   useEffect(
     () =>
       onConfigurationReloaded(() => {
         void client.invalidateQueries();
-        setReloaded(true);
+        setReloaded(window.location.pathname);
       }),
     [client],
   );
 
-  if (!reloaded) return null;
+  if (reloaded !== pathname) return null;
   return (
     <div className="reload-banner" role="status">
       <span>owl serve reloaded its configuration. This screen now shows the new one; drafts are kept and checked again.</span>
-      <Button variant="outline" type="button" onClick={() => setReloaded(false)}>
+      <Button variant="outline" type="button" onClick={() => setReloaded(undefined)}>
         Dismiss
       </Button>
     </div>

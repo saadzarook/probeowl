@@ -70,6 +70,7 @@ nav:
       - Audit: web-app/audit.md
   - Safety: safety.md
   - CLI reference: cli.md
+  - Upgrading: upgrading.md
   - Troubleshooting: troubleshooting.md
 
 extra:

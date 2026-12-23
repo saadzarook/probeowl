@@ -143,6 +143,8 @@ def test_store_init_hides_the_password(monkeypatch: pytest.MonkeyPatch) -> None:
     # No PostgreSQL here: only the message is under test.
     monkeypatch.setattr(cli, "create_store_engine", lambda url: _NoEngine())
     monkeypatch.setattr(cli.migrate, "upgrade", lambda engine: None)
+    # Reading the schema's revision connects too (#214): a new store has none.
+    monkeypatch.setattr(cli.migrate, "revisions", lambda engine: (None, "0011"))
     result = owl("store", "init", "--url", "postgresql+psycopg://owl:s3cret@db.example/probeowl")
     assert result.exit_code == 0, result.output
     assert "s3cret" not in result.output
@@ -216,7 +218,17 @@ def test_serve_binds_to_localhost_with_runs(
     assert kwargs == {"host": "127.0.0.1", "port": 7979, "use_colors": False}  # no terminal here
     assert app.state.runs is not None
     # Its version on the first line: the guide's check that the install worked.
-    assert f"ProbeOwl {version('probeowl')} on http://127.0.0.1:7979 " in result.output
+    first, second = _serve_lines(result.output)
+    assert first.startswith(f"ProbeOwl {version('probeowl')} on http://127.0.0.1:7979 (")
+    # It says what to do with the address, or that there is no web app to open (#217).
+    assert first.endswith(("(open this address in your browser)", "(the API only)"))
+    assert second == "API docs at /docs, contract at /openapi.json"
+
+
+def _serve_lines(output: str) -> tuple[str, str]:
+    lines = output.splitlines()
+    at = next(n for n, line in enumerate(lines) if line.startswith("ProbeOwl "))
+    return lines[at], lines[at + 1]
 
 
 def test_serve_takes_the_config_folder_from_the_environment(
@@ -439,7 +451,7 @@ def test_version_is_the_packages() -> None:
     result = runner.invoke(cli.app, ["--version"])
     assert result.exit_code == 0
     assert result.output == f"owl {version('probeowl')}\n"
-    assert version("probeowl") == "0.3.0"
+    assert version("probeowl") == "0.3.1"
 
 
 @pytest.mark.parametrize(

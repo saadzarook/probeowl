@@ -372,13 +372,13 @@ def test_a_draft_is_tested_with_the_password_given_and_never_echoes_it(setup: Se
 
 
 def test_a_draft_that_fails_says_the_fixed_reason(setup: Setup) -> None:
-    setup.reason = "authentication failed; check the binding's login and secret"
+    setup.reason = "authentication failed; check the login and password"
     response = setup.api.post("/api/applications/card_access/connectors/test-draft", json=draft())
     assert response.json() | {"duration_ms": 0} == {
         "connector": "access_reports",
         "environment": "uat",
         "reachable": False,
-        "reason": "authentication failed; check the binding's login and secret",
+        "reason": "authentication failed; check the login and password",
         "duration_ms": 0,
     }
 
@@ -430,7 +430,7 @@ DRAFT_URL = "/api/applications/card_access/connectors/test-draft"
 @pytest.mark.parametrize(
     ("failure", "message"),
     [
-        (Failure.AUTHENTICATION, "authentication failed; check the binding's login and secret"),
+        (Failure.AUTHENTICATION, "authentication failed; check the login and password"),
         (
             Failure.CONNECTION,
             "the connection was refused or could not be made; check the database is up and the "
@@ -486,7 +486,7 @@ def test_a_saved_binding_is_tested_as_saved_with_the_new_password(
 
 
 def test_a_new_password_that_fails_says_the_fixed_reason(setup: Setup) -> None:
-    setup.reason = "authentication failed; check the binding's login and secret"
+    setup.reason = "authentication failed; check the login and password"
     response = setup.api.post(DRAFT_URL, json=new_password())
     assert response.status_code == 200
     assert response.json()["reachable"] is False

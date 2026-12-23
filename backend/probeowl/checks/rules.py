@@ -60,12 +60,32 @@ class Statement:
     row_ceiling: int = DEFAULT_ROW_CEILING  # the connector's
 
 
+def _unreadable(text: str, err: yaml.YAMLError) -> str:
+    """Where a draft's YAML stops being readable, and what to look at: its line, not line 1.
+
+    The parser's own text leads with where the block started and names its input
+    "<unicode string>"; a person needs the line the fault is on (#213).
+    """
+    mark = getattr(err, "problem_mark", None)
+    problem = getattr(err, "problem", None) or "it is not valid YAML"
+    if mark is None:
+        return f"the YAML cannot be read: {problem}"
+    lines = text.splitlines()
+    line = lines[mark.line].strip()[:80] if mark.line < len(lines) else ""
+    hint = "; check that line's indentation" if "block" in problem or "indent" in problem else ""
+    shown = f': "{line}"' if line else ""
+    return (
+        f"the YAML cannot be read at line {mark.line + 1}, column {mark.column + 1}{shown} "
+        f"({problem}{hint})"
+    )
+
+
 def parse_draft(text: str) -> Probe:
     """The draft's probe; ConfigError with the reason if it is not one."""
     try:
         data = read_text(text)
     except yaml.YAMLError as err:
-        raise ConfigError(f"the YAML cannot be read: {err}") from err
+        raise ConfigError(_unreadable(text, err)) from err
     document = parse_document(data, "the draft")
     if not isinstance(document, Probe):
         raise ConfigError("the draft is not a probe: it needs probe, kind, entity and expect")
@@ -263,7 +283,7 @@ def _probe_reads(app: LoadedApplication, entity: str) -> dict[str, list[tuple[st
         except ConfigError:
             continue  # owl check reports it as an error
         for step in steps:
-            nodes = [*([step.when[1]] if step.when else []), *(node for _, node in step.expect)]
+            nodes = [*([step.when[1]] if step.when else []), *(e.node for e in step.expect)]
             for node in nodes:
                 for location, field in fields_used(node):
                     found.setdefault(location, []).append((probe_name, field))

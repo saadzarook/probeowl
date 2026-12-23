@@ -1,4 +1,5 @@
 // Author: @SaadZarook
+import { GitHint } from "./GitHint";
 import { Button, buttonClass } from "../ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link as RouterLink } from "react-router-dom";
@@ -21,18 +22,24 @@ export function ConfirmSuggested({ application, connector, environment }: Confir
   const rows = buildRows(catalog.data?.tables ?? [], review.data).filter((r) => r.connector === connector);
   const suggested = rows.filter((r) => r.confirmed === undefined && r.suggestion);
 
-  // Each table as every confirmation is: a preview, then exactly that, one after another.
+  // Each table as every confirmation is: a preview, then exactly that, one after another. One
+  // table refused doesn't stop the rest: it is named with its reason, to finish on Tables (#208).
   const confirmAll = useMutation({
     mutationFn: async () => {
       const done: string[] = [];
+      const left: { table: string; reason: string }[] = [];
       for (const row of suggested) {
         const entry = suggestedEntry(row, application.owner);
         if (!entry) continue;
-        const preview = await confirmTable(application.name, entry);
-        await confirmTable(application.name, entry, preview.base);
-        done.push(row.table);
+        try {
+          const preview = await confirmTable(application.name, entry);
+          await confirmTable(application.name, entry, preview.base);
+          done.push(row.table);
+        } catch (error) {
+          left.push({ table: row.table, reason: error instanceof Error ? error.message : "it could not be confirmed" });
+        }
       }
-      return done;
+      return { done, left };
     },
     onSettled: () => {
       void client.invalidateQueries({ queryKey: ["catalog", application.name] });
@@ -87,9 +94,26 @@ export function ConfirmSuggested({ application, connector, environment }: Confir
           )}
           {confirmAll.data && (
             <>
-              <p role="status" className="written">
-                Confirmed {confirmAll.data.length} {confirmAll.data.length === 1 ? "table's label" : "tables' labels"} in <code>{application.name}/catalog.yaml</code>. Review and commit it with git.
-              </p>
+              {confirmAll.data.done.length > 0 && (
+                <p role="status" className="written">
+                  Confirmed {confirmAll.data.done.length} {confirmAll.data.done.length === 1 ? "table's label" : "tables' labels"} in <code>{application.name}/catalog.yaml</code>.<GitHint />
+                </p>
+              )}
+              {confirmAll.data.left.length > 0 && (
+                <div role="alert" className="error-state">
+                  <p>
+                    {confirmAll.data.left.length === 1 ? "1 table was" : `${confirmAll.data.left.length} tables were`} not confirmed. Nothing was written for {confirmAll.data.left.length === 1 ? "it" : "them"}:
+                  </p>
+                  <ul className="suggested-list">
+                    {confirmAll.data.left.map((t) => (
+                      <li key={t.table}>
+                        <code>{t.table}</code>: {t.reason}
+                      </li>
+                    ))}
+                  </ul>
+                  <RouterLink to="/tables">Finish on Tables</RouterLink>
+                </div>
+              )}
               <RouterLink className={buttonClass()} to="/probes/new-entity">
                 Next: create an entity
               </RouterLink>

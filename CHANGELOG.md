@@ -10,8 +10,126 @@ scripts.
 
 <!-- Each release from v0.2 to v0.5 carries one phase of No YAML required, and only that phase:
 v0.2 phase (a) first-run setup and Add connection, v0.3 phase (b) the entity graph builder,
-v0.4 phase (c) blocks and probe by example, v0.5 phase (d) templates and New runbook.
+v0.4 phase (c) blocks and probe by example, v0.5 phase (d) New runbook. Templates are on the
+Backlog (#223).
 See docs/implementation-plan.md, Releases. -->
+
+## [0.3.1] - 2026-12-22
+
+Read the result: a patch release on 0.3.0, before 0.4. A failed result now says what failed in
+words and shows the record's own values. Of the examples' three planted faults, a result alone
+explains 3, where 0.3.0's explained 1 (`dev/measure/results/v0.3.1.md`).
+
+### Upgrading from 0.3.0
+
+- **Run `owl store upgrade`.** This release has two store migrations (0011 and 0012): each
+  expectation's result keeps its title and the rows a failed one is about, and audit events
+  keep the order they were written in. `owl serve` never upgrades a store
+  by itself. On a store left at 0.3.0 it stops with one line, `the store schema is at 0010, this
+  release needs 0012; run: owl store upgrade`, and so does every other `owl` command that opens
+  the store. Runs stored before are kept. There is no way back to the older schema: copy a
+  SQLite store's file first if you may return to 0.3.0.
+- **If your scripts read `owl validate` or `owl inspect` output, check them.** A failed
+  expectation over rows now prints the rows it is about on the lines beneath it. An expectation
+  with a title prints its title on the result's line and its rule on the next. The first line
+  of an expectation without a title is unchanged, and so are the exit codes.
+- **A PostgreSQL store** needs its driver as an extra: `uv tool install "probeowl[postgresql]"`.
+
+### Added
+
+- **Evidence shows the rows a location returned,** on Validate and Runs: a table in its own
+  scrolling frame, cards below 768 px. They are the rows `GET /api/runs/{id}` returns, masked by
+  the runner, so nothing new is fetched or shown (#210).
+- **Expectation titles.** An expectation may be `{rule, title}`: a title of up to 120 characters
+  that says what the rule means. Results, Runs and the CLI lead with it and keep the rule beside
+  it (#211).
+- **Failures name their rows and values.** A failed `count` names the rows it counted; a failed
+  `all` or `none` names the rows it fails for, each with the two values compared, such as
+  `C177031: active, revoked`. At most 5, with the total. They are marked in the Evidence table
+  and in Inspect's records. Every value is masked as everywhere else, and stored runs are masked
+  again as they are read. The run result gains `title`, `rows` and `rows_total` on each
+  expectation (additive) (#211).
+- **A `postgresql` extra** for a store on PostgreSQL: `uv tool install "probeowl[postgresql]"`
+  (#209).
+- The guide has an **Upgrading** page.
+
+### Changed
+
+- `owl store upgrade` says what it did: the schema it upgraded from and to, and what to run
+  next. A second run says there is nothing to upgrade (#214).
+- The New probe form, an identifier's pattern and the missing-password prompt use the same
+  fields as every other form; the prompt is drawn as a question, not as an error. On Tables, long
+  connector and table names stay inside the detail panel (#217).
+- `owl store mask-pii` names, for each run, what it masks and the rule behind it, one to a line.
+  `--apply` is safe while `owl serve` and other people use the store: one short transaction per
+  run, each with its own `store_pii_masked` audit event naming that run, where there was one
+  event for the whole pass. It leaves a run that is still running, and warns when the store was
+  used in the last few minutes. **If a script reads its output, check it** (#214).
+- `owl serve` says in one line, as it starts, when stored runs hold values the configuration
+  masks now, with the command to mask them (#214).
+- In the entity graph (#217): an entity reopened in the same tab starts from the sample it was
+  last looked up with, in the same environment; a graph larger than its frame says the frame
+  scrolls; and after saving an entity that has probes, its probes are offered first, before
+  "Write a probe".
+- **Confirm all** confirms every table it can, then names each one it could not, with the
+  reason, instead of stopping at the first (#208).
+- Evidence names the row cap a person set: `row cap 100 (one extra row is read to tell if there
+  are more)`, where it said `row cap 101 (LIMIT)`. The query shown is still the exact one sent,
+  `LIMIT 101` included. **If a script reads a run's `guards`, this line changed** (#217).
+- **Five messages say the control, the line and the fix** (#213). **If a script matches their
+  text, check it.**
+  - A certificate that can't be verified names the **TLS** choice, "Trust this server's
+    certificate", beside the file's `trust_server_certificate`; a server without TLS names
+    "No TLS".
+  - A refused login says "check the login and password", the form's own two fields.
+  - A probe's YAML that can't be read names the line and column it breaks on, shows that line,
+    and says to check its indentation. The Probe editor keeps the probe's settings as they
+    last were, read-only, until the YAML reads again.
+  - A single `=` in an expectation says "use == to compare".
+  - A refused catalog entry says what to do, without "Value error", and the web app says it
+    once.
+- `owl serve` says what to do with its address: `ProbeOwl 0.3.1 on http://127.0.0.1:7878 (open
+  this address in your browser)`, with the API docs on the next line. **A script that reads the
+  first line still finds the version and the address where they were** (#217).
+- A plan check that passes with no index to name says "the plan reads no table in full", not
+  "reads no table" (#217).
+- Small things from the review of 0.3.0, across the web app (#217):
+  - "owl serve reloaded its configuration" is no longer shown after your own save or your own
+    Reload configuration, only when the configuration changed elsewhere; and it goes when you
+    move to another screen. Setup no longer sends its preview again after Create.
+  - "Review and commit it with git" is said after the first write, not after every one.
+  - The first tab stop is **Skip to content**.
+  - An address no screen answers to says so, instead of showing Inspect.
+- The import no longer suggests the External key role for a column that looks like another
+  system's key: the catalog needs to know which system, and an import can't say. The label and
+  its reason still name the column (#208).
+  Tables asks instead, beside the column: "Looks like a key of a REST API: choose which", with
+  the application's REST connectors. Choosing one marks it External key of that connector;
+  nothing is ticked until then. Follow a key in the entity graph offers the same column as the
+  key of a REST lookup, with no connector chosen for you (#228).
+
+### Fixed
+
+- Confirming a suggested label failed on a table with such a column, such as the wallet
+  example's `topups`, in Confirm all and in the entity graph's Fix (#208).
+- A PostgreSQL store ended `owl serve` in a traceback, because the package has no PostgreSQL
+  driver. A store whose driver is not installed now stops with one line naming the install
+  command (#209).
+- A store that is down, or refuses the login, ended `owl store init` and `owl serve` in a
+  traceback. It is one fixed line now, never the URL or the driver's text (#226).
+- A store that goes down, or starts refusing the login, while `owl serve` is running: each
+  request is answered with a 503 and the same fixed line, and the log has that line and no
+  traceback, where the driver's text could reach the log. A run in flight is no longer left
+  running: it is stored as Not checked once the store answers again (#233).
+- The Probe editor no longer makes the browser report a refused style. Typing over a selected
+  line of YAML made Chrome write the old text's colour onto the line as a style attribute, which
+  the page's policy refuses; nothing showed, but the console and the policy's report did. The
+  editor now makes that change itself (#217).
+- `owl connector add` words a store left at an older release as `owl serve` does (#214).
+- Two audit events written in the same instant are always listed in the order they were
+  written, whichever session wrote them: the store database numbers them itself. They were
+  ordered by time and then by a random id, so a run could be listed as finished before it
+  started (#241).
 
 ## [0.3.0] - 2026-12-06
 

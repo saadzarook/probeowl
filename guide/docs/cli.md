@@ -130,6 +130,21 @@ at this flow" and 2 as "look at the reason, then run it again".
 The run header names the probe by its title, then its id:
 `Run 9305b99c-...: Top-up completed (wallet/topup_completed) on tp_91f2c7 in uat`.
 
+An expectation with a [title](writing-probes.md#titles-say-what-a-rule-means) prints its title,
+then its rule, then the rows a failed one is about:
+
+```text
+  fail At most one active card
+       count(cards where status == 'active') <= 1  (2 <= 1)
+       C204518
+       C198220
+  fail all(cards, controller.status == status)  (fails for C177031)
+       C177031: active, revoked
+```
+
+A script that reads these lines: the rule of a titled expectation is on the line after its
+result, and row lines are new in this release.
+
 ## `owl catalog import`
 
 ```sh
@@ -202,18 +217,38 @@ only, with no port, and writes nothing. See [Draft with an AI assistant](draftin
 owl store init                                  # create, or upgrade to this release
 owl store upgrade
 owl store ddl --dialect postgresql > store.sql  # for a DBA: sqlite, postgresql, mssql, oracle, mariadb
-owl store mask-pii probeowl                     # what it would mask in runs stored before v0.2
+owl store mask-pii probeowl                     # what it would mask in stored runs, and why
 owl store mask-pii probeowl --apply             # mask them
 ```
 
-`owl store mask-pii` masks what v0.1 stored before an entity's key or identifiers were known to be
-PII: a subject, an identifier, and PII values in rows and lookup parameters. It uses the folder's
-current configuration. Without `--apply` it only lists each run and what in it would change, never
-a value. With `--apply` it writes them and records that in the audit. Stop `owl serve` first.
+`owl store mask-pii` masks, in runs already stored, what the folder's configuration masks today:
+values stored before a key or an identifier was marked PII, before a release began masking them
+(a masked key in a REST request, a REST field that isn't exposed), or before you marked a column.
+Stored runs are masked as they are read either way; this masks them in the store itself.
+
+Without `--apply` it only lists each run with what it would mask and the rule behind it, names
+only and never a value:
+
+```text
+0f967610-c357-406d-bbff-28bfca8754ba:
+  payment evidence: customer, id (REST fields not exposed, or listed in mask)
+  expectations (a detail or a failing row shows a value masked now)
+1 run to mask. Nothing written: run with --apply.
+```
+
+With `--apply` it writes them. **It is safe while `owl serve` and other people use the store:**
+each run is masked in its own short transaction, with its audit event, so nothing is locked for
+long, and stopping it half way leaves every run either masked or untouched. Running it again masks
+only what is left. A run still running is left for its own session; run it again later. If the
+store was used in the last few minutes it says so first: "other sessions are using this store;
+masking is safe; their pages show the change after a reload".
+
+`owl serve` says in one line, as it starts, when stored runs hold values the folder masks now,
+with this command. It looks at the newest 200 runs, so a large store never slows it.
 
 **The audit is never edited.** Every run, write and conclusion is recorded once and kept as it
 was, so the record of who did what can be trusted. Nothing in ProbeOwl changes or deletes an audit
-event, and `owl store mask-pii` is no exception. Audit events from v0.1 that hold a value it now
+event, and `owl store mask-pii` is no exception. Audit events that hold a value it now
 masks stay as they are, and it says how many there are. To remove them, delete the store outside
 ProbeOwl: the SQLite file at `~/.probeowl/store.db`, or the tables in a server store, by its DBA.
 Runs, kill switches and schema imports go with it, and `owl serve` starts a new one.
@@ -224,6 +259,17 @@ store named by `--url` or `$PROBEOWL_STORE_URL` is never created for you, as a s
 need a DBA.
 SQLite on a network share loses writes when several people use it, so `owl store init` refuses
 one: use a server database for a team store.
+
+A store on SQL Server, Oracle or MariaDB needs nothing more. A store on PostgreSQL needs its
+driver, which is an extra of the package:
+
+```sh
+uv tool install "probeowl[postgresql]"
+export PROBEOWL_STORE_URL="postgresql+psycopg://<login>@<host>:5432/<database>"   # with its password
+owl store init
+```
+
+Without it, `owl` stops with one line that names this command.
 
 Keep a server store's password in `$PROBEOWL_STORE_URL`, never in `--url`, where it would sit in
 your shell's history. `owl serve` and `owl store` warn about one there, without showing it, and

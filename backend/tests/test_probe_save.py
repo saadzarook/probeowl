@@ -93,7 +93,7 @@ def test_without_base_the_change_is_shown_and_nothing_is_written(folder: Folder)
     change = response.json()
     assert change["written"] is False
     assert change["path"] == "wallet/probes/topup_completed.yaml"
-    assert "-  - expect: count(webhook) >= 1\n+  - expect: count(webhook) >= 2\n" in change["diff"]
+    assert "-      rule: count(webhook) >= 1\n+      rule: count(webhook) >= 2\n" in change["diff"]
     assert change["report"]["can_save"] is True
     assert folder.path.read_text(encoding="utf-8") == folder.text
     assert folder.events() == []

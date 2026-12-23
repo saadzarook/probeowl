@@ -5,10 +5,11 @@ import re
 from typing import Any
 
 from sqlalchemy import Delete, Engine, Update, create_engine, event
-from sqlalchemy.engine import Connection
+from sqlalchemy.engine import Connection, make_url
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.sql.elements import TextClause
 
-from probeowl.errors import GuardViolation
+from probeowl.errors import ConfigError, GuardViolation
 from probeowl.store.tables import APPEND_ONLY_TABLES
 
 _TEXT_CHANGE = re.compile(
@@ -18,11 +19,59 @@ _TEXT_CHANGE = re.compile(
 
 def create_store_engine(url: str) -> Engine:
     """Create an engine for ProbeOwl's store at url."""
-    engine = create_engine(url)
+    try:
+        engine = create_engine(url)
+    except ModuleNotFoundError as err:
+        raise ConfigError(_missing_driver(url, err)) from err
     if engine.dialect.name == "sqlite":
         event.listen(engine, "connect", _sqlite_foreign_keys)
     event.listen(engine, "before_execute", _refuse_append_only_changes)
     return engine
+
+
+# The store databases whose driver is an extra of the package, not part of it.
+_EXTRAS = {"postgresql": "postgresql"}
+
+
+def _missing_driver(url: str, err: ModuleNotFoundError) -> str:
+    # Never the URL itself: it can hold the store's password.
+    database = make_url(url).get_backend_name()
+    extra = _EXTRAS.get(database)
+    if extra is None:
+        return f"the store's {database} driver is not installed ({err.name})"
+    return (
+        f"a {database} store needs a driver that is not installed ({err.name}); "
+        f'install it with: uv tool install "probeowl[{extra}]"'
+    )
+
+
+_WHERE = "$PROBEOWL_STORE_URL or --url"
+_LOGIN_REFUSED = re.compile(
+    r"authentication failed|access denied|login failed|logon denied|ORA-01017", re.IGNORECASE
+)
+_NOT_REACHED = re.compile(
+    r"refused|can't connect|cannot connect|could not connect|connection to server|timed out|"
+    r"timeout expired|login timeout|no listener|could not translate host|getaddrinfo|"
+    r"name or service not known|DPY-6005|ORA-12541|ORA-12170",
+    re.IGNORECASE,
+)
+
+
+def store_failure(err: DBAPIError) -> str | None:
+    """The one line for a store that is down or refuses the login; None for any other error.
+
+    A fixed line, never the driver's text or the URL: they can name the host, the login and
+    the password. Only these two are recognised, so a fault in ProbeOwl's own SQL still shows.
+    """
+    text = str(err.orig)
+    if _LOGIN_REFUSED.search(text):
+        return f"the store refused the login; check the login and password in {_WHERE}"
+    if _NOT_REACHED.search(text):
+        return (
+            "the store could not be reached: the connection was refused or timed out; "
+            f"check its database is up, and the host and port in {_WHERE}"
+        )
+    return None
 
 
 def _sqlite_foreign_keys(dbapi_connection: Any, connection_record: Any) -> None:

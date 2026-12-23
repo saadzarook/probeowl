@@ -85,7 +85,27 @@ def suggest(
     status = next((c for c, roles in columns.items() if ColumnRole.STATUS in roles), None)
     external = [c for c, roles in columns.items() if ColumnRole.EXTERNAL_KEY in roles]
     label, reasons = _label(table, time, status, external)
-    return LabelSuggestion(label=label, reasons=reasons, columns=columns, links=links)
+    return LabelSuggestion(
+        label=label,
+        reasons=reasons,
+        columns=_confirmable(columns),
+        links=links,
+        other_system_keys=external,
+    )
+
+
+def _confirmable(columns: dict[str, list[ColumnRole]]) -> dict[str, list[ColumnRole]]:
+    """The roles without external key: what is left can be confirmed as suggested.
+
+    The catalog requires where an external key points, and an import cannot say which system
+    another system's key belongs to. The label and its reason still name the column (#208).
+    """
+    kept: dict[str, list[ColumnRole]] = {}
+    for column, roles in columns.items():
+        rest: list[ColumnRole] = [role for role in roles if role != ColumnRole.EXTERNAL_KEY]
+        if rest:
+            kept[column] = rest
+    return kept
 
 
 def _links(

@@ -13,6 +13,8 @@ interface RestLookupFormProps {
   connectors: string[];
   /** The catalog's links from the selected location to a REST connector. */
   links: RestLink[];
+  /** The selected location's columns that look like a key of a REST API, with nothing saying which. */
+  looksLike: string[];
   onAdd: (added: DraftLocation, keyField: string) => void;
 }
 
@@ -21,14 +23,17 @@ interface RestLookupFormProps {
  * the last segment. Typing sends nothing: the location is added only with its button, and its first
  * lookup waits for Check sample.
  */
-export function RestLookupForm({ from, rootKey, locations, connectors, links, onAdd }: RestLookupFormProps) {
-  const fields = from.columns.filter((c) => c.selected).map((c) => c.field);
+export function RestLookupForm({ from, rootKey, locations, connectors, links, looksLike, onAdd }: RestLookupFormProps) {
+  // A column that looks like a key is offered as the key once chosen, exposed or not: adding the lookup exposes it.
+  const [asked, setAsked] = useState<string>();
+  const fields = from.columns.filter((c) => c.selected || c.column === asked).map((c) => c.field);
   const [connector, setConnector] = useState("");
   const [field, setField] = useState("");
   const [path, setPath] = useState("");
   const [touched, setTouched] = useState(false);
   const problem = restPathProblem(path);
-  const chosenConnector = connector || connectors[0] || "";
+  // After "choose which", no connector is chosen for the person.
+  const chosenConnector = connector || (asked === undefined ? (connectors[0] ?? "") : "");
   const chosenField = fields.includes(field) ? field : (fields[0] ?? "");
   const id = (part: string) => `rest-${from.name}-${part}`;
 
@@ -39,8 +44,15 @@ export function RestLookupForm({ from, rootKey, locations, connectors, links, on
     onAdd(restLocation(chosenConnector, path, { location: from, field: chosenField }, rootKey, locations), chosenField);
     setPath("");
     setTouched(false);
+    setAsked(undefined);
+  };
+  const ask = (column: string) => {
+    setAsked(column);
+    setConnector("");
+    setField(from.columns.find((c) => c.column === column)?.field ?? "");
   };
   const prefill = (link: RestLink) => {
+    setAsked(undefined);
     setConnector(link.connector);
     setField(fields.includes(link.from.column) ? link.from.column : (from.columns.find((c) => c.column === link.from.column)?.field ?? ""));
   };
@@ -65,14 +77,32 @@ export function RestLookupForm({ from, rootKey, locations, connectors, links, on
           ))}
         </ul>
       )}
+      {looksLike.length > 0 && (
+        <ul className="wizard-suggestions" aria-label="Columns that look like a key of a REST API">
+          {looksLike.map((column) => (
+            <li key={column}>
+              <span>
+                <code>
+                  {from.name}.{column}
+                </code>{" "}
+                <span className="hint">Looks like a key of a REST API: choose which</span>
+              </span>
+              <Button variant="outline" type="button" onClick={() => ask(column)}>
+                Use {column}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="hint">
         The key goes in as the last segment, encoded, with GET only and under the connector&apos;s base URL. Nothing is sent as you type: the first
         request waits for Check sample.
       </p>
       {/* One field a row: the form sits in the side column beside the graph. */}
       <div className="grid gap-2">
-        <Field id={id("connector")} label="REST connector">
+        <Field id={id("connector")} label="REST connector" error={touched && chosenConnector === "" ? "Choose the REST API this is a key of." : undefined}>
           <Select value={chosenConnector} onChange={(e) => setConnector(e.target.value)}>
+            {chosenConnector === "" && <option value="">Choose which…</option>}
             {connectors.map((c) => (
               <option key={c} value={c}>
                 {c}

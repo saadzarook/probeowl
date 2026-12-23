@@ -17,6 +17,7 @@ STAGE="$(cd "$STAGE" && pwd)"
   mkdocs build --strict --clean -d "$STAGE/guide")
 cp "$REPO/site/index.html" "$STAGE/index.html"
 cp -r "$REPO/site/fonts" "$STAGE/fonts"
+cp -r "$REPO/site/images" "$STAGE/images"  # the landing page's screenshots
 touch "$STAGE/.nojekyll"  # serve the files as they are
 
 node "$REPO/dev/site/check.mjs" "$STAGE/index.html"

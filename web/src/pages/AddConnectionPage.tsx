@@ -1,4 +1,5 @@
 // Author: @SaadZarook
+import { GitHint } from "../components/GitHint";
 import { Button, buttonClass, Field, FormGrid, Input, Select } from "../ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -240,7 +241,7 @@ export function AddConnectionPage() {
         <section className="card wizard-form" aria-labelledby="saved-step">
           <h2 id="saved-step">{saved.connector} is connected in {env?.title ?? saved.environment}</h2>
           <p role="status" className="written">
-            Written to <code>{saved.change.path}</code>. Review and commit it with git.
+            Written to <code>{saved.change.path}</code>.<GitHint />
           </p>
           {passwordState === "saving" && <p role="status">Saving the password to this machine's keychain…</p>}
           {passwordState === "saved" && <p role="status">The password is in this machine's keychain. No file or log has it.</p>}

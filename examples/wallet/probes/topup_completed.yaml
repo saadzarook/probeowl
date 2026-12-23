@@ -6,21 +6,33 @@ kind: validate
 entity: topup
 owner: payments-team
 description: A top-up was captured, confirmed by webhook and posted to the ledger once.
+# Each expectation has a title: what the rule means, for the people who read a result.
 steps:
-  - expect: record.status in ['succeeded', 'failed', 'pending']
   - expect:
-      - payment.amount == record.amount
-      - payment.currency == record.currency
-  - expect: count(webhook) >= 1
+      rule: record.status in ['succeeded', 'failed', 'pending']
+      title: The top-up has a status we know
+  - expect:
+      - rule: payment.amount == record.amount
+        title: The provider charged the top-up's amount
+      - rule: payment.currency == record.currency
+        title: The provider charged in the top-up's currency
+  - expect:
+      rule: count(webhook) >= 1
+      title: The provider's webhook arrived
   - when: record.status == 'succeeded'
     expect:
-      - count(ledger) == 2                       # exactly one double entry
-      - sum(ledger.amount where direction == 'credit')
-        == sum(ledger.amount where direction == 'debit')
+      - rule: count(ledger) == 2
+        title: The ledger has exactly one double entry
+      - rule: >-
+          sum(ledger.amount where direction == 'credit')
+          == sum(ledger.amount where direction == 'debit')
+        title: The ledger's credits equal its debits
   - when: record.status == 'failed'
     expect:
       # No money moved: a failed top-up never gets a ledger_txn_id. There is no other key
       # to find ledger rows by, so the ledger location is Blocked here, and Blocked means
       # "could not look", never "does not exist". Check the empty link itself instead.
-      - record.ledger_txn_id == null
-      - payment.status != 'captured'             # provider agrees
+      - rule: record.ledger_txn_id == null
+        title: No ledger entry was linked to a failed top-up
+      - rule: payment.status != 'captured'
+        title: The provider did not capture a failed top-up

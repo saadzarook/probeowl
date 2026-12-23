@@ -37,6 +37,16 @@ def test_sqlserver_select_is_capped_with_top_and_bound_with_qmarks() -> None:
     ]
 
 
+def test_a_lookup_that_reads_one_extra_row_names_the_cap_a_person_set() -> None:
+    # The adapter sends one more than the location's max_rows, to tell if there are more. Evidence
+    # keeps the query as sent, TOP (101) included; the guard line says 100, and why 101 was sent.
+    query = prepare(
+        "SELECT id FROM topups WHERE id = :id", {"id": "tp_91f2c7"}, SQLSERVER, 101, extra_row=True
+    )
+    assert query.sql == "SELECT TOP (101) id FROM topups WHERE id = ? OPTION (MAXDOP 1)"
+    assert query.guards[1] == "row cap 100 (one extra row is read to tell if there are more)"
+
+
 def test_oracle_select_is_capped_with_fetch_first_and_bound_by_name() -> None:
     query = prepare(
         "SELECT account, direction FROM ledger_entries WHERE txn_id = :ledger_txn_id",

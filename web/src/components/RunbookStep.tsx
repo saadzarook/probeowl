@@ -97,7 +97,7 @@ function RunRead({ run, runbook, step, result }: { run: Run; runbook: string; st
           <span className="hint"> by {result.actor}</span>
           {(result.warnings ?? []).map((warning) => <p key={warning} className="hint">{warning}</p>)}
           <ResultRows rows={result.evidence?.rows ?? []} total={result.evidence?.rows_total ?? undefined} />
-          <EvidencePanel title={titleCase(step)} location={found} />
+          <EvidencePanel title={titleCase(step)} location={found} rows={false} />
         </div>
       )}
     </div>

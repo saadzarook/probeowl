@@ -38,8 +38,11 @@ else {
   }
 }
 
-// 3. Every local file the page names exists (fonts), with the fonts' licences beside them.
+// 3. Every local file the page names exists (fonts and images), with the fonts' licences beside them.
 for (const found of html.matchAll(/url\(\s*['"]?(fonts\/[^)'"]+)/g)) {
+  if (!existsSync(join(repo, "site", found[1]))) problems.push(`missing ${found[1]}`);
+}
+for (const found of html.matchAll(/<img\b[^>]*\bsrc="(images\/[^"]+)"/g)) {
   if (!existsSync(join(repo, "site", found[1]))) problems.push(`missing ${found[1]}`);
 }
 for (const family of ["ibm-plex-sans", "ibm-plex-mono", "ibm-plex-sans-condensed"]) {
@@ -62,6 +65,10 @@ for (const width of [390, 1440]) {
     await tab.evaluate(() => document.fonts.ready);
     const loaded = await tab.evaluate(() => [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family));
     if (!loaded.some((f) => f.includes("IBM Plex Sans"))) problems.push(`${width}/${scheme}: IBM Plex Sans did not load from fonts/`);
+    // Each theme shows its own screenshot, loaded.
+    const shown = await tab.evaluate(() => [...document.images].filter((i) => i.getClientRects().length > 0).map((i) => ({ src: i.getAttribute("src"), ok: i.complete && i.naturalWidth > 0 })));
+    for (const image of shown) if (!image.ok) problems.push(`${width}/${scheme}: ${image.src} did not load`);
+    if (html.includes('class="shot-light"') && !shown.some((i) => i.src?.includes(`-${scheme}.`))) problems.push(`${width}/${scheme}: the ${scheme} screenshot is not the one shown`);
     const over = await tab.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (over > 0) problems.push(`${width}/${scheme}: the page scrolls sideways by ${over} px`);
     await context.close();

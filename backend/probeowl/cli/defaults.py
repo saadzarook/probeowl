@@ -230,12 +230,23 @@ def create_store(url: str) -> None:
         _prepare_sqlite_file(Path(parsed.database))
     engine = create_store_engine(url)
     try:
+        before, head = migrate.revisions(engine)
         migrate.upgrade(engine)
     finally:
         engine.dispose()
     # A SQLite store as its file, which a URL would show percent-encoded on Windows.
     shown = parsed.database if parsed.get_backend_name() == "sqlite" else None
     typer.echo(f"Store ready: {shown or parsed.render_as_string(hide_password=True)}")
+    if before is not None and before != head:
+        # What an upgrade changed, and what it leaves for the person to do (#214).
+        typer.echo(f"Upgraded its schema from {before} to {head}. Runs stored before are kept.")
+        typer.echo(
+            "Next: owl store mask-pii <config folder> lists stored runs holding values this "
+            "release masks; with --apply it masks them. The changelog's Upgrading section "
+            "has the rest."
+        )
+    elif before == head:
+        typer.echo(f"Already at schema {head}: nothing to upgrade.")
 
 
 def _prepare_sqlite_file(path: Path) -> None:

@@ -50,8 +50,10 @@ export const api = createClient<paths>({ baseUrl: "", headers: { "X-ProbeOwl-Req
 
 // Every answer says which configuration it came from, so a reload elsewhere reaches open screens.
 api.use({
-  onResponse({ response }) {
-    noteConfiguration(response.headers.get(CONFIGURATION_HEADER));
+  onResponse({ request, response }) {
+    // This page's own writes and its own Reload configuration reload owl serve once themselves.
+    const own = response.ok && (request.method === "PUT" || new URL(request.url).pathname === "/api/config/reload");
+    noteConfiguration(response.headers.get(CONFIGURATION_HEADER), own);
     return undefined;
   },
 });
@@ -71,7 +73,8 @@ export class ProblemError extends Error {
 export function problemError(problem: components["schemas"]["Problem"] | undefined, fallback: string): ProblemError {
   const message = problem?.detail ?? problem?.title ?? fallback;
   const errors = problem?.errors ?? [];
-  const fields = errors.map((e) => `${e.field} (${e.message})`);
+  // A request's own validation already names each field in its detail: say it once (#213).
+  const fields = errors.filter((e) => !message.includes(e.message)).map((e) => `${e.field} (${e.message})`);
   const text = fields.length > 0 ? `${message} ${fields.join("; ")}` : message;
   const byField = Object.fromEntries(errors.map((e) => [e.field, e.message]));
   if (problem?.status === 403) {
