@@ -148,6 +148,8 @@ plugins.
     - **The MCP server**, `owl mcp`, for drafting configuration with an AI assistant, or v0.2.1 if
       not ready.
   - **v0.3, phase (b).** The entity graph builder, outlined in [v0.3.md](v0.3.md).
+  - **v0.3.2, between phases.** `owl demo`: a first result in five minutes on invented data
+    bundled with the wheel, outlined in [owl-demo.md](owl-demo.md). It carries no phase.
   - **v0.4, phase (c).** Blocks, and probe by example, outlined in [v0.4.md](v0.4.md).
   - **v0.5, phase (d).** The New runbook form. Templates are on the Backlog (#223) until blocks
     have been used on real systems: they may make most templates unnecessary.

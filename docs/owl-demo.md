@@ -1,8 +1,8 @@
 # owl demo: a first result in five minutes
 
-This note is phase 0 of `owl demo` (#222): design only, no code. It is a **first draft**: the
-decisions marked **Open** wait for the maintainer, and then go in [decisions.md](decisions.md).
-It belongs to v0.4, whose own note is [v0.4.md](v0.4.md); what ProbeOwl does and why is in
+This note records phase 0 of `owl demo` (#222), which was design only, with the decisions taken on
+23 Dec 2026, which are also in [decisions.md](decisions.md). `owl demo` ships as **0.3.2**, before
+0.4's blocks, whose own note is [v0.4.md](v0.4.md). What ProbeOwl does and why is in
 [design.md](design.md).
 
 ## Why
@@ -24,8 +24,8 @@ uv tool install probeowl
 owl demo
 ```
 
-`owl demo` prints its address and what it is, as `owl serve` does. That address opens on Validate,
-with the demo's top-up probe chosen and the planted ID `tp_91f2c7` filled in. One press of
+`owl demo` prints its address and what it is, as `owl serve` does. That address opens on Validate
+in UAT, with the demo's top-up probe chosen and the planted ID `tp_91f2c7` filled in. One press of
 **Validate** gives a Failed result that explains itself: "The ledger has exactly one double
 entry", the rows, the evidence.
 
@@ -53,21 +53,28 @@ can be carried in a wheel.
 | B. Canned results: a connector that returns stored rows for known queries | No new dialect | Nothing is really read, so the demo shows a recording, and a probe the person edits returns nothing |
 | C. Docker or a hosted demo | Real servers | Not "no Docker"; a hosted demo is a service to run and secure, and ProbeOwl runs on your machine |
 
-**Open, recommended A.** B fails the moment a person changes a check, which is what 0.4 invites
-them to do.
+**Decided: A, a demo-only SQLite connector.** B fails the moment a person changes a check, which
+is what 0.4 invites them to do. Its rules:
 
-With A:
+- **It opens only the bundled demo file, read-only** (`mode=ro`), and never another path. The
+  path is not a setting: the connector has no host, database or file field to give it one.
+- **The same guards, masking and audit** as every connector, as the next section lists.
+- **Never offered in Add connection, and never accepted in a person's config.** It is not a
+  `type` in the connector schema, so a connector file that names it is refused like any unknown
+  type, and no contract changes.
+
+The file and what stands beside it:
 
 - **The file** holds the two examples' tables with their planted cases: the top-up with no ledger
   entries, the one whose ledger link is empty, and the visitor with three card issues. Every value
   is invented. It has columns marked as PII, such as `customer_email`, so masking shows.
 - **Built from the same seed** as the test databases, by a script in `dev/`, at wheel build. A
   test fails if the bundled file and the seed disagree.
-- **Read-only twice:** the file is opened read-only and immutable, and every statement still goes
-  through the statement guard.
+- **Read-only twice:** the file is opened read-only, and every statement still goes through the
+  statement guard.
 - **The two REST APIs** of the examples, the payment provider and the door controller, are the
-  fakes in `dev/fakes`, carried in the wheel and started by `owl demo` on `127.0.0.1` on ports of their own and stopped
-  with it.
+  fakes in `dev/fakes`, carried in the wheel and started by `owl demo` on `127.0.0.1` on ports of
+  their own and stopped with it.
 
 ## The same guards
 
@@ -105,23 +112,17 @@ Nothing in the demo can be taken for a probed system, and nothing real can point
   demo's.
 - **Its own port,** so it runs beside a real `owl serve`.
 - **No password and no keychain entry.**
-- **The demo connector exists only inside `owl demo`.** A connector file cannot name it: it is not
-  a `type` in the connector schema, so no contract changes and no real configuration can point a
-  connector at a local file. Add connection is switched off in the demo, with the reason shown.
+- **The demo connector exists only inside `owl demo`,** as decided above: no connector file can
+  name it. Add connection is switched off in the demo, with the reason shown.
 - **Applications named for what they are:** "Demo: Wallet" and "Demo: Card access".
 - **Reset:** `owl demo --reset` deletes the demo folder and starts again. A person's edits to the
   demo's probes are kept until then.
 
-**Open: the demo's environments.** The reason and reference, the red banner and Check sample exist
-only in Production, and a demo with UAT alone never shows them.
-
-| Option | For | Against |
-| --- | --- | --- |
-| UAT only | Nothing in the demo is called Production | The rules that matter most are not shown |
-| UAT and a Production, both on the bundled file | Shows the reason, the reference and the red banner | A screen that says Production over invented data, under a demo banner |
-
-Recommended: both, with the demo banner above Production's on every screen, because the
-Production rules are what a team lead or security reviewer comes to see.
+**Decided: UAT and Production, the Production one labelled "Production (demo)".** Both read the
+bundled file. In it the reason and the reference are asked, the red banner shows and lookups in
+the entity graph wait for Check sample, as in any Production: those rules are what a team lead or
+a security reviewer comes to see. The demo banner stands above Production's on every screen, and
+the demo opens in UAT, so the first result needs no reason.
 
 ## The way in
 
@@ -150,22 +151,28 @@ from `uv tool install` to the first result on screen, and whether that result re
 `readable_result.sh` judges it. The target is at most 10 actions; the path above is 5. The
 baseline is recorded: not possible on 0.3.0 or 0.3.1.
 
-## Plan, if the design is accepted
+## Plan
 
-Not part of 0.4's phase (c). One issue and one PR each, after the decisions:
+**0.3.2, before 0.4's phase (c).** One issue and one PR each, all on develop:
 
 | PR | What | Days |
 | --- | --- | ---: |
-| 1 | SQLite's dialect rules and their guard tests (guards; needs approval) | 2 |
-| 2 | The demo connector, the bundled file from the seed, the fakes started with it | 3 |
-| 3 | `owl demo`: its folder, port, store, banner, `--reset`; Add connection off | 2.5 |
-| 4 | The demo's two applications, held to `examples/` by a test | 1.5 |
-| 5 | The exit check, the wheel check, `dev/measure/owl_demo.sh`, the guide and landing page | 2 |
-| | **Total** | **11** |
+| 1 | #155: the wheel is the same file on any day, with its CI check (workflow; needs approval) | 1 |
+| 2 | SQLite's dialect rules and their guard tests (guards; needs approval) | 2 |
+| 3 | The demo connector: the bundled file only, read-only; the file from the seed; the fakes started with it | 3 |
+| 4 | `owl demo`: its folder, port, store, banner, `--reset`; Add connection off | 2.5 |
+| 5 | The demo's two applications, with UAT and "Production (demo)", held to `examples/` by a test | 1.5 |
+| 6 | The exit check (workflow; needs approval), the wheel check, `dev/measure/owl_demo.sh`, the guide and landing page | 2 |
+| | **Total** | **12** |
 
-## Open decisions
+## Decisions
 
-1. **The data:** a demo-only connector on SQLite (recommended), or canned results.
-2. **The environments:** UAT and a Production on the bundled file (recommended), or UAT only.
-3. **Which release:** 0.4 after phase (c), 0.4.x, or its own. It is about 11 days beside 0.4's 22.
-4. **A word for the glossary:** **demo** is not in `AGENTS.md`'s glossary.
+Taken by the maintainer on 23 Dec 2026, and recorded in [decisions.md](decisions.md):
+
+1. **The data is a demo-only SQLite connector.** It opens only the bundled demo file, read-only,
+   never another path; the same guards, masking and audit; never offered in Add connection or
+   accepted in a person's config.
+2. **UAT and Production,** the Production one labelled "Production (demo)", with the reason,
+   reference and banner as usual.
+3. **`owl demo` ships first, as 0.3.2,** before 0.4's blocks.
+4. **Demo** joins the glossary in `AGENTS.md`.
