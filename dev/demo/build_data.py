@@ -39,7 +39,9 @@ _FROM_NOW = (
 )
 _NOW = re.compile(r"SYSUTCDATETIME|SYSTIMESTAMP|SYSDATE|GETDATE|CURDATE|NOW\(\)|CURRENT_", re.I)
 # Lines for sqlcmd and SQL*Plus, not for a database.
-_CLIENT_LINE = re.compile(r"^\s*(GO|USE\b.*|IF DB_ID.*|WHENEVER\b.*|ALTER SESSION\b.*|COMMIT;|EXIT)\s*$", re.I)
+_CLIENT_LINE = re.compile(
+    r"^\s*(GO|USE\b.*|IF DB_ID.*|WHENEVER\b.*|ALTER SESSION\b.*|COMMIT;|EXIT)\s*$", re.I
+)
 
 
 def moment(unit: str, amount: int, *, date_only: bool) -> str:

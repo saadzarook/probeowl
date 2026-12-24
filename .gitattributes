@@ -1,3 +1,5 @@
 # The landing page's CSP pins its inline script by hash: its bytes must stay as committed.
 site/*.html text eol=lf
 site/fonts/*.woff2 binary
+# The demo's data file is bytes: git must not change its line endings.
+backend/probeowl/demo/demo.db binary
