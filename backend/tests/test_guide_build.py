@@ -2,6 +2,7 @@
 """The guide's offline build, as the wheel and GitHub Pages carry it: guide_build.py, hooks.py."""
 
 import importlib.util
+import subprocess
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -33,6 +34,7 @@ def test_the_build_runs_the_pinned_mkdocs_bundled_with_the_uv_that_runs_it(
 ) -> None:
     ran: list[dict[str, Any]] = []
     monkeypatch.setenv("UV", "C:/tools/uv.exe")
+    monkeypatch.setenv("SOURCE_DATE_EPOCH", "1797873620")
     monkeypatch.setattr(
         guide_build.subprocess,
         "run",
@@ -44,7 +46,59 @@ def test_the_build_runs_the_pinned_mkdocs_bundled_with_the_uv_that_runs_it(
     assert str(guide_build.GUIDE / "requirements.txt") in call["c"]
     assert call["c"][-5:] == ["build", "--strict", "--clean", "--site-dir", str(tmp_path / "out")]
     assert call["env"]["PROBEOWL_GUIDE_BUNDLED"] == "1"
+    # What MkDocs dates the sitemap with: without it, each day's build is a different wheel (#155).
+    assert call["env"]["SOURCE_DATE_EPOCH"] == "1797873620"
     assert (call["cwd"], call["check"]) == (guide_build.GUIDE, True)
+
+
+def git_answers(monkeypatch: pytest.MonkeyPatch, answer: Any) -> list[dict[str, Any]]:
+    """Stand in for git: answer is its output, or the error running it raises."""
+    asked: list[dict[str, Any]] = []
+
+    def run(command: list[str], **options: Any) -> subprocess.CompletedProcess[str]:
+        asked.append(options | {"c": command})
+        if isinstance(answer, Exception):
+            raise answer
+        return subprocess.CompletedProcess(command, 0, stdout=answer)
+
+    monkeypatch.setattr(guide_build.subprocess, "run", run)
+    return asked
+
+
+def test_the_guide_is_dated_with_the_last_commit_that_changed_it_not_the_day_it_is_built(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("SOURCE_DATE_EPOCH", raising=False)
+    asked = git_answers(monkeypatch, "1797873620\n")
+    assert guide_build.build_epoch() == "1797873620"
+    [call] = asked
+    # guide/ only: the merges to develop and to main hold the same guide at different times.
+    assert call["c"] == ["git", "log", "-1", "--format=%ct", "--", "."]
+    assert call["cwd"] == guide_build.GUIDE
+
+
+def test_a_date_given_to_the_build_is_kept(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SOURCE_DATE_EPOCH", "1700000000")
+    asked = git_answers(monkeypatch, "1797873620\n")
+    assert guide_build.build_epoch() == "1700000000"
+    assert asked == []
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        FileNotFoundError("git"),
+        subprocess.CalledProcessError(128, "git", stderr="fatal: not a git repository"),
+        "",  # a repository that does not hold guide/, such as one a source tree is unpacked in
+    ],
+    ids=["no git", "not a repository", "no commit for the guide"],
+)
+def test_without_a_commit_the_guide_gets_the_wheels_own_fixed_date(
+    monkeypatch: pytest.MonkeyPatch, answer: Any
+) -> None:
+    monkeypatch.delenv("SOURCE_DATE_EPOCH", raising=False)
+    git_answers(monkeypatch, answer)
+    assert guide_build.build_epoch() == "1580601600"  # 2020-02-02, as hatchling dates the files
 
 
 def test_without_uv_the_build_says_how_to_run_it(monkeypatch: pytest.MonkeyPatch) -> None:
