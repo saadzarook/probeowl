@@ -21,6 +21,12 @@ See docs/implementation-plan.md, Releases. -->
   it, such as Oracle's `v$session`, is read as before. On SQL Server, write `$identity` and
   `$rowguid` as the column's own name (#265).
 
+### Fixed
+
+- **The release wheel is the same file on whatever day it is built.** The guide's sitemap was
+  dated with the day of the build, so the same commit built a day later gave a wheel with another
+  sha256. It now carries the date of the last commit that changed the guide (#155).
+
 ## [0.3.1] - 2026-12-22
 
 Read the result: a patch release on 0.3.0, before 0.4. A failed result now says what failed in

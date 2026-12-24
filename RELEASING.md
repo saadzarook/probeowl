@@ -61,7 +61,11 @@ On `develop`, with everything for the release merged:
 
 From a fresh clone of `main`'s merge commit (so no stray `web/dist` or `node_modules`), with
 Node.js installed. Two builds from the same commit and the same `core.autocrlf` give the same
-file, byte for byte: on Windows, clone with `-c core.autocrlf=true`, as the release builds so far.
+file, byte for byte, on any day: on Windows, clone with `-c core.autocrlf=true`, as the release
+builds so far. The guide's sitemap carries the date of the last commit that changed `guide/`, not
+the day of the build, so clone the whole history: a shallow clone doesn't hold that commit, and
+dates the guide with the one it does hold. `dev/release/same_wheel.sh` checks it on Linux, by
+building twice with the clock moved between.
 
 ```sh
 cd backend
