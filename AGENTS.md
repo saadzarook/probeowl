@@ -71,6 +71,7 @@ Full glossary: `docs/design.md`, section Glossary.
 - **Row ceiling**: the most rows any lookup on a connector can return, set in the connector's guards (default 1,000). A location's `max_rows` can't exceed it, and the adapter enforces it at run time too.
 - **Guard**, **save checks**, **circuit breaker**, **kill switch** (global, per application or per connector), **masking**, **actor**.
 - **Plugin**: a first-party tool or integration in `plugins/<name>/`. **Capability**: what its manifest declares, and all it is given. **Manifest**: its `plugin.yaml`.
+- **Demo**: `owl demo`, the product on invented data bundled with it, in its own folder and store. Never a probed system; its connector opens only the bundled file.
 - **Store**: ProbeOwl's own database (SQLite, PostgreSQL, SQL Server, Oracle or MariaDB). Never a probed database.
 - Do not use "trace" for a probe kind. "Trace" only means a Dynatrace or OpenTelemetry trace.
 
