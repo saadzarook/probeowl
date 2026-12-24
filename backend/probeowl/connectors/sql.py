@@ -54,12 +54,19 @@ class SqlAdapter(ABC):
     plan_privilege: ClassVar[str]
     plan_denied: ClassVar[tuple[str, ...]]
     plan_trial: ClassVar[str] = "SELECT 1 AS one"
+    # Whether connecting takes the binding's password. The demo's bundled file has none.
+    needs_secret: ClassVar[bool] = True
 
     def __init__(self, binding: SqlBinding, password: str, limits: SqlLimits | None = None):
         self._binding = binding
         self._password = password
         self._limits = limits or SqlLimits()
         self._connection: Any = None
+
+    @classmethod
+    def for_binding(cls, binding: SqlBinding, password: str, limits: SqlLimits) -> "SqlAdapter":
+        """This adapter on one binding. The factory opens every adapter through this."""
+        return cls(binding, password, limits)
 
     def lookup(
         self,

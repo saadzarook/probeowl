@@ -14,7 +14,7 @@ limits, so the connection holds them itself:
 import math
 import sqlite3
 import time
-from collections.abc import Generator, Mapping
+from collections.abc import Generator, Iterable, Mapping
 from datetime import UTC, date, datetime
 from datetime import time as clock_time
 from decimal import Decimal
@@ -28,7 +28,7 @@ from probeowl.connectors.sql import LagUnknown, SqlAdapter, SqlLimits
 from probeowl.errors import ConnectorError
 from probeowl.guards.dialects import SQLITE
 from probeowl.guards.statement import GuardedQuery
-from probeowl.model.connector import SqlBinding
+from probeowl.model.connector import ConnectorGuards, SqlBinding, SqlConnector
 from probeowl.model.schema import TableSchema
 
 DEMO_FILE = Path(__file__).resolve().parent.parent / "demo" / "demo.db"
@@ -71,6 +71,12 @@ class DemoAdapter(SqlAdapter):
     lag_denied = ()
     plan_privilege = "nothing: a file has no logins"
     plan_denied = ()
+    needs_secret = False
+
+    @classmethod
+    def for_binding(cls, binding: SqlBinding, password: str, limits: SqlLimits) -> "DemoAdapter":
+        """The bundled file, whatever the binding says: a binding cannot point this elsewhere."""
+        return cls(limits)
 
     def __init__(self, limits: SqlLimits | None = None):
         super().__init__(_NO_BINDING, "", limits)
@@ -179,6 +185,21 @@ class DemoAdapter(SqlAdapter):
         if "unable to open" in text:
             return Failure.CONNECTION
         return Failure.REFUSED if isinstance(err, sqlite3.DatabaseError) else Failure.UNKNOWN
+
+
+def demo_connector(name: str, environments: Iterable[str]) -> SqlConnector:
+    """A demo connector, bound in each environment to the one bundled file.
+
+    Made in code, by owl demo only. `sqlite` is no type a connector file can name, so this goes
+    around the model's validation on purpose, and nowhere else does.
+    """
+    return SqlConnector.model_construct(
+        connector=name,
+        type="sqlite",  # type: ignore[arg-type]
+        owner=None,
+        guards=ConnectorGuards(),
+        environments=dict.fromkeys(environments, _NO_BINDING),
+    )
 
 
 def explain_step(detail: str) -> PlanStep:

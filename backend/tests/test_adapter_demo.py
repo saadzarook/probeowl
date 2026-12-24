@@ -6,11 +6,19 @@ import sqlite3
 import time
 from collections.abc import Iterator
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
 from probeowl.connectors import demo
-from probeowl.connectors.demo import DEMO_FILE, MAX_LENGTH, DemoAdapter, explain_step
+from probeowl.connectors.demo import (
+    DEMO_FILE,
+    MAX_LENGTH,
+    DemoAdapter,
+    demo_connector,
+    explain_step,
+)
+from probeowl.connectors.factory import configured_guards, open_connector
 from probeowl.connectors.plan import Access
 from probeowl.connectors.sql import SqlLimits
 from probeowl.errors import ConnectorError, GuardViolation
@@ -77,10 +85,33 @@ def test_the_adapter_takes_no_path_host_or_database() -> None:
     assert DEMO_FILE.parent.parent.name == "probeowl"
 
 
+def test_a_binding_cannot_point_it_at_another_file(tmp_path: Path) -> None:
+    # Whatever a binding is made to say, the factory opens the bundled file, and asks no secret.
+    other = tmp_path / "other.db"
+    sqlite3.connect(other).close()
+    connector = demo_connector("wallet_db", ["uat", "prod"])
+    pointed = connector.environments["uat"].model_copy(
+        update={"host": str(other), "database": str(other)}
+    )
+    connector.environments["uat"] = pointed
+
+    def no_secret(reference: str) -> str:
+        raise AssertionError("the demo's connector has no secret to read")
+
+    opened = open_connector(connector, "uat", no_secret)
+    assert isinstance(opened, DemoAdapter)
+    try:
+        assert opened.lookup("SELECT code FROM currencies", {}, 5).rows == [{"code": "USD"}]
+    finally:
+        opened.close()
+    assert open_connector(connector, "dev", no_secret) is None  # no binding: Not configured
+    assert "authorizer: reads only" in configured_guards(connector, "prod")
+
+
 def test_a_missing_file_is_a_connector_error_and_no_file_is_created(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: pytest.TempPathFactory, adapter: DemoAdapter
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, adapter: DemoAdapter
 ) -> None:
-    missing = tmp_path / "gone" / "demo.db"  # type: ignore[operator]
+    missing = tmp_path / "gone" / "demo.db"
     missing.parent.mkdir()
     monkeypatch.setattr(demo, "DEMO_FILE", missing)
     with pytest.raises(ConnectorError, match="could not be made"):
