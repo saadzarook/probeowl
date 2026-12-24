@@ -6,13 +6,14 @@ from pathlib import Path
 import pytest
 
 from probeowl.errors import GuardViolation
-from probeowl.guards.dialects import MARIADB, ORACLE, SQLSERVER, DialectRules
+from probeowl.guards.dialects import MARIADB, ORACLE, SQLITE, SQLSERVER, DialectRules
 from probeowl.guards.statement import prepare
 from probeowl.model import Entity, SqlConnector
 from probeowl.model.load import load_file
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
-BY_NAME = {rules.name: rules for rules in (SQLSERVER, ORACLE, MARIADB)}
+EVERY_DIALECT = [SQLSERVER, ORACLE, MARIADB, SQLITE]
+BY_NAME = {rules.name: rules for rules in EVERY_DIALECT}
 
 
 def refused(dialect: str, sql: str, match: str = "") -> None:
@@ -238,7 +239,7 @@ def test_an_opener_inside_a_string_or_a_name_is_text(sql: str) -> None:
     assert prepare(sql, {"id": 1}, ORACLE, 5).sql.startswith(sql.split(" WHERE")[0])
 
 
-@pytest.mark.parametrize("rules", [SQLSERVER, ORACLE, MARIADB], ids=lambda r: r.name)
+@pytest.mark.parametrize("rules", EVERY_DIALECT, ids=lambda r: r.name)
 def test_a_trailing_semicolon_is_refused_rather_than_dropped(rules: DialectRules) -> None:
     with pytest.raises(GuardViolation, match="without a semicolon"):
         prepare("SELECT a FROM t WHERE id = :id;", {"id": 1}, rules, 5)
@@ -423,7 +424,7 @@ HOSTILE_IDS = [
 ]
 
 
-@pytest.mark.parametrize("rules", [SQLSERVER, ORACLE, MARIADB], ids=lambda r: r.name)
+@pytest.mark.parametrize("rules", EVERY_DIALECT, ids=lambda r: r.name)
 @pytest.mark.parametrize("hostile", HOSTILE_IDS, ids=range(len(HOSTILE_IDS)))
 def test_an_id_is_always_a_bound_value_never_sql(rules: DialectRules, hostile: str) -> None:
     sql = "SELECT id, status FROM topups WHERE id = :id"
@@ -562,6 +563,16 @@ FORBIDDEN_EXAMPLES = {
         "BENCHMARK()": "SELECT BENCHMARK(1, 1)",
         "LOAD_FILE()": "SELECT LOAD_FILE('x')",
     },
+    "sqlite": {
+        "ATTACH": "ATTACH DATABASE 'other.db' AS other",
+        "PRAGMA": "PRAGMA writable_schema = 1",
+        "other databases (main., temp.)": "SELECT id FROM temp.t",
+        "load_extension()": "SELECT load_extension('x')",
+        "readfile()": "SELECT readfile('/etc/passwd')",
+        "writefile()": "SELECT writefile('x', 'y')",
+        "zeroblob()": "SELECT zeroblob(1000000000)",
+        "randomblob()": "SELECT hex(randomblob(1000000000))",
+    },
 }
 
 
@@ -600,3 +611,102 @@ def test_temp_tables_are_refused(sql: str) -> None:
 def test_a_cte_is_not_mistaken_for_a_temp_table() -> None:
     query = prepare("WITH t AS (SELECT id FROM orders) SELECT id FROM t", {}, SQLSERVER, 10)
     assert "orders" in query.sql
+
+
+# --- SQLite, which only the demo reads (docs/owl-demo.md) -----------------------------------
+
+
+def test_sqlite_select_is_capped_with_limit_and_bound_by_name() -> None:
+    query = prepare(
+        "SELECT id, status FROM topups WHERE id = :id AND note LIKE '%x%' -- why",
+        {"id": "tp_91f2c7", "unused": 1},
+        SQLITE,
+        101,
+    )
+    # The cap goes before the trailing comment, which would otherwise swallow it.
+    assert query.sql == (
+        "SELECT id, status FROM topups WHERE id = :id AND note LIKE '%x%' LIMIT 101 -- why"
+    )
+    assert query.parameters == {"id": "tp_91f2c7"}
+    assert query.guards[1] == "row cap 101 (LIMIT)"
+
+
+@pytest.mark.parametrize(
+    ("sql", "reason"),
+    [
+        # Another file, or the settings of this one.
+        ("ATTACH DATABASE '/tmp/x.db' AS other", "only a SELECT may run; found ATTACH"),
+        ("DETACH DATABASE main", "only a SELECT may run"),
+        ("SELECT 1 FROM topups; ATTACH DATABASE 'x' AS o", "only a single statement may run"),
+        ("PRAGMA table_info(topups)", "only a SELECT may run; found PRAGMA"),
+        ("PRAGMA query_only = 0", "only a SELECT may run; found PRAGMA"),
+        ("VACUUM INTO '/tmp/copy.db'", "only a SELECT may run"),
+        # Writes, in the forms SQLite has of its own.
+        ("REPLACE INTO topups VALUES (1)", "only a SELECT may run"),
+        ("INSERT OR REPLACE INTO topups VALUES (1)", "only a SELECT may run; found INSERT"),
+        ("CREATE TEMP TABLE x AS SELECT 1", "only a SELECT may run; found CREATE"),
+        ("CREATE VIRTUAL TABLE x USING fts5(a)", "only a SELECT may run; found CREATE"),
+        ("WITH x AS (DELETE FROM topups RETURNING *) SELECT * FROM x", "a data change"),
+        ("SAVEPOINT x", "only a SELECT may run"),
+        ("EXPLAIN QUERY PLAN SELECT 1", "only a SELECT may run"),
+        # Any database by name: the file is read as itself, never as main., temp. or another.
+        ("SELECT id FROM main.topups", "names database main"),
+        ('SELECT id FROM "main"."topups"', "names database main"),
+        ("SELECT id FROM [main].[topups]", "names database main"),
+        ("SELECT id FROM temp.sqlite_master", "names database temp"),
+        ("SELECT t.id FROM topups t JOIN other.t2 o ON o.id = t.id", "names database other"),
+        # Extensions, files and memory, however the call is written or wherever it hides.
+        ("SELECT load_extension('x', 'entry')", r"LOAD_EXTENSION\(\) is not allowed"),
+        ("SELECT LOAD_EXTENSION ('x')", r"LOAD_EXTENSION\(\) is not allowed"),
+        ("SELECT \"load_extension\"('x')", r"LOAD_EXTENSION\(\) is not allowed"),
+        ("SELECT (SELECT load_extension('x'))", r"LOAD_EXTENSION\(\) is not allowed"),
+        ("SELECT fts3_tokenizer('x')", r"FTS3_TOKENIZER\(\) is not allowed"),
+        ("SELECT id FROM topups WHERE id IN (SELECT readfile('x'))", r"READFILE\(\) is not"),
+        ("SELECT edit('x')", r"EDIT\(\) is not allowed"),
+        ("SELECT replace(hex(zeroblob(10)), '0', 'aaaaaaaa')", r"ZEROBLOB\(\) is not allowed"),
+        ("SELECT 1 FROM topups ORDER BY randomblob(100000000)", r"RANDOMBLOB\(\) is not"),
+        # The row cap cannot be raised, removed or made a value.
+        ("SELECT id FROM topups LIMIT 5000", "above the row cap"),
+        ("SELECT id FROM topups LIMIT 2, 5000", "above the row cap"),
+        ("SELECT id FROM topups LIMIT -1", "a row limit must be a number"),
+        ("SELECT id FROM topups LIMIT :n", "a row limit must be a number"),
+        ("SELECT id FROM topups UNION SELECT id FROM topups", "cannot be capped"),
+        # SQLite's other ways to write a parameter.
+        ("SELECT id FROM topups WHERE id = ?", "use named parameters"),
+        ("SELECT id FROM topups WHERE id = ?1", "could not be parsed"),
+        ("SELECT id FROM topups WHERE id = @id", "use :name parameters"),
+    ],
+)
+def test_sqlite_attacks_are_refused(sql: str, reason: str) -> None:
+    refused("sqlite", sql, reason)
+
+
+def test_sqlite_reads_its_own_schema_which_is_only_the_bundled_files() -> None:
+    assert prepare("SELECT name FROM sqlite_master", {}, SQLITE, 5).sql.endswith("LIMIT 5")
+    assert prepare("SELECT name FROM pragma_table_info('topups')", {}, SQLITE, 5).sql
+
+
+# --- $name is no parameter here ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize("rules", EVERY_DIALECT, ids=lambda r: r.name)
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT id FROM topups WHERE id = $id",
+        "SELECT id FROM topups WHERE id = $1",
+        "SELECT id FROM topups WHERE id = :id AND status = $status",
+        "SELECT id FROM topups WHERE id IN (SELECT id FROM t WHERE a = $a)",
+    ],
+)
+def test_a_dollar_parameter_is_refused_with_a_fixed_reason(rules: DialectRules, sql: str) -> None:
+    # sqlglot reads $id as a column's name, so nothing would be bound; SQLite reads a parameter.
+    with pytest.raises(GuardViolation) as refusal:
+        prepare(sql, {"id": "tp_91f2c7"}, rules, 5)
+    assert str(refusal.value) == "use named parameters (:name), not $name"
+
+
+@pytest.mark.parametrize("rules", EVERY_DIALECT, ids=lambda r: r.name)
+def test_a_dollar_inside_a_name_or_a_string_is_not_a_parameter(rules: DialectRules) -> None:
+    sql = "SELECT sid, 'cost in $us' AS note FROM v$session WHERE sid = :id"
+    assert "v$session" in prepare(sql, {"id": 1}, rules, 5).sql

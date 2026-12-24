@@ -92,4 +92,30 @@ MARIADB = DialectRules(
     ),
 )
 
-RULES_BY_CONNECTOR_TYPE = {rules.name: rules for rules in (SQLSERVER, ORACLE, MARIADB)}
+SQLITE = DialectRules(
+    name="sqlite",
+    sqlglot_dialect="sqlite",
+    param_style="named",  # the standard library's sqlite3
+    row_cap="LIMIT",
+    # main.t, temp.t or an attached database's t. The demo's binding allows none, so every
+    # table is named plainly and is the bundled file's.
+    database_part="db",
+    # Extensions and files, and the two functions whose only use in a probe is to fill memory.
+    forbidden_functions=frozenset(
+        {"LOAD_EXTENSION", "FTS3_TOKENIZER", "READFILE", "WRITEFILE", "EDIT"}
+        | {"ZEROBLOB", "RANDOMBLOB"}
+    ),
+    forbidden_shown=(
+        "ATTACH",
+        "PRAGMA",
+        "other databases (main., temp.)",
+        "load_extension()",
+        "readfile()",
+        "writefile()",
+        "zeroblob()",
+        "randomblob()",
+    ),
+)
+
+# SQLite is the demo's alone (docs/owl-demo.md): no connector file can name it as a type.
+RULES_BY_CONNECTOR_TYPE = {rules.name: rules for rules in (SQLSERVER, ORACLE, MARIADB, SQLITE)}
