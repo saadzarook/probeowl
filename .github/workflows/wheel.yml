@@ -53,3 +53,9 @@ jobs:
       - name: Build, install and check the wheel
         if: steps.changed.outputs.run == 'true'
         run: bash dev/release/wheel_check.sh
+      - name: The same wheel on another day (#155)
+        # Builds twice, the second time with the clock three days ahead, and compares.
+        if: steps.changed.outputs.run == 'true'
+        run: |
+          sudo apt-get install -y --no-install-recommends faketime
+          bash dev/release/same_wheel.sh
