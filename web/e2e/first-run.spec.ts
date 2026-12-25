@@ -1,5 +1,6 @@
 // Author: @SaadZarook
 import AxeBuilder from "@axe-core/playwright";
+import { expectNoOverflow } from "./overflow";
 import { expect, test, type Page } from "@playwright/test";
 
 // First run in the browser (#36): with no applications, every screen opens the setup.
@@ -12,13 +13,23 @@ async function nameIt(page: Page, name: string, owner: string) {
   await page.getByLabel("Owning team").fill(owner);
 }
 
-test("first-run setup offers the demo first, and says why it is a command of its own (#269)", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("mock-no-applications", "1"));
-  await page.goto("/setup");
-  const offer = page.getByRole("note").filter({ hasText: "Or try the demo first" });
-  await expect(offer).toContainText("run owl demo");
-  await expect(offer).toContainText("its own folder, port and store");
-});
+for (const theme of ["light", "dark"] as const) {
+  for (const width of [1440, 390]) {
+    test(`first-run setup offers the demo first, and says why it is a command of its own (#269), ${theme} ${width}`, async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem("mock-no-applications", "1"));
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/setup");
+      const offer = page.getByRole("note").filter({ hasText: "Or try the demo first" });
+      await expect(offer).toContainText("run owl demo");
+      await expect(offer).toContainText("its own folder, port and store");
+      await expectNoOverflow(page, `first-run setup, ${theme} ${width}`);
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      const shots = process.env["SHOTS"];
+      if (shots) await page.screenshot({ path: `${shots}/first-run-demo-${theme}-${width}.png`, fullPage: true });
+    });
+  }
+}
 
 test("with no applications, every screen opens first-run setup", async ({ page }) => {
   for (const screen of ["/", "/inspect", "/validate", "/probes", "/tables", "/connectors"]) {
