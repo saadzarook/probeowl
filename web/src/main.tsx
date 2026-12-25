@@ -51,7 +51,10 @@ void enableMocking()
       <StrictMode>
         {gallery ?? (
           <QueryClientProvider client={queryClient}>
-            <BrowserRouter>
+            {/* React Router 7 makes each navigation a React transition unless told not to. A
+                control whose state is in the address, such as Show draft runs, would then
+                show its old state for a moment after a click. As in version 6: at once. */}
+            <BrowserRouter useTransitions={false}>
               <App />
             </BrowserRouter>
           </QueryClientProvider>

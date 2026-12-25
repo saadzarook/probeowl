@@ -23,6 +23,9 @@ See docs/implementation-plan.md, Releases. -->
 
 ### Changed
 
+- **The web app is on React Router 7** (7.18.8, from 6.30.6, the last release of 6). Nothing
+  changes on screen. A very long address made of slashes no longer holds the page for seconds
+  while its route is matched (#275).
 - **A query that writes a parameter as `$name` is refused,** with "use named parameters (:name),
   not $name". Before, the guard took `$name` for a column and bound nothing. A name with `$` inside
   it, such as Oracle's `v$session`, is read as before. On SQL Server, write `$identity` and
