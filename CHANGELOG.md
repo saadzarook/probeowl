@@ -14,42 +14,59 @@ v0.4 phase (c) blocks and probe by example, v0.5 phase (d) New runbook. Template
 Backlog (#223).
 See docs/implementation-plan.md, Releases. -->
 
+## [0.3.2] - 2026-12-25
+
+owl demo: try ProbeOwl in minutes, with no setup. `uv tool install probeowl`, then `owl demo`,
+shows ProbeOwl on invented data it carries: no database, no password, no clone and no Docker.
+From install to a first result is 5 actions, where before it could not be done without test
+databases of your own (`dev/measure/results/v0.3.2.md`).
+
+### Upgrading from 0.3.1
+
+- **Nothing to run.** This release has no store migration, and `owl check` reads every file as
+  0.3.1 did.
+- **A query that writes a parameter as `$name` is now refused** when its probe or runbook is
+  saved or run. Write it as `:name`.
+
 ### Added
 
-- **The demo's connector and its data,** for `owl demo`, which comes next. The wheel carries one
-  SQLite file of invented data, built from the seed of the test databases, and the two fake APIs
-  of the examples. The connector opens that file and no other, read-only; no connector file can
-  name it (#266).
-- **`owl demo`: the command.** It makes its own folder (`~/.probeowl/demo`) with its own config
-  folder, store and log, starts the two fake APIs on `127.0.0.1`, and serves on port 7879, so it
-  runs beside `owl serve` and never reads or changes what `owl serve` uses. It saves no password
-  and never asks the keychain. Every screen says "Demo: invented data bundled with ProbeOwl.
+- **`owl demo`.** It serves two applications, "Demo: Wallet" and "Demo: Card access", on
+  <http://127.0.0.1:7879>. They are the two examples' entities, probes, runbook and planted
+  faults, built from `examples/` so the two cannot drift, each with UAT and "Production (demo)".
+  The address opens on Validate in UAT with the planted top-up `tp_91f2c7` and a reason filled
+  in, so the first result is one press away, and Validate and Inspect list three things to try
+  (#267, #268).
+- **The demo is clearly a demo.** Every screen says "Demo: invented data bundled with ProbeOwl.
   Nothing here is your system", above Production's banner, with what a bundled file can't show.
-  Add connection is off in the demo, on the screen and in the API, with the reason; probes can
-  still be edited. `owl demo --reset` deletes the folder and starts again. `owl serve` refuses
-  the demo's folder. (#267)
-- **The demo's two applications,** "Demo: Wallet" and "Demo: Card access": the two examples'
-  entities, probes, runbook and planted cases, built from `examples/` so the two cannot drift,
-  each with UAT and "Production (demo)". The demo's address opens on Validate in UAT with the
-  planted top-up `tp_91f2c7` and a reason filled in, so the first result is one press away, and
-  Validate and Inspect list three things to try. Amounts in the demo's data are exact decimals
-  (`500.00`), as a real system's read (#268).
-
+  It keeps its own folder (`~/.probeowl/demo`), store, log and port, so it runs beside
+  `owl serve` and never reads or changes the config folder, store or keychain that `owl serve`
+  uses. Nothing can be added to it: Add connection is off on the screen, and the API refuses a
+  new or changed connector, a new application and a saved password with one fixed reason. Its
+  probes can still be edited; `owl demo --reset` deletes the folder and starts again.
+  `owl serve` refuses the demo's folder (#267).
+- **The demo's connector and its data.** The wheel carries one SQLite file of invented data,
+  built from the seed of the test databases, and the two fake APIs of the examples. The
+  connector opens that file and no other, read-only, and no connector file can name it. Amounts
+  are exact decimals (`500.00`), as a real system's read (#266, #268).
+- **SQLite's guard rules,** for the demo's connector alone. The statement guard is the one every
+  connector has: one `SELECT`, a row cap, no other database (`main.`, `temp.`, an attached one),
+  and no `ATTACH`, `PRAGMA`, `load_extension()`, `readfile()`, `writefile()`, `zeroblob()` or
+  `randomblob()`. Under it, the connector stops a statement after its time limit, refuses a
+  value longer than 1,000,000 bytes, and allows reads only (#265, #266).
 - **The demo is where a newcomer starts.** `owl --help` names `owl demo` in its first lines, the
-  guide has a page for it with what a bundled file can't show, and first-run setup offers "Or
-  try the demo first". The wheel check now runs `owl demo` on the installed wheel to its first
-  result, and `dev/measure/owl_demo.sh` measures the path: 5 actions from install to the first
-  result, with no database (#269).
+  guide has a page for it, and first-run setup offers "Or try the demo first". The wheel check
+  runs `owl demo` on the installed wheel to its first result, and `dev/measure/owl_demo.sh`
+  measures the path (#269).
 
 ### Changed
 
-- **The web app is on React Router 7** (7.18.8, from 6.30.6, the last release of 6). Nothing
-  changes on screen. A very long address made of slashes no longer holds the page for seconds
-  while its route is matched (#275).
 - **A query that writes a parameter as `$name` is refused,** with "use named parameters (:name),
   not $name". Before, the guard took `$name` for a column and bound nothing. A name with `$` inside
   it, such as Oracle's `v$session`, is read as before. On SQL Server, write `$identity` and
   `$rowguid` as the column's own name (#265).
+- **The web app is on React Router 7** (7.18.8, from 6.30.6, the last release of 6). Nothing
+  changes on screen. A very long address made of slashes no longer holds the page for seconds
+  while its route is matched (#275).
 
 ### Fixed
 
