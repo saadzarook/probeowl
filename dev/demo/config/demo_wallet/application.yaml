@@ -1,0 +1,7 @@
+# Author: @SaadZarook
+application: demo_wallet
+title: "Demo: Wallet"
+owner: payments-team
+environments:
+  prod: { title: Production (demo), production: true }
+  uat: { title: UAT }

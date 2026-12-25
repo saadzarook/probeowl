@@ -10,6 +10,8 @@ import { expectNoOverflow } from "./overflow";
 const SHOTS = process.env["SHOTS"];
 const SCREENS = ["/inspect", "/validate", "/probes", "/knowledge-base", "/tables", "/connectors", "/runs", "/audit", "/tools/compare-files"];
 const banner = (page: Page) => page.locator(".demo-banner");
+const notShown = (page: Page) => banner(page).locator("details");
+const tries = (page: Page) => banner(page).locator(".demo-tries");
 const OFF = "The demo reads only the data bundled with ProbeOwl, so nothing can be added to it.";
 
 async function asDemo(page: Page) {
@@ -30,14 +32,75 @@ test("the demo banner is on every screen, with what the demo can't show", async 
   }
   await page.goto("/validate");
   const more = banner(page).getByText("What the demo can’t show");
-  await expect(banner(page).getByRole("listitem")).toHaveCount(0);
+  await expect(notShown(page).getByRole("listitem")).toHaveCount(0);
   // By keyboard, as a person without a mouse opens it.
   await more.focus();
   await page.keyboard.press("Enter");
-  await expect(banner(page).getByRole("listitem")).toHaveCount(5);
+  await expect(notShown(page).getByRole("listitem")).toHaveCount(5);
   for (const word of ["read-only login", "replica", "Lock timeouts", "TLS", "statement timeout"]) {
-    await expect(banner(page).getByRole("list")).toContainText(word);
+    await expect(notShown(page).getByRole("list")).toContainText(word);
   }
+});
+
+test("the demo's address opens on Validate with the planted top-up filled in, and nothing has run (#268)", async ({ page }) => {
+  await asDemo(page);
+  // The mocks have no demo application to choose, so the test opens theirs in UAT, as the demo does its own.
+  await page.addInitScript(() => localStorage.setItem("probeowl.selection", JSON.stringify({ application: "wallet", environment: "uat" })));
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/validate\?entity=topup&probe=topup_completed&value=tp_91f2c7$/);
+  await expect(page.getByLabel("Any ID")).toHaveValue("tp_91f2c7");
+  await expect(page.getByLabel("Probe", { exact: true })).toHaveValue("topup_completed");
+  // One press is the person's: the reason is filled in, and the page starts no run by itself.
+  await expect(page.getByLabel("Reason")).toHaveValue("proactive_check");
+  await expect(page.getByRole("button", { name: "Validate" })).toBeEnabled();
+  await expect(page.getByText(/^(Failed|Passed)$/)).toHaveCount(0);
+
+  // The same address typed or bookmarked carries no reason: only the demo's start does.
+  await page.goto("/runs");
+  await page.goto("/validate?entity=topup&probe=topup_completed&value=tp_91f2c7");
+  await expect(page.getByLabel("Any ID")).toHaveValue("tp_91f2c7");
+  await expect(page.getByLabel("Reason")).toHaveValue("");
+});
+
+test("in Production a try fills in no reason: the person gives it, and the reference", async ({ page }) => {
+  await asDemo(page);
+  // The mocks open in Production.
+  await page.goto("/");
+  await expect(page.getByLabel("Any ID")).toHaveValue("tp_91f2c7");
+  await expect(page.locator(".prod-banner")).toBeVisible();
+  await expect(page.getByLabel("Reason")).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Validate" })).toBeDisabled();
+});
+
+test("outside the demo, ProbeOwl's address opens Inspect as before", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/inspect$/);
+  await page.goto("/validate");
+  await expect(page.getByText("Three things to try")).toHaveCount(0);
+});
+
+test("three things to try are listed on Validate and Inspect, and each opens filled in (#268)", async ({ page }) => {
+  await asDemo(page);
+  await page.goto("/validate");
+  await expect(tries(page)).toContainText("Three things to try, each a fault planted in the data:");
+  await expect(tries(page).getByRole("link")).toHaveText(["Validate top-up tp_91f2c7", "Validate top-up tp_93b001", "Inspect visitor VP00012931"]);
+
+  // From Validate to Validate: the form takes the new ID, though the screen is the same.
+  await tries(page).getByRole("link", { name: "Validate top-up tp_93b001" }).click();
+  await expect(page).toHaveURL(/\/validate\?.*value=tp_93b001$/);
+  await expect(page.getByLabel("Any ID")).toHaveValue("tp_93b001");
+
+  // By keyboard.
+  const cards = tries(page).getByRole("link", { name: "Inspect visitor VP00012931" });
+  await cards.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/inspect\?value=VP00012931$/);
+  await expect(tries(page).getByRole("listitem")).toHaveCount(3);
+
+  // Not on the other screens: the banner there stays one line.
+  await page.goto("/runs");
+  await expect(banner(page)).toBeVisible();
+  await expect(tries(page)).toHaveCount(0);
 });
 
 test("the demo banner stands above Production's, and is not red", async ({ page }) => {
@@ -93,7 +156,8 @@ for (const theme of ["light", "dark"] as const) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/validate");
       await banner(page).getByText("What the demo can’t show").click();
-      await expect(banner(page).getByRole("listitem")).toHaveCount(5);
+      await expect(notShown(page).getByRole("listitem")).toHaveCount(5);
+      await expect(tries(page).getByRole("listitem")).toHaveCount(3);
       await expectNoOverflow(page, `the demo banner, ${theme} ${width}`);
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/demo-banner-${theme}-${width}.png`, fullPage: true });

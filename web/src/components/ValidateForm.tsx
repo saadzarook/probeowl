@@ -1,4 +1,5 @@
 // Author: @SaadZarook
+import { useReason } from "../demoTries";
 import { useMutation } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
@@ -36,7 +37,6 @@ export function ValidateForm({ onStarted }: ValidateFormProps) {
   // "" lets the server place the value: by pattern, or by trying each identifier in turn.
   const [chosen, setChosen] = useState("");
   const identifiers = Object.keys(entities.data?.find((e) => e.entity === entity)?.identifiers ?? {});
-  const [reason, setReason] = useState<Reason | "">("");
   const [reference, setReference] = useState("");
   const [customerReference, setCustomerReference] = useState("");
   const [notes, setNotes] = useState("");
@@ -45,6 +45,7 @@ export function ValidateForm({ onStarted }: ValidateFormProps) {
   const failed = splitError(start.error, "value");
 
   const production = environment?.production === true;
+  const [reason, setReason] = useReason(production);
   const ready =
     application !== undefined &&
     environment !== undefined &&

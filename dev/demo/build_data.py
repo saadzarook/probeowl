@@ -12,6 +12,10 @@ The seeds date their rows from the moment of seeding ("three hours ago"). A file
 cannot: it would age, and the same commit would build another wheel each day (#155). So times
 count from ANCHOR instead, and what the seed puts in the future goes ten years on, so that the
 card that is valid in the seed stays valid in the demo.
+
+SQLite has no decimal type: a decimal(12,2) column would keep 500.00 as the float 500.0. So a
+column with decimal places is kept as text with exactly those places ('500.00'), which reads as
+a real system's amount does and compares exactly; one with none is an integer.
 """
 
 import logging
@@ -19,6 +23,7 @@ import re
 import sqlite3
 import sys
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import sqlglot
@@ -29,6 +34,10 @@ SEED = REPO / "dev" / "seed"
 OUT = REPO / "backend" / "probeowl" / "demo" / "demo.db"
 ANCHOR = datetime(2026, 12, 1, 12, 0, 0, tzinfo=UTC)
 STAYS_AHEAD = timedelta(days=3653)  # ten years
+
+# The one index the seeds do not have. SQL Server's plan for the runbook's outbox query passes
+# the plan check on its estimate; SQLite's is a scan of the table, which the check refuses.
+DEMO_INDEXES = ("CREATE INDEX ix_outbox_events_aggregate ON outbox_events (aggregate_id)",)
 
 _UNITS = {"MINUTE": "minutes", "HOUR": "hours", "DAY": "days"}
 # The three ways the seeds say "from now": T-SQL, Oracle, MariaDB.
@@ -82,8 +91,38 @@ def _makes_a_table_or_index(statement: exp.Expression | None) -> bool:
     return isinstance(statement, exp.Create) and statement.kind in ("TABLE", "INDEX")
 
 
-def for_sqlite(statement: exp.Expression) -> str:
+# table -> column -> decimal places, for each column the seeds give a decimal type.
+Places = dict[str, dict[str, int]]
+
+
+def exact_decimals(statement: exp.Expression, places: Places) -> None:
+    """Make a table's decimal columns text or integer, and write its rows' amounts to match."""
+    if isinstance(statement, exp.Create) and isinstance(statement.this, exp.Schema):
+        columns = places.setdefault(statement.this.this.name.lower(), {})
+        for column in statement.this.find_all(exp.ColumnDef):
+            kind = column.kind
+            if kind is None or kind.this != exp.DataType.Type.DECIMAL:
+                continue
+            sizes = [int(size.name) for size in kind.expressions]
+            scale = sizes[1] if len(sizes) > 1 else 0
+            columns[column.name.lower()] = scale
+            column.set("kind", exp.DataType.build("TEXT" if scale else "INTEGER"))
+    elif isinstance(statement, exp.Insert) and isinstance(statement.this, exp.Schema):
+        columns = places.get(statement.this.this.name.lower(), {})
+        names = [column.name.lower() for column in statement.this.expressions]
+        for row in statement.expression.expressions:
+            for name, value in zip(names, row.expressions, strict=True):
+                scale = columns.get(name)
+                if scale and isinstance(value, exp.Literal) and value.is_number:
+                    exact = Decimal(value.name).quantize(Decimal(1).scaleb(-scale))
+                    value.replace(exp.Literal.string(str(exact)))
+    elif isinstance(statement, exp.Insert):
+        raise SystemExit(f"a seed's INSERT names no columns: {statement.sql()[:60]}")
+
+
+def for_sqlite(statement: exp.Expression, places: Places) -> str:
     """The statement as SQLite runs it: one database, so no schema name before a table."""
+    exact_decimals(statement, places)
     for table in statement.find_all(exp.Table):
         table.set("db", None)
         table.set("catalog", None)
@@ -97,6 +136,7 @@ def build(out: Path) -> None:
     """Write the demo's data file to out, replacing what is there."""
     out.parent.mkdir(parents=True, exist_ok=True)
     out.unlink(missing_ok=True)
+    places: Places = {}
     with sqlite3.connect(out) as file:
         for path, dialect in (
             (SEED / "sqlserver" / "wallet.sql", "tsql"),
@@ -104,7 +144,9 @@ def build(out: Path) -> None:
             (SEED / "mariadb" / "access.sql", "mysql"),
         ):
             for statement in statements(path, dialect):
-                file.execute(for_sqlite(statement))
+                file.execute(for_sqlite(statement, places))
+        for index in DEMO_INDEXES:
+            file.execute(index)
         file.commit()
         file.execute("VACUUM")
     file.close()

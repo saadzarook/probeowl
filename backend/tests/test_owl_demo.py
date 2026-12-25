@@ -1,7 +1,8 @@
 # Author: @SaadZarook
 """owl demo (#267): its own folder, store and port; a banner; nothing added; --reset.
 
-The demo's applications arrive with #268, so these tests give it a small one of their own.
+These tests give the demo a small application of their own; test_demo_applications.py runs the
+two it ships with.
 """
 
 import socket

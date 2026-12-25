@@ -68,11 +68,19 @@ def test_more_rows_than_the_cap_are_cut_and_counted(adapter: DemoAdapter) -> Non
     assert result.rows_total == 6
 
 
-def test_a_decimal_is_bound_as_a_number(adapter: DemoAdapter) -> None:
+def test_a_decimal_is_kept_and_bound_as_exact_text(adapter: DemoAdapter) -> None:
+    # SQLite has no decimal type: a float would read 500.0 and round what it sums.
+    found = adapter.lookup("SELECT amount FROM topups WHERE id = :id", {"id": "tp_91f2c7"}, 5)
+    assert found.rows == [{"amount": "500.00"}]
     result = adapter.lookup(
         "SELECT id FROM topups WHERE amount = :amount", {"amount": Decimal("500.00")}, 5
     )
     assert result.rows == [{"id": "tp_91f2c7"}]
+    # A whole number column takes one as a number.
+    rule = adapter.lookup(
+        "SELECT TXN_TYPE FROM FEE_RULES WHERE RULE_ID = :id", {"id": Decimal("1")}, 5
+    )
+    assert rule.rows == [{"TXN_TYPE": "topup_card"}]
 
 
 # --- Only the bundled file --------------------------------------------------------------------

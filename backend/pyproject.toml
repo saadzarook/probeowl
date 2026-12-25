@@ -67,6 +67,8 @@ packages = ["probeowl"]
 # owl demo starts them (docs/owl-demo.md); a checkout reads ../dev/fakes instead.
 "../dev/fakes/payments.py" = "probeowl/demo/fakes/payments.py"
 "../dev/fakes/door_controller.py" = "probeowl/demo/fakes/door_controller.py"
+# The demo's two applications, built from examples/ by dev/demo/build_config.py.
+"../dev/demo/config" = "probeowl/demo/config"
 
 # A release wheel carries the web app's build (hatch_build.py); editable installs do not.
 [tool.hatch.build.targets.wheel.hooks.custom]

@@ -41,6 +41,9 @@ body {
 .demo-banner p { margin: 0; }
 .demo-banner summary { cursor: pointer; width: fit-content; text-decoration: underline; }
 .demo-banner ul { margin: 0.5rem 0; padding-left: 1.25rem; }
+.demo-tries { margin: 0.5rem 0; }
+.demo-banner ol { margin: 0.25rem 0 0; padding-left: 1.25rem; }
+.demo-banner a { color: inherit; font-weight: 600; }
 .demo-pill { background: var(--ui-teal-fg); color: var(--ui-teal-bg); border-radius: 999px; padding: 0.15rem 0.75rem; font-size: 0.875rem; font-weight: 600; }
 
 .page-header { display: flex; align-items: baseline; justify-content: space-between; margin: 1.5rem 0 1rem; }

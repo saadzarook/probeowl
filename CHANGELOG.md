@@ -27,7 +27,13 @@ See docs/implementation-plan.md, Releases. -->
   Nothing here is your system", above Production's banner, with what a bundled file can't show.
   Add connection is off in the demo, on the screen and in the API, with the reason; probes can
   still be edited. `owl demo --reset` deletes the folder and starts again. `owl serve` refuses
-  the demo's folder. The demo's two applications come next (#267).
+  the demo's folder. (#267)
+- **The demo's two applications,** "Demo: Wallet" and "Demo: Card access": the two examples'
+  entities, probes, runbook and planted cases, built from `examples/` so the two cannot drift,
+  each with UAT and "Production (demo)". The demo's address opens on Validate in UAT with the
+  planted top-up `tp_91f2c7` and a reason filled in, so the first result is one press away, and
+  Validate and Inspect list three things to try. Amounts in the demo's data are exact decimals
+  (`500.00`), as a real system's read (#268).
 
 ### Changed
 
