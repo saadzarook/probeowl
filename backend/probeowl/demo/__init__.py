@@ -38,8 +38,15 @@ def fakes_folder() -> Path:
 
 
 def bundled_config() -> Path:
-    """The demo's applications as ProbeOwl carries them, copied into the demo's folder."""
-    return Path(__file__).resolve().parent / "config"
+    """The demo's applications, copied into the demo's folder: in the wheel, or in a checkout.
+
+    A checkout keeps them under dev/demo, not here: owl serve started in backend/ with no
+    --config reads ./probeowl, and would take them for a person's applications.
+    """
+    bundled = Path(__file__).resolve().parent / "config"
+    if bundled.is_dir():
+        return bundled
+    return Path(__file__).resolve().parents[3] / "dev" / "demo" / "config"
 
 
 def connectors(application: Application) -> list[SqlConnector]:

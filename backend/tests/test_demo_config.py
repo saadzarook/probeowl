@@ -14,7 +14,7 @@ from probeowl.model.check import check_folder, load_applications
 
 BACKEND = Path(__file__).resolve().parents[1]
 EXAMPLES = BACKEND.parent / "examples"
-BUNDLED = BACKEND / "probeowl" / "demo" / "config"
+BUNDLED = BACKEND.parent / "dev" / "demo" / "config"
 PAIRS = {"wallet": "demo_wallet", "card-access": "demo_card_access"}
 
 
@@ -54,7 +54,7 @@ def test_the_bundled_folder_is_what_the_examples_build(tmp_path: Path) -> None:
     # Fails when an example changes and the demo does not.
     builder.build(tmp_path / "fresh")
     assert texts(BUNDLED) == texts(tmp_path / "fresh"), (
-        "backend/probeowl/demo/config and examples/ disagree; run: "
+        "dev/demo/config and examples/ disagree; run: "
         "cd backend && uv run python ../dev/demo/build_config.py"
     )
     assert demo.bundled_config() == BUNDLED
@@ -109,3 +109,8 @@ def test_the_bundled_folder_loads_only_with_the_demos_connectors() -> None:
     files = sorted(p.name for p in BUNDLED.rglob("connectors/*.yaml"))
     assert files == ["checkout_api.yaml", "door_controller_api.yaml"]
     assert set(demo.SQL_CONNECTORS) == set(loaded)
+
+
+def test_a_checkout_keeps_no_config_inside_the_package() -> None:
+    # owl serve started in backend/ with no --config reads ./probeowl: nothing there is YAML.
+    assert list((BACKEND / "probeowl").rglob("*.yaml")) == []

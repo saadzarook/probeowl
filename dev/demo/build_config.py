@@ -3,10 +3,10 @@
 
     cd backend && uv run python ../dev/demo/build_config.py [out]
 
-Copies examples/wallet and examples/card-access into backend/probeowl/demo/config, which is
-committed and goes in the wheel, changing only what the demo must: each application's name and
-title, Production's label, the fake APIs' ports, and the few lines of SQL that SQLite spells
-another way. The SQL connector files are left out: the demo's are made in code, and no file can
+Copies examples/wallet and examples/card-access into dev/demo/config, which is committed and
+goes in the wheel as probeowl/demo/config, changing only what the demo must: each application's
+name and title, Production's label, the fake APIs' ports, and the few lines of SQL that SQLite
+spells another way. The SQL connector files are left out: the demo's are made in code, and no file can
 define one. backend/tests/test_demo_config.py fails when the committed folder and the examples
 disagree, so the two cannot drift.
 
@@ -27,7 +27,7 @@ from probeowl.model.runbook import sql_sha256
 
 REPO = Path(__file__).resolve().parents[2]
 EXAMPLES = REPO / "examples"
-OUT = REPO / "backend" / "probeowl" / "demo" / "config"
+OUT = REPO / "dev" / "demo" / "config"
 
 _PRODUCTION = ("prod: { title: Production,", "prod: { title: Production (demo),")
 # example folder -> (the demo's application, files left out, file -> its changes)
