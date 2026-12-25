@@ -21,7 +21,7 @@ from probeowl.connectors.failures import Failure, Unreachable
 from probeowl.connectors.lookup import ReplicaLag
 from probeowl.connectors.oracle import time_zone_shown
 from probeowl.connectors.rest import RestLimits, rest_guards
-from probeowl.connectors.sql import SqlLimits, transport
+from probeowl.connectors.sql import SqlLimits
 from probeowl.engine.locations import DEFAULT_MAX_ROWS
 from probeowl.errors import (
     ConfigError,
@@ -359,7 +359,7 @@ def _from_config(connector: SqlConnector | RestConnector, environment: str) -> d
         "row_ceiling": ceiling,
         "guards": configured_guards(connector, environment),
         "forbidden": list(adapter.rules.forbidden_shown),
-        "transport": transport(binding),
+        "transport": adapter.transport_of(binding),
         "time_zone": time_zone_shown(binding) if connector.type == "oracle" else None,
         "max_replica_lag_seconds": seconds(binding.max_replica_lag) if binding.replica else None,
     }
@@ -382,6 +382,8 @@ def _secret_state(connector: SqlConnector | RestConnector, environment: str) -> 
     reference = connector.environments[environment].secret
     if reference is None:
         return SecretState.NOT_NEEDED
+    if isinstance(connector, SqlConnector) and not sql_adapter(connector.type).needs_secret:
+        return SecretState.NOT_NEEDED  # the demo's bundled file has no login
     if keychain_entry(reference) is None:
         return SecretState.FROM_ENVIRONMENT
     try:

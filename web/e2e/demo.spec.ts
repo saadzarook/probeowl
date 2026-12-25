@@ -1,0 +1,114 @@
+// Author: @SaadZarook
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { expectNoOverflow } from "./overflow";
+
+// owl demo (#267): a banner on every screen says the data is invented, above Production's banner
+// and never in its red, and Add connection is off with the reason shown. SHOTS=<folder> saves the
+// banner and the Connectors screen at 1440 and 390, light and dark, for the PR.
+
+const SHOTS = process.env["SHOTS"];
+const SCREENS = ["/inspect", "/validate", "/probes", "/knowledge-base", "/tables", "/connectors", "/runs", "/audit", "/tools/compare-files"];
+const banner = (page: Page) => page.locator(".demo-banner");
+const OFF = "The demo reads only the data bundled with ProbeOwl, so nothing can be added to it.";
+
+async function asDemo(page: Page) {
+  await page.addInitScript(() => localStorage.setItem("mock-demo", "1"));
+}
+
+test("outside owl demo there is no demo banner, and Add connection is a link", async ({ page }) => {
+  await page.goto("/connectors");
+  await expect(page.getByRole("link", { name: "Add connection" })).toBeVisible();
+  await expect(banner(page)).toHaveCount(0);
+});
+
+test("the demo banner is on every screen, with what the demo can't show", async ({ page }) => {
+  await asDemo(page);
+  for (const screen of SCREENS) {
+    await page.goto(screen);
+    await expect(banner(page), screen).toContainText("Invented data bundled with ProbeOwl. Nothing here is your system.");
+  }
+  await page.goto("/validate");
+  const more = banner(page).getByText("What the demo can’t show");
+  await expect(banner(page).getByRole("listitem")).toHaveCount(0);
+  // By keyboard, as a person without a mouse opens it.
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(banner(page).getByRole("listitem")).toHaveCount(5);
+  for (const word of ["read-only login", "replica", "Lock timeouts", "TLS", "statement timeout"]) {
+    await expect(banner(page).getByRole("list")).toContainText(word);
+  }
+});
+
+test("the demo banner stands above Production's, and is not red", async ({ page }) => {
+  await asDemo(page);
+  await page.goto("/validate");
+  // The mocks open in Production.
+  const production = page.locator(".prod-banner");
+  await expect(production).toBeVisible();
+  const [demoBox, productionBox] = [await banner(page).boundingBox(), await production.boundingBox()];
+  expect(demoBox && productionBox && demoBox.y + demoBox.height <= productionBox.y).toBe(true);
+  const colour = (selector: string) => page.locator(selector).evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(await colour(".demo-banner")).not.toBe(await colour(".prod-banner"));
+  expect(await colour(".demo-pill")).not.toBe(await colour(".prod-pill"));
+});
+
+test("Add connection is off in the demo, with the reason, on the screen, at its address and in search", async ({ page }) => {
+  await asDemo(page);
+  await page.goto("/connectors");
+  const add = page.getByRole("button", { name: "Add connection" });
+  await expect(add).toBeDisabled();
+  await expect(add).toHaveAccessibleDescription(new RegExp(OFF.replace(/[.]/g, "\\.")));
+  await expect(page.getByRole("link", { name: "Add connection" })).toHaveCount(0);
+
+  // The address still opens, as from a bookmark: it says why, and shows no form.
+  await page.goto("/connectors/new");
+  await expect(page.getByRole("heading", { level: 1, name: "Add connection is off in the demo" })).toBeVisible();
+  await expect(page.getByRole("main")).toContainText(OFF);
+  await expect(page.getByRole("main").getByRole("textbox")).toHaveCount(0);
+  await page.getByRole("link", { name: "Back to Connectors" }).click();
+  await expect(page).toHaveURL(/\/connectors$/);
+
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog");
+  await palette.getByRole("combobox", { name: "Search" }).fill("connection");
+  await expect(palette.getByText("Searching…")).toHaveCount(0);
+  await expect(palette.getByText("Add connection")).toHaveCount(0);
+});
+
+test("outside the demo, search still offers Add connection", async ({ page }) => {
+  await page.goto("/connectors");
+  await expect(page.getByRole("button", { name: /^Search/ })).toBeVisible();
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog");
+  await palette.getByRole("combobox", { name: "Search" }).fill("connection");
+  await expect(palette.getByText("Add connection")).toBeVisible();
+});
+
+for (const theme of ["light", "dark"] as const) {
+  for (const width of [1440, 390]) {
+    test(`the demo's banner and Connectors fit and pass axe, ${theme} ${width}`, async ({ page }) => {
+      await asDemo(page);
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/validate");
+      await banner(page).getByText("What the demo can’t show").click();
+      await expect(banner(page).getByRole("listitem")).toHaveCount(5);
+      await expectNoOverflow(page, `the demo banner, ${theme} ${width}`);
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/demo-banner-${theme}-${width}.png`, fullPage: true });
+
+      await page.goto("/connectors");
+      await expect(page.getByRole("button", { name: "Add connection" })).toBeDisabled();
+      await expectNoOverflow(page, `Connectors in the demo, ${theme} ${width}`);
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/demo-connectors-${theme}-${width}.png`, fullPage: true });
+
+      await page.goto("/connectors/new");
+      await expect(page.getByRole("heading", { level: 1, name: "Add connection is off in the demo" })).toBeVisible();
+      await expectNoOverflow(page, `Add connection in the demo, ${theme} ${width}`);
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/demo-add-connection-${theme}-${width}.png`, fullPage: true });
+    });
+  }
+}

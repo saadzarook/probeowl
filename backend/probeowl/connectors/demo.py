@@ -132,7 +132,8 @@ class DemoAdapter(SqlAdapter):
             f"no value longer than {MAX_LENGTH:,} bytes",
         ]
 
-    def _transport(self) -> str:
+    @classmethod
+    def transport_of(cls, binding: SqlBinding) -> str:
         return "a file on this machine: no network"
 
     def _explain(self, query: GuardedQuery, parameter_types: Mapping[str, str]) -> list[PlanStep]:

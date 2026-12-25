@@ -23,7 +23,7 @@ from probeowl.checks.time_offsets import imported_types
 from probeowl.config_folder import Change, ConfigFolder
 from probeowl.errors import ConflictError, NotFoundError, RequestError, unknown_application
 from probeowl.guards.kill_switch import KillSwitches
-from probeowl.model.check import LoadedApplication, check_folder
+from probeowl.model.check import BuiltIn, LoadedApplication, check_folder
 from probeowl.model.entity import Entity
 from probeowl.model.load import read_yaml
 from probeowl.model.probe import Probe
@@ -84,11 +84,13 @@ class ProbeWrites:
         plans: PlanOpener = open_for_plans,
         actor_name: str | None = None,
         workspace_id: str = LOCAL_WORKSPACE,
+        built_in: BuiltIn | None = None,
     ):
         self._applications = applications
         self._store = store
         self._folder = folder
         self._plans = plans
+        self._built_in = built_in  # owl demo's connectors, which are in no file
         self._actor = Actor(kind=ActorKind.PERSON, name=actor_name or getpass.getuser())
         self._workspace = workspace_id
 
@@ -305,7 +307,7 @@ class ProbeWrites:
     def _still_loads(self) -> None:
         # The save checks look at this probe. This looks at everything, so a save can never leave
         # a folder that owl serve refuses to load at its next start.
-        findings = check_folder(self._folder.root).findings
+        findings = check_folder(self._folder.root, self._built_in).findings
         if findings:
             # In owl check's words, so the two can be read side by side.
             problems = {self._folder.relative(f.path): f.message for f in findings}

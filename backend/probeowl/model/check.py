@@ -5,7 +5,7 @@ Each application lives in a folder with an application.yaml; every other file be
 nearest application folder above it.
 """
 
-from collections.abc import Collection
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -23,6 +23,9 @@ from probeowl.model.probe import Probe
 from probeowl.model.runbook import ProbeStep, ReadQueryStep, Runbook, WriteQueryStep
 
 APPLICATION_FILE = "application.yaml"
+
+BuiltIn = Callable[[Application], Iterable[SqlConnector]]
+"""The connectors an application has from code, not from a file: owl demo's, and no others."""
 
 
 @dataclass(frozen=True)
@@ -61,6 +64,7 @@ class _App:
     connector_types: dict[str, str] = field(default_factory=dict)
     entity_documents: dict[str, Entity] = field(default_factory=dict)
     bound_in: dict[str, set[str]] = field(default_factory=dict)  # connector -> environments
+    built_in: dict[str, SqlConnector] = field(default_factory=dict)  # made in code, in no file
 
 
 @dataclass(frozen=True)
@@ -84,18 +88,21 @@ class LoadedApplication:
         return frozenset(n for n, c in self.connectors.items() if isinstance(c, RestConnector))
 
 
-def check_folder(root: Path) -> CheckReport:
-    """Check every YAML file under root."""
-    return _check(root)[0]
+def check_folder(root: Path, built_in: BuiltIn | None = None) -> CheckReport:
+    """Check every YAML file under root. built_in: as load_applications takes it."""
+    return _check(root, built_in)[0]
 
 
-def load_applications(root: Path, allow_unbound: bool = False) -> dict[str, LoadedApplication]:
+def load_applications(
+    root: Path, allow_unbound: bool = False, built_in: BuiltIn | None = None
+) -> dict[str, LoadedApplication]:
     """Load every application under root; ConfigError if its files or references are wrong.
 
     allow_unbound: accept probes enabled where a connector has no binding yet, for the command
     that adds the binding. owl serve and owl check never accept them.
+    built_in: the connectors an application has from code. Only owl demo gives any.
     """
-    report, apps = _check(root)
+    report, apps = _check(root, built_in)
     findings = [f for f in report.findings if not (allow_unbound and f.unbound)]
     if findings:
         first = findings[0]
@@ -109,7 +116,10 @@ def load_applications(root: Path, allow_unbound: bool = False) -> dict[str, Load
         loaded[app.application.application] = LoadedApplication(
             application=app.application,
             connectors={
-                d.connector: d for d in documents if isinstance(d, SqlConnector | RestConnector)
+                **app.built_in,
+                **{
+                    d.connector: d for d in documents if isinstance(d, SqlConnector | RestConnector)
+                },
             },
             entities={d.entity: d for d in documents if isinstance(d, Entity)},
             runbooks={d.runbook: d for d in documents if isinstance(d, Runbook)},
@@ -123,7 +133,7 @@ def load_applications(root: Path, allow_unbound: bool = False) -> dict[str, Load
     return loaded
 
 
-def _check(root: Path) -> tuple[CheckReport, dict[Path, _App]]:
+def _check(root: Path, built_in: BuiltIn | None = None) -> tuple[CheckReport, dict[Path, _App]]:
     if not root.is_dir():
         raise ConfigError(f"{root} is not a folder")
     report = CheckReport()
@@ -137,6 +147,13 @@ def _check(root: Path) -> tuple[CheckReport, dict[Path, _App]]:
 
     apps = _find_applications(loaded, report)
     report.applications = len(apps)
+    for found in apps.values():
+        # Before the files, so a file that names one of them is "defined twice".
+        for connector in built_in(found.application) if built_in else ():
+            found.built_in[connector.connector] = connector
+            found.connectors.add(connector.connector)
+            found.connector_types[connector.connector] = connector.type
+            found.bound_in[connector.connector] = set(connector.environments)
     for path, documents in loaded.items():
         if path.name == APPLICATION_FILE:
             continue

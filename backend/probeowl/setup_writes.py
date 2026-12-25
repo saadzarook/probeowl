@@ -28,9 +28,11 @@ from probeowl.connector_files import (
     with_bindings,
 )
 from probeowl.connector_status import ConnectorStatuses
+from probeowl.demo import NOT_IN_THE_DEMO
 from probeowl.errors import (
     ConfigError,
     ConflictError,
+    GuardViolation,
     NotFoundError,
     RequestError,
     unknown_application,
@@ -81,6 +83,7 @@ class SetupWrites:
         workspace_id: str = LOCAL_WORKSPACE,
         keychain: Callable[[], None] = check_keychain,
         attempts: AttemptLimit | None = None,
+        demo: bool = False,
     ):
         self._applications = applications
         self._store = store
@@ -92,15 +95,20 @@ class SetupWrites:
         self._workspace = workspace_id
         self._keychain = keychain
         self._attempts = attempts or AttemptLimit()
+        # owl demo: nothing is added to it, and it never touches the keychain.
+        self._demo = demo
 
     def state(self) -> SetupState:
         """How many applications are loaded, where new ones go, the store and the keychain."""
         backend = self._store.url.get_backend_name()
-        try:
-            self._keychain()
-            keychain = KeychainInfo(available=True)
-        except ConfigError as err:
-            keychain = KeychainInfo(available=False, reason=str(err))
+        if self._demo:
+            keychain = KeychainInfo(available=False, reason="the demo saves no password")
+        else:
+            try:
+                self._keychain()
+                keychain = KeychainInfo(available=True)
+            except ConfigError as err:
+                keychain = KeychainInfo(available=False, reason=str(err))
         return SetupState(
             applications=len(self._applications),
             config_folder=str(self._folder.root),
@@ -109,10 +117,13 @@ class SetupWrites:
                 created_now=self._store_created,
             ),
             keychain=keychain,
+            demo=self._demo,
         )
 
     def save_application(self, name: str, body: SaveApplication) -> Change:
         """A new application's application.yaml: without base, previewed; with it, written."""
+        if self._demo:
+            raise ConflictError(NOT_IN_THE_DEMO)
         if name in self._applications:
             raise ConflictError(f"an application named {name} is already loaded")
         document: dict[str, Any] = {
@@ -141,6 +152,8 @@ class SetupWrites:
 
     def save_connector(self, application: str, connector: str, body: SaveConnector) -> Change:
         """A new connector bound in one environment, or a binding for one not bound yet."""
+        if self._demo:
+            raise ConflictError(NOT_IN_THE_DEMO)
         app = self._loaded(application, body.environment)
         production = app.application.environments[body.environment].production
         binding = _binding(connector, body.type, body.environment, body.binding, production)
@@ -189,6 +202,9 @@ class SetupWrites:
 
     def test_draft(self, application: str, body: DraftConnection) -> ConnectionTest:
         """Connect once to a binding not saved yet, with the password given or the saved one."""
+        if self._demo:
+            # Refused before anything connects: the demo reaches its bundled data and no host.
+            raise GuardViolation(NOT_IN_THE_DEMO)
         app = self._loaded(application, body.environment)
         if body.binding is None:
             return self._test_new_password(application, app, body)

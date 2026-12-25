@@ -781,6 +781,8 @@ export const handlers = [
       config_folder: "C:/Users/you/probeowl",
       store: { dialect: "sqlite", created_now: none },
       keychain: { available: true, reason: null },
+      // owl demo's answer: opt in with localStorage "mock-demo".
+      demo: localStorage.getItem("mock-demo") !== null,
     });
   }),
 
