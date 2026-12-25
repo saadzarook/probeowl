@@ -14,6 +14,13 @@ v0.4 phase (c) blocks and probe by example, v0.5 phase (d) New runbook. Template
 Backlog (#223).
 See docs/implementation-plan.md, Releases. -->
 
+### Changed
+
+- **A query that writes a parameter as `$name` is refused,** with "use named parameters (:name),
+  not $name". Before, the guard took `$name` for a column and bound nothing. A name with `$` inside
+  it, such as Oracle's `v$session`, is read as before. On SQL Server, write `$identity` and
+  `$rowguid` as the column's own name (#265).
+
 ### Fixed
 
 - **The release wheel is the same file on whatever day it is built.** The guide's sitemap was
