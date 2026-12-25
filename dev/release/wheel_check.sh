@@ -43,14 +43,17 @@ OWL="$UV_TOOL_BIN_DIR/owl"; [ -x "$OWL.exe" ] && OWL="$OWL.exe"
 echo "== owl --version"
 "$OWL" --version || fail "owl --version"
 
-echo "== the demo's data and fake APIs are in the wheel, and nothing else of dev/fakes"
-"$PY" -I - "$WHEEL" <<'CHECK' || fail "the demo's files in the wheel"
-import sys, zipfile
+echo "== the demo's data, applications and fake APIs are in the wheel, and nothing else of dev/"
+"$PY" -I - "$WHEEL" "$REPO/dev/demo/config" <<'CHECK' || fail "the demo's files in the wheel"
+import pathlib, sys, zipfile
 names = zipfile.ZipFile(sys.argv[1]).namelist()
 demo = sorted(n for n in names if n.startswith("probeowl/demo/"))
+config = pathlib.Path(sys.argv[2])
+applications = [f"probeowl/demo/config/{p.relative_to(config).as_posix()}" for p in config.rglob("*.yaml")]
+assert len(applications) == 11, applications
 wanted = ["probeowl/demo/__init__.py", "probeowl/demo/demo.db",
           "probeowl/demo/fakes/door_controller.py", "probeowl/demo/fakes/payments.py"]
-assert demo == wanted, demo
+assert demo == sorted(wanted + applications), demo
 CHECK
 
 echo "== nothing installed reaches a file keyring"
