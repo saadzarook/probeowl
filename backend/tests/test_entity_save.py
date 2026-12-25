@@ -176,7 +176,7 @@ def test_a_save_that_would_stop_the_folder_loading_is_undone(
     report = CheckReport()
     broken = both.root / "wallet" / "x.yaml"
     report.findings.append(Finding(broken, "something no save check knows"))
-    monkeypatch.setattr("probeowl.checks.saving.check_folder", lambda root: report)
+    monkeypatch.setattr("probeowl.checks.saving.check_folder", lambda root, built_in: report)
     response = both.save_both(base)
     assert response.status_code == 422
     assert response.json()["detail"] == (

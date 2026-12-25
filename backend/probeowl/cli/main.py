@@ -3,7 +3,9 @@
 
 import getpass
 import os
+from collections.abc import Callable, Sequence
 from datetime import timedelta
+from functools import partial
 from importlib.metadata import version
 from pathlib import Path
 from typing import Annotated
@@ -14,6 +16,7 @@ from sqlalchemy import Connection, Engine
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
 
+from probeowl import demo as demo_data
 from probeowl.api.app import DEFAULT_PORT, create_app
 from probeowl.api.guide_site import find_guide
 from probeowl.api.web_app import find_web_app
@@ -26,6 +29,7 @@ from probeowl.checks.rules import (
 )
 from probeowl.checks.saving import ProbeWrites
 from probeowl.checks.time_offsets import unchecked_without_imports
+from probeowl.cli import demo as demo_setup
 from probeowl.cli import init as init_wizard
 from probeowl.cli.audit import audit
 from probeowl.cli.catalog import catalog_app
@@ -51,12 +55,13 @@ from probeowl.cli.validate import validate
 from probeowl.config_folder import ConfigFolder
 from probeowl.connector_status import ConnectorStatuses, unreadable_plans
 from probeowl.connectors.failures import show_raw_driver_errors
-from probeowl.errors import ProbeOwlError
+from probeowl.errors import ConfigError, ProbeOwlError
 from probeowl.guards.breaker import CircuitBreaker
 from probeowl.guards.kill_switch import KillSwitches
 from probeowl.model.check import LoadedApplication, check_folder, load_applications
 from probeowl.model.run import Actor, ActorKind
 from probeowl.plugins.registry import (
+    LoadedPlugin,
     default_settings_file,
     load_plugins,
     plugins_off,
@@ -195,6 +200,10 @@ def serve(
         typer.echo(f"warning: {unknown}", err=True)
     choice = choose_config_folder(config)
     folder = choice.folder
+    if demo_setup.inside_demo(folder):
+        raise ConfigError(
+            f"{folder} is owl demo's folder, which owl serve never loads; run: owl demo"
+        )
     # First run: the setup screen writes the first application in the default folder.
     created = ready_config_folder(choice)
     if choice.by_default:
@@ -209,7 +218,57 @@ def serve(
     # So every write from the browser is audited from the first one.
     warn_inline_password(url)
     store_created = ensure_default_store(url)
-    store = create_store_engine(url or default_store_url())
+    store_url = url or default_store_url()
+    _serve(
+        port, folder, applications, load_applications, store_url, store_created, origins, plugins
+    )
+
+
+@app.command()
+def demo(
+    port: Annotated[
+        int, typer.Option(min=1, max=65535, help="Port on 127.0.0.1.")
+    ] = demo_data.PORT,
+    reset: Annotated[
+        bool,
+        typer.Option(
+            "--reset", help="Delete the demo's folder first: your edits to it, and its runs."
+        ),
+    ] = False,
+) -> None:
+    """Try ProbeOwl on invented data bundled with it: no database, no password, no setup.
+
+    It keeps its own folder (~/.probeowl/demo), store and port, so it runs beside owl serve
+    and never reads or changes what owl serve uses. Open the address it prints.
+    """
+    home = demo_setup.ready(reset)
+    configure_server_log(home.log_file)
+    demo_setup.need_free(port, "the web app")
+    with demo_setup.fakes():
+        typer.echo(demo_data.BANNER)
+        typer.echo(f"Its folder: {home.root} (owl demo --reset starts it again)")
+        load = partial(load_applications, built_in=demo_data.connectors)
+        # Every plugin, as shipped: the person's own settings are owl serve's.
+        plugins = load_plugins(set())
+        _serve(port, home.config, load(home.config), load, home.store_url, False, [], plugins, True)
+
+
+def _serve(
+    port: int,
+    folder: Path,
+    applications: dict[str, LoadedApplication],
+    load: Callable[[Path], dict[str, LoadedApplication]],
+    store_url: str,
+    store_created: bool,
+    origins: list[str],
+    plugins: Sequence[LoadedPlugin],
+    demo: bool = False,
+) -> None:
+    """Serve the applications loaded from folder, with the store.
+
+    load: how the folder is read again on a reload. demo: as owl demo, on its bundled data.
+    """
+    store = create_store_engine(store_url)
     migrate.check_current(store)
     # One breaker: the Connectors screen shows the pauses runs caused.
     breaker = CircuitBreaker()
@@ -226,7 +285,8 @@ def serve(
     # The version first: the guide's install check is this line, not a separate owl --version.
     address = f"http://{HOST}:{port}"
     opened = "open this address in your browser" if build is not None else "the API only"
-    typer.echo(f"ProbeOwl {version('probeowl')} on {address} ({opened})")
+    name = "ProbeOwl demo" if demo else "ProbeOwl"
+    typer.echo(f"{name} {version('probeowl')} on {address} ({opened})")
     typer.echo("API docs at /docs, contract at /openapi.json")
     if build is None:
         typer.echo("The web app is not built here: cd web && npm run build, or npm run dev")
@@ -234,7 +294,7 @@ def serve(
     if guide is None:
         typer.echo("The guide is not built here: cd backend && uv run python guide_build.py")
     connectors = ConnectorStatuses(applications, breaker, runs.kill.reason)
-    reloader = ConfigReloader(folder, config_folder, runs)
+    reloader = ConfigReloader(folder, config_folder, runs, load)
     try:
         uvicorn.run(
             create_app(
@@ -242,7 +302,12 @@ def serve(
                 CatalogService(applications, store, folder=config_folder),
                 port=port,
                 web_origins=origins,
-                probes=ProbeWrites(applications, store, config_folder),
+                probes=ProbeWrites(
+                    applications,
+                    store,
+                    config_folder,
+                    built_in=demo_data.connectors if demo else None,
+                ),
                 connectors=connectors,
                 plugins=plugins,
                 web_app=True,
@@ -250,9 +315,16 @@ def serve(
                 guide_build=guide,
                 reloader=reloader,
                 setup=SetupWrites(
-                    applications, store, config_folder, reloader, connectors, store_created
+                    applications,
+                    store,
+                    config_folder,
+                    reloader,
+                    connectors,
+                    store_created,
+                    demo=demo,
                 ),
-                secrets=SecretWrites(applications, store),
+                # The demo saves no password: nothing in it has one.
+                secrets=None if demo else SecretWrites(applications, store),
             ),
             host=HOST,
             port=port,

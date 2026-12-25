@@ -9,6 +9,7 @@ import { useReloadConfiguration } from "../api/useReloadConfiguration";
 import { reloadSummary } from "../reload";
 import { environmentFor, guideMatches, readRecent, rememberRecent, resultPath, withValue, type GuidePage } from "../search";
 import { useSelection } from "../selection";
+import { useDemo } from "./DemoBanner";
 
 // The command palette (#38): Ctrl+K anywhere, or / outside a text field. Results come from
 // GET /api/search, the bundled guide's own index and a fixed list of actions.
@@ -63,6 +64,7 @@ export function SearchPalette({ open, onOpenChange, onNotice, returnFocus }: Sea
 
 function PaletteBody({ close, onNotice, returnFocus }: { close: () => void; onNotice: (notice: string) => void; returnFocus: () => void }) {
   const { applications, application, environment, selectApplication } = useSelection();
+  const demo = useDemo();
   const navigate = useNavigate();
   const reload = useReloadConfiguration();
   const id = useId();
@@ -166,7 +168,8 @@ function PaletteBody({ close, onNotice, returnFocus }: { close: () => void; onNo
     const all: Option[] = [
       { key: "action:new-entity", label: "New entity", run: () => go("/probes/new-entity") },
       { key: "action:new-probe", label: "New probe", run: () => go("/probes?new=validate") },
-      { key: "action:add-connection", label: "Add connection", run: () => go("/connectors/new") },
+      // Not offered in owl demo, where nothing can be added.
+      ...(demo ? [] : [{ key: "action:add-connection", label: "Add connection", run: () => go("/connectors/new") }]),
       {
         key: "action:reload",
         label: "Reload configuration",

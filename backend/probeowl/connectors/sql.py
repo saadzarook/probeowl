@@ -106,7 +106,7 @@ class SqlAdapter(ABC):
             # connection without using it again, and open a new one next time.
             self._connection = None
             raise self._error(err, _values(query)) from None
-        guards = query.guards + self._session_guards() + [self._transport()]
+        guards = query.guards + self._session_guards() + [self.transport_of(self._binding)]
         total = None
         if len(capped.rows) == max_rows and capped.truncated is not None:
             total, counted = self._count(sql, parameters)
@@ -245,7 +245,7 @@ class SqlAdapter(ABC):
         return [
             *self._session_guards(),
             f"row ceiling {self._limits.row_ceiling}",
-            self._transport(),
+            self.transport_of(self._binding),
         ]
 
     def import_schema(self) -> tuple[list[TableSchema], str | None]:
@@ -291,9 +291,10 @@ class SqlAdapter(ABC):
         """The grant a refusal names, when the database names one; none by default."""
         return None
 
-    def _transport(self) -> str:
-        """How the connection is protected, for evidence."""
-        return transport(self._binding)
+    @classmethod
+    def transport_of(cls, binding: SqlBinding) -> str:
+        """How a connection on this binding is protected, for evidence and the status."""
+        return transport(binding)
 
     def _driver_text(self, err: Exception) -> str:
         """The driver's error code and message, as plain text."""

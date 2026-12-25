@@ -7,6 +7,7 @@ import { useKillSwitches } from "../api/useKillSwitches";
 import { useReloadConfiguration } from "../api/useReloadConfiguration";
 import { ConnectorDetail } from "../components/ConnectorDetail";
 import { CopyButton } from "../components/CopyButton";
+import { NOT_IN_THE_DEMO, useDemo } from "../components/DemoBanner";
 import { Button, buttonClass, ListOrTable } from "../ui";
 import { EmptyState, GuideLink } from "../components/EmptyState";
 import { HealthChip } from "../components/HealthChip";
@@ -23,6 +24,7 @@ const GLOBAL: KillTarget = { scope: "global" };
 export function ConnectorsPage({ item }: { item: NavItem }) {
   const { application, environment, selectEnvironment } = useSelection();
   const connectors = useConnectors(application?.name, environment?.name);
+  const demo = useDemo();
   // ?connector= from search opens that one.
   const [params] = useSearchParams();
   const [pick, setPick] = useState<string | undefined>(() => params.get("connector") ?? undefined);
@@ -115,13 +117,24 @@ export function ConnectorsPage({ item }: { item: NavItem }) {
         <div>
           <h1>{item.label}</h1>
           <p className="hint">Bound per environment · production always uses read replicas</p>
+          {demo && (
+            <p className="hint" id="demo-no-connections">
+              Add connection is off. {NOT_IN_THE_DEMO}
+            </p>
+          )}
         </div>
         <div className="editor-actions">
-          {application && (
-            <RouterLink className={buttonClass()} to="/connectors/new">
-              Add connection
-            </RouterLink>
-          )}
+          {application &&
+            (demo ? (
+              // Off, with the reason beside it: a disabled control alone would not say why.
+              <Button disabled aria-describedby="demo-no-connections">
+                Add connection
+              </Button>
+            ) : (
+              <RouterLink className={buttonClass()} to="/connectors/new">
+                Add connection
+              </RouterLink>
+            ))}
           <Button variant="outline" disabled={reload.isPending} onClick={() => reload.mutate()}>
             {reload.isPending ? "Reloading…" : "Reload configuration"}
           </Button>

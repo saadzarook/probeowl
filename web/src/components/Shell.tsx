@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { isToolPath } from "../plugins";
 import { useSelection } from "../selection";
+import { DemoBanner } from "./DemoBanner";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { KillSwitchBanner } from "./KillSwitchBanner";
 import { ProductionBanner } from "./ProductionBanner";
@@ -68,6 +69,7 @@ export function Shell() {
             </Button>
           </div>
         )}
+        <DemoBanner />
         {application && environment?.production && !isToolPath(location.pathname) && <ProductionBanner applicationName={application.title} />}
         <KillSwitchBanner />
         <ReloadedBanner />

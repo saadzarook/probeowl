@@ -889,6 +889,10 @@ def save_secret(
     another application's connector of the same id. 422 if the binding reads its secret from
     an environment variable; 503 if this machine has no system keychain.
     """
+    setup = getattr(http.app.state, "setup", None)
+    if isinstance(setup, SetupWrites):
+        # Refused before the body is used: the demo has no password and saves none.
+        setup.refuse_in_demo()
     writes = getattr(http.app.state, "secrets", None)
     if not isinstance(writes, SecretWrites):
         raise HTTPException(

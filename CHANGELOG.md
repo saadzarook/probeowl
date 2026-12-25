@@ -20,6 +20,14 @@ See docs/implementation-plan.md, Releases. -->
   SQLite file of invented data, built from the seed of the test databases, and the two fake APIs
   of the examples. The connector opens that file and no other, read-only; no connector file can
   name it (#266).
+- **`owl demo`: the command.** It makes its own folder (`~/.probeowl/demo`) with its own config
+  folder, store and log, starts the two fake APIs on `127.0.0.1`, and serves on port 7879, so it
+  runs beside `owl serve` and never reads or changes what `owl serve` uses. It saves no password
+  and never asks the keychain. Every screen says "Demo: invented data bundled with ProbeOwl.
+  Nothing here is your system", above Production's banner, with what a bundled file can't show.
+  Add connection is off in the demo, on the screen and in the API, with the reason; probes can
+  still be edited. `owl demo --reset` deletes the folder and starts again. `owl serve` refuses
+  the demo's folder. The demo's two applications come next (#267).
 
 ### Changed
 

@@ -29,6 +29,13 @@ class SetupState(ProbeOwlModel):
     config_folder: str = Field(description="Where new applications are written.")
     store: StoreInfo
     keychain: KeychainInfo
+    demo: bool = Field(
+        default=False,
+        description=(
+            "True under owl demo: everything read is invented data bundled with ProbeOwl. The "
+            "web app says so on every screen and turns Add connection off."
+        ),
+    )
 
 
 class EnvironmentDraft(ProbeOwlModel):
