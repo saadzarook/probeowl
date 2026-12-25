@@ -180,12 +180,25 @@ def test_a_forbidden_function_is_refused_past_the_guard_too(raw: sqlite3.Connect
 # --- What the guard cannot stop, the connection does ------------------------------------------
 
 
+def never_built(adapter: DemoAdapter, sql: str) -> bool:
+    """Whether the connection kept sql's value from being built.
+
+    SQLite either refuses the statement or, in some versions, gives NULL in place of a value
+    over the limit. Either way the value never exists.
+    """
+    try:
+        [row] = adapter.lookup(sql, {}, 5).rows
+    except ConnectorError as refused:
+        assert "refused by the database" in str(refused)
+        return True
+    return list(row.values()) == [None]
+
+
 def test_a_value_that_would_fill_memory_is_never_built(adapter: DemoAdapter) -> None:
     # Each is a single SELECT, so the statement guard passes it: the connection's length limit
-    # stops it. printf gives NULL in place of a value over the limit; whatever else would build
-    # one fails.
-    huge = adapter.lookup("SELECT printf('%1000000000d', 1) AS big", {}, 5)
-    assert huge.rows == [{"big": None}]
+    # is what stops it.
+    assert never_built(adapter, "SELECT printf('%1000000000d', 1) AS big")
+    assert never_built(adapter, "SELECT length(printf('%2000000d', 1)) AS n")
     with pytest.raises(ConnectorError, match="refused by the database"):
         adapter.lookup(
             "SELECT replace(printf('%900000d', 1), ' ', 'xxxxxxxxxxxxxxxx') AS big", {}, 5
@@ -196,13 +209,12 @@ def test_a_value_that_would_fill_memory_is_never_built(adapter: DemoAdapter) -> 
     assert adapter.lookup("SELECT code FROM currencies", {}, 5).rows == [{"code": "USD"}]
 
 
-def test_without_the_length_limit_the_same_value_is_built(adapter: DemoAdapter) -> None:
-    # The control: two million bytes, over the limit here and far under SQLite's own.
-    sql = "SELECT length(printf('%2000000d', 1)) AS n"
-    assert adapter.lookup(sql, {}, 5).rows == [{"n": None}]
+def test_without_the_length_limit_the_same_value_is_built() -> None:
+    # The control: two million bytes, over the demo's limit and far under SQLite's own.
     with sqlite3.connect(":memory:") as unlimited:
-        assert unlimited.execute(sql).fetchone() == (2_000_000,)
+        built = unlimited.execute("SELECT length(printf('%2000000d', 1)) AS n").fetchone()
     unlimited.close()
+    assert built == (2_000_000,)
 
 
 def test_an_endless_statement_is_stopped_at_the_statement_timeout(adapter: DemoAdapter) -> None:
