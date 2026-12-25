@@ -11,6 +11,7 @@ import yaml
 
 from probeowl import demo
 from probeowl.model.check import check_folder, load_applications
+from probeowl.model.runbook import sql_sha256
 
 BACKEND = Path(__file__).resolve().parents[1]
 EXAMPLES = BACKEND.parent / "examples"
@@ -114,3 +115,19 @@ def test_the_bundled_folder_loads_only_with_the_demos_connectors() -> None:
 def test_a_checkout_keeps_no_config_inside_the_package() -> None:
     # owl serve started in backend/ with no --config reads ./probeowl: nothing there is YAML.
     assert list((BACKEND / "probeowl").rglob("*.yaml")) == []
+
+
+def test_a_query_the_demo_changed_is_not_credited_to_the_examples_reviewer() -> None:
+    def steps(path: Path) -> dict[str, Any]:
+        runbook = yaml.safe_load(path.read_text(encoding="utf-8"))
+        return {step["id"]: step for step in runbook["steps"]}
+
+    name = "runbooks/topup_not_credited.yaml"
+    ours, theirs = steps(BUNDLED / "demo_wallet" / name), steps(EXAMPLES / "wallet" / name)
+    changed = [s for s in ours if ours[s].get("sql") != theirs[s].get("sql")]
+    assert changed == ["check-outbox"]
+    review = ours["check-outbox"]["reviewed"]
+    assert review["by"] == "demo (adapted from the example)"
+    assert review["by"] != theirs["check-outbox"]["reviewed"]["by"]
+    assert review["sql_sha256"] == sql_sha256(ours["check-outbox"]["sql"])
+    assert review["date"] == theirs["check-outbox"]["reviewed"]["date"]

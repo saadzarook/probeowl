@@ -12,7 +12,8 @@ disagree, so the two cannot drift.
 
 A runbook's read query that the demo spells another way gets the hash of what the demo runs in
 its reviewed block: without it the step would be copy only, "its SQL changed after it was
-reviewed".
+reviewed". Its reviewer becomes "demo (adapted from the example)": the example's reviewer never
+read the SQLite form.
 
 Every change below must find its text. An example that no longer holds it stops the build.
 """
@@ -68,8 +69,13 @@ APPLICATIONS: dict[str, tuple[str, tuple[str, ...], dict[str, tuple[tuple[str, s
 }
 
 
+# Who the demo names as the reviewer of a query it changed. The example's reviewer read the
+# example's SQL, not SQLite's form of it, so the demo does not credit them with it.
+DEMO_REVIEWER = "demo (adapted from the example)"
+
+
 def reviewed_as_changed(example: str, changed: str) -> str:
-    """A runbook with each reviewed read query's hash made the hash of its SQL as changed."""
+    """A runbook with each changed read query reviewed as the demo runs it, by DEMO_REVIEWER."""
     before = yaml.safe_load(example)["steps"]
     for was, now in zip(before, yaml.safe_load(changed)["steps"], strict=True):
         reviewed = was.get("reviewed")
@@ -77,7 +83,14 @@ def reviewed_as_changed(example: str, changed: str) -> str:
             continue
         if reviewed["sql_sha256"] != sql_sha256(was["sql"]):
             raise SystemExit(f"the example's step {was['id']} is not reviewed as it stands")
-        changed = changed.replace(reviewed["sql_sha256"], sql_sha256(now["sql"]))
+        # The reviewer's line is the last "by:" above this step's hash.
+        head, hash_, tail = changed.partition(reviewed["sql_sha256"])
+        by = f"by: {reviewed['by']}\n"
+        at = head.rfind(by)
+        if not hash_ or at < 0:
+            raise SystemExit(f"the example's step {was['id']} has no reviewer line to change")
+        head = head[:at] + f"by: {DEMO_REVIEWER}\n" + head[at + len(by) :]
+        changed = head + sql_sha256(now["sql"]) + tail
     return changed
 
 
