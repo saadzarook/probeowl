@@ -80,3 +80,12 @@ def test_every_email_is_invented(bundled: sqlite3.Connection) -> None:
     emails = [e for (e,) in bundled.execute("SELECT customer_email FROM topups")]
     emails += [e for (e,) in bundled.execute("SELECT email FROM visitor_profile")]
     assert emails and all(email.endswith("@example.com") for email in emails)
+
+
+def test_the_fake_apis_are_found_and_the_wheel_carries_the_same_two() -> None:
+    from probeowl.demo import FAKES, fakes_folder
+
+    assert all((fakes_folder() / name).is_file() for name in FAKES)
+    carried = (BACKEND / "pyproject.toml").read_text(encoding="utf-8")
+    for name in FAKES:
+        assert f'"../dev/fakes/{name}" = "probeowl/demo/fakes/{name}"' in carried

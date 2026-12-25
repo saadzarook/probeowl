@@ -14,6 +14,13 @@ v0.4 phase (c) blocks and probe by example, v0.5 phase (d) New runbook. Template
 Backlog (#223).
 See docs/implementation-plan.md, Releases. -->
 
+### Added
+
+- **The demo's connector and its data,** for `owl demo`, which comes next. The wheel carries one
+  SQLite file of invented data, built from the seed of the test databases, and the two fake APIs
+  of the examples. The connector opens that file and no other, read-only; no connector file can
+  name it (#266).
+
 ### Changed
 
 - **A query that writes a parameter as `$name` is refused,** with "use named parameters (:name),
