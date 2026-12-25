@@ -35,6 +35,12 @@ See docs/implementation-plan.md, Releases. -->
   Validate and Inspect list three things to try. Amounts in the demo's data are exact decimals
   (`500.00`), as a real system's read (#268).
 
+- **The demo is where a newcomer starts.** `owl --help` names `owl demo` in its first lines, the
+  guide has a page for it with what a bundled file can't show, and first-run setup offers "Or
+  try the demo first". The wheel check now runs `owl demo` on the installed wheel to its first
+  result, and `dev/measure/owl_demo.sh` measures the path: 5 actions from install to the first
+  result, with no database (#269).
+
 ### Changed
 
 - **The web app is on React Router 7** (7.18.8, from 6.30.6, the last release of 6). Nothing

@@ -92,6 +92,20 @@ owl serve --config probeowl
 It refuses to start if the folder has errors (run `owl check` to see them all) or the store isn't
 at this release (run `owl store upgrade`).
 
+## `owl demo`
+
+```sh
+owl demo
+owl demo --reset
+```
+
+Shows ProbeOwl on invented data it carries: two applications, with problems planted in them. It
+needs no database, password or setup, and takes no `--config`. It serves on
+<http://127.0.0.1:7879> (`--port` to change), beside `owl serve`, and keeps its own folder and
+store in `~/.probeowl/demo`. It never reads `PROBEOWL_CONFIG`, `PROBEOWL_STORE_URL` or the
+keychain. `--reset` deletes that folder and starts the demo again. See
+[Try the demo](demo.md).
+
 ## `owl check`
 
 ```sh

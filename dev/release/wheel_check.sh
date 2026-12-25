@@ -1,7 +1,8 @@
 # Author: @SaadZarook
 # The release check for the wheel as users install it: build it, `uv tool install` it into a clean
 # tool environment (a fresh resolution, not uv.lock), then run owl init end to end for two cases
-# (UAT only with no Production; prod and uat), owl --version, owl check, and owl serve's first page.
+# (UAT only with no Production; prod and uat), owl --version, owl check, owl serve's first page, and
+# owl demo to its first result (backend/ci/demo_exit_check.py).
 #
 #     bash dev/release/wheel_check.sh [port]      from a checkout; port defaults to 7992
 #
@@ -88,4 +89,17 @@ for _ in $(seq 60); do curl -sf -o /dev/null "http://127.0.0.1:$PORT/api/applica
 curl -sf "http://127.0.0.1:$PORT/" | grep -q "<title>ProbeOwl" || { tail -20 "$WORK/serve.log"; fail "the first page"; }
 curl -sf "http://127.0.0.1:$PORT/api/applications" | grep -q '"wallet"' || fail "the applications API"
 curl -sf -o /dev/null "http://127.0.0.1:$PORT/guide/" || fail "the guide"
+echo "== owl demo, from the wheel alone, to its first result (#269)"
+# A home of its own: owl demo keeps its folder and store under ~/.probeowl/demo. No config
+# folder, store, keychain entry or database is given to it, and the two APIs it starts are its own.
+DEMO_PORT=$((PORT + 1))
+mkdir -p "$WORK/demo-home"
+HOME="$WORK/demo-home" USERPROFILE="$WORK/demo-home" PROBEOWL_CONFIG="$WORK/none" PROBEOWL_STORE_URL="sqlite:///$WORK/not-the-demos.db" \
+  "$OWL" demo --port "$DEMO_PORT" >"$WORK/demo.log" 2>&1 &
+pids+=($!)
+for _ in $(seq 60); do curl -sf -o /dev/null "http://127.0.0.1:$DEMO_PORT/api/setup" && break; sleep 1; done
+head -1 "$WORK/demo.log" | grep -qxF "Demo: invented data bundled with ProbeOwl. Nothing here is your system." || { cat "$WORK/demo.log"; fail "owl demo's first line"; }
+"$PY" -I "$REPO/backend/ci/demo_exit_check.py" "http://127.0.0.1:$DEMO_PORT" || { tail -30 "$WORK/demo.log"; fail "the demo's exit check"; }
+[ -f "$WORK/demo-home/.probeowl/demo/store.db" ] || fail "the demo's own store"
+[ ! -e "$WORK/not-the-demos.db" ] || fail "owl demo wrote to the store PROBEOWL_STORE_URL names"
 echo "== passed: $(basename "$WHEEL")  sha256 $(sha256sum "$WHEEL" | cut -d' ' -f1)"

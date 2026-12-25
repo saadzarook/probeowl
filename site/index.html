@@ -847,15 +847,16 @@ footer { margin-top: 96px; border-top: 1px solid var(--rule); }
     <div class="start">
       <div class="s-head" style="margin:0">
         <p class="eyebrow">Get started</p>
-        <h2 id="start-h">Three commands, then the browser.</h2>
+        <h2 id="start-h">Install it, try the demo, then your own systems.</h2>
         <p class="lede">ProbeOwl runs on your machine. Install it, start <code>owl serve</code> and open the address it prints. First-run setup asks for your application and its environments, then Add connection tests your first database and saves its password to your system keychain. Import its tables, confirm their labels, and you’re ready to write a first probe.</p>
-        <p class="lede">Want to look around first? The guide shows how to run the built-in examples against local test databases.</p>
-        <p style="margin-top:6px"><a href="./guide/getting-started/">Getting started in the guide →</a></p>
+        <p class="lede">Want to look around first? Run <code>owl demo</code> instead of <code>owl serve</code>: it shows ProbeOwl on invented data it carries, with no database, password or setup, and opens on a failed top-up you can validate in one press.</p>
+        <p style="margin-top:6px"><a href="./guide/demo/">Try the demo in the guide →</a> · <a href="./guide/getting-started/">Getting started →</a></p>
       </div>
       <div class="cmds-col">
         <ol class="cmds">
         <li class="cmd"><span>Install the <code>owl</code> command</span><div class="line"><code id="c1">uv tool install probeowl</code><button class="copy" type="button" data-copy="c1" id="copy-c1">Copy</button></div></li>
         <li class="cmd"><span>Put it on your PATH, once, then open a new terminal</span><div class="line"><code id="c1b">uv tool update-shell</code><button class="copy" type="button" data-copy="c1b" id="copy-c1b">Copy</button></div></li>
+        <li class="cmd"><span>Look around first: the demo, on http://127.0.0.1:7879</span><div class="line"><code id="c2">owl demo</code><button class="copy" type="button" data-copy="c2" id="copy-c2">Copy</button></div></li>
         <li class="cmd"><span>Start ProbeOwl, then open http://127.0.0.1:7878 to set it up</span><div class="line"><code id="c3">owl serve</code><button class="copy" type="button" data-copy="c3" id="copy-c3">Copy</button></div></li>
       </ol>
         <div class="head-owl start-owl" aria-hidden="true"><span class="owl-note">it’s in the knowledge base</span><svg class="owl look blink" viewBox="0 0 64 64" aria-hidden="true">

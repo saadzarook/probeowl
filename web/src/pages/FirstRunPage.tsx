@@ -211,6 +211,12 @@ export function FirstRunPage() {
           <p className="hint">{applications.length === 0 ? "Your first application" : "A new application"} · owl init does the same from a terminal</p>
         </div>
       </div>
+      {applications.length === 0 && (
+        <p className="hint setup-note" role="note">
+          Or try the demo first: stop this and run <code>owl demo</code>. It shows ProbeOwl on invented data it carries, with no database or password. It is a
+          command of its own because it keeps its own folder, port and store, apart from yours.
+        </p>
+      )}
       {setup.isError && (
         <div role="alert" className="error-state">
           <p>{setup.error.message}</p>

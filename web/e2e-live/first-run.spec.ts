@@ -16,7 +16,7 @@ test.skip(folder === undefined, "needs owl serve started in an empty folder: PRO
 test("an empty owl serve opens setup, and Create writes application.yaml and loads it", async ({ page }) => {
   await page.goto("/inspect");
   await expect(page).toHaveURL(/\/setup$/);
-  await expect(page.getByRole("note")).toContainText("ProbeOwl made its store when it started");
+  await expect(page.getByRole("note").filter({ hasText: "its store" })).toContainText("ProbeOwl made its store when it started");
   await page.getByLabel("Name", { exact: true }).fill("Card access UAT");
   await page.getByLabel("Owning team").fill("access-team");
   await page.getByRole("button", { name: "Next: Environments" }).click();
