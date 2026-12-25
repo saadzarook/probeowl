@@ -1,0 +1,7 @@
+# Author: @SaadZarook
+application: demo_card_access
+title: "Demo: Card access"
+owner: access-team
+environments:
+  prod: { title: Production (demo), production: true }
+  uat: { title: UAT }

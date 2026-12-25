@@ -1,5 +1,9 @@
 // Author: @SaadZarook
+import { useEffect } from "react";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useSetup } from "../api/useSetup";
+import { DEMO_ENVIRONMENT, DEMO_TRIES, FROM_A_TRY, tryAddress } from "../demoTries";
+import { useSelection } from "../selection";
 
 /** What a bundled file has no way to show, said where the demo starts (docs/owl-demo.md). */
 const NOT_SHOWN = [
@@ -15,6 +19,44 @@ export function useDemo(): boolean {
   return useSetup().data?.demo === true;
 }
 
+/** Where ProbeOwl's own address opens. Under owl demo that is its first try, or the one ?try= names. */
+export function StartPage() {
+  const setup = useSetup();
+  const { applications, loading, selectApplication } = useSelection();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const demo = setup.data?.demo === true;
+  const chosen = DEMO_TRIES.find((t) => t.id === params.get("try")) ?? DEMO_TRIES[0];
+  // The application is chosen first, then its screen opens: the form reads its address once.
+  const known = chosen !== undefined && applications.some((a) => a.name === chosen.application);
+  useEffect(() => {
+    if (!demo || loading || chosen === undefined) return;
+    if (known) selectApplication(chosen.application, DEMO_ENVIRONMENT);
+    navigate(chosen.to, { replace: true, state: FROM_A_TRY });
+  }, [demo, loading, known, chosen, selectApplication, navigate]);
+  if (setup.isPending) return <p role="status">Loading…</p>;
+  if (demo) return <p role="status">Opening the demo…</p>;
+  return <Navigate to="/inspect" replace />;
+}
+
+/** The demo's planted cases, listed on the two screens that run them. */
+function ThingsToTry() {
+  const { pathname } = useLocation();
+  if (pathname !== "/validate" && pathname !== "/inspect") return null;
+  return (
+    <div className="demo-tries">
+      <p>Three things to try, each a fault planted in the data:</p>
+      <ol>
+        {DEMO_TRIES.map((t) => (
+          <li key={t.id}>
+            <Link to={tryAddress(t.id)}>{t.label}</Link>: {t.shows}.
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 /** Shown on every screen under owl demo, above Production's banner and never in its red. */
 export function DemoBanner() {
   if (!useDemo()) return null;
@@ -23,6 +65,7 @@ export function DemoBanner() {
       <span className="demo-pill">Demo</span>
       <div>
         <p>Invented data bundled with ProbeOwl. Nothing here is your system.</p>
+        <ThingsToTry />
         <details>
           <summary>What the demo can’t show</summary>
           <ul>

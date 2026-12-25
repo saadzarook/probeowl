@@ -1,0 +1,16 @@
+# Author: @SaadZarook
+# Are a visitor's cards consistent? VP00012931 (or card C204518) has three planted issues.
+probe: visitor_cards
+title: Visitor cards
+kind: inspect
+entity: visitor
+owner: access-team
+description: At most one active card, no active card past its end date, and the controller agrees.
+# Each expectation has a title: what the rule means, for the people who read a result.
+expect:
+  - rule: count(cards where status == 'active') <= 1
+    title: At most one active card
+  - rule: all(cards where status == 'active', valid_to > now())
+    title: No active card is past its end date
+  - rule: all(cards, controller.status == status)
+    title: The door controller agrees with the database

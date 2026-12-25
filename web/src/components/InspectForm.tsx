@@ -1,4 +1,5 @@
 // Author: @SaadZarook
+import { useReason } from "../demoTries";
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { Entity, Reason, StartRun } from "../api/client";
@@ -31,10 +32,10 @@ export function InspectForm({ entity, pending, error, valueError, onSubmit }: In
   const [value, setValue] = useState(() => params.get("value") ?? "");
   // "" lets the server place the value: by pattern, or by trying each identifier in turn.
   const [chosen, setChosen] = useState("");
-  const [reason, setReason] = useState<Reason | "">("");
   const [reference, setReference] = useState("");
 
   const production = environment?.production === true;
+  const [reason, setReason] = useReason(production);
   const detected = detectIdentifier(entity, value);
   const others = Object.keys(entity.identifiers ?? {}).filter((name) => name !== detected);
   const ready =

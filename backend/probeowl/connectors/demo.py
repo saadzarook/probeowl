@@ -229,7 +229,8 @@ def _bound(query: GuardedQuery) -> dict[str, Any]:
 
 def _plain(value: object) -> object:
     if isinstance(value, Decimal):
-        return float(value)
+        # The file keeps a decimal as exact text ('500.00'), so a float would never equal it.
+        return str(value)
     if isinstance(value, datetime):
         # The file keeps times as UTC text, 'YYYY-MM-DD HH:MM:SS'.
         if value.tzinfo is not None:

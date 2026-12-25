@@ -2,6 +2,7 @@
 import { Button } from "./ui";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { usePlugins } from "./api/usePlugins";
+import { StartPage } from "./components/DemoBanner";
 import { Shell } from "./components/Shell";
 import { AddConnectionPage } from "./pages/AddConnectionPage";
 import { ConnectorsPage } from "./pages/ConnectorsPage";
@@ -56,7 +57,7 @@ export function App() {
     <SelectionProvider>
       <Routes>
         <Route element={<Shell />}>
-          <Route index element={<Navigate to="/inspect" replace />} />
+          <Route index element={<StartPage />} />
           {navItems.map((item) => (
             <Route key={item.path} path={item.path} element={pageFor(item)} />
           ))}
