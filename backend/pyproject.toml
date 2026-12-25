@@ -64,6 +64,9 @@ packages = ["probeowl"]
 "../plugins" = "plugins"
 # owl mcp's examples tool reads them (#39); a checkout reads ../examples instead.
 "../examples" = "probeowl/bundled_examples"
+# owl demo starts them (docs/owl-demo.md); a checkout reads ../dev/fakes instead.
+"../dev/fakes/payments.py" = "probeowl/demo/fakes/payments.py"
+"../dev/fakes/door_controller.py" = "probeowl/demo/fakes/door_controller.py"
 
 # A release wheel carries the web app's build (hatch_build.py); editable installs do not.
 [tool.hatch.build.targets.wheel.hooks.custom]

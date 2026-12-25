@@ -88,7 +88,10 @@ for needed in ("probeowl/webapp/index.html",
                "probeowl/guide_site/index.html",
                "probeowl/guide_site/several-systems/index.html",
                "probeowl/guide_site/assets/plex.css",
-               "probeowl/guide_site/licenses/MKDOCS_MATERIAL_LICENSE.txt"):
+               "probeowl/guide_site/licenses/MKDOCS_MATERIAL_LICENSE.txt",
+               "probeowl/demo/demo.db",
+               "probeowl/demo/fakes/payments.py",
+               "probeowl/demo/fakes/door_controller.py"):
     assert needed in names, f"missing {needed}"
 pages = [n for n in names if n.startswith("probeowl/guide_site/") and n.endswith(".html")]
 for page in pages:

@@ -54,12 +54,19 @@ class SqlAdapter(ABC):
     plan_privilege: ClassVar[str]
     plan_denied: ClassVar[tuple[str, ...]]
     plan_trial: ClassVar[str] = "SELECT 1 AS one"
+    # Whether connecting takes the binding's password. The demo's bundled file has none.
+    needs_secret: ClassVar[bool] = True
 
     def __init__(self, binding: SqlBinding, password: str, limits: SqlLimits | None = None):
         self._binding = binding
         self._password = password
         self._limits = limits or SqlLimits()
         self._connection: Any = None
+
+    @classmethod
+    def for_binding(cls, binding: SqlBinding, password: str, limits: SqlLimits) -> "SqlAdapter":
+        """This adapter on one binding. The factory opens every adapter through this."""
+        return cls(binding, password, limits)
 
     def lookup(
         self,
@@ -99,7 +106,7 @@ class SqlAdapter(ABC):
             # connection without using it again, and open a new one next time.
             self._connection = None
             raise self._error(err, _values(query)) from None
-        guards = query.guards + self._session_guards() + [transport(self._binding)]
+        guards = query.guards + self._session_guards() + [self._transport()]
         total = None
         if len(capped.rows) == max_rows and capped.truncated is not None:
             total, counted = self._count(sql, parameters)
@@ -238,7 +245,7 @@ class SqlAdapter(ABC):
         return [
             *self._session_guards(),
             f"row ceiling {self._limits.row_ceiling}",
-            transport(self._binding),
+            self._transport(),
         ]
 
     def import_schema(self) -> tuple[list[TableSchema], str | None]:
@@ -283,6 +290,10 @@ class SqlAdapter(ABC):
     def _missing_grant(self, err: Exception) -> str | None:
         """The grant a refusal names, when the database names one; none by default."""
         return None
+
+    def _transport(self) -> str:
+        """How the connection is protected, for evidence."""
+        return transport(self._binding)
 
     def _driver_text(self, err: Exception) -> str:
         """The driver's error code and message, as plain text."""

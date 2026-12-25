@@ -43,6 +43,16 @@ OWL="$UV_TOOL_BIN_DIR/owl"; [ -x "$OWL.exe" ] && OWL="$OWL.exe"
 echo "== owl --version"
 "$OWL" --version || fail "owl --version"
 
+echo "== the demo's data and fake APIs are in the wheel, and nothing else of dev/fakes"
+"$PY" -I - "$WHEEL" <<'CHECK' || fail "the demo's files in the wheel"
+import sys, zipfile
+names = zipfile.ZipFile(sys.argv[1]).namelist()
+demo = sorted(n for n in names if n.startswith("probeowl/demo/"))
+wanted = ["probeowl/demo/__init__.py", "probeowl/demo/demo.db",
+          "probeowl/demo/fakes/door_controller.py", "probeowl/demo/fakes/payments.py"]
+assert demo == wanted, demo
+CHECK
+
 echo "== nothing installed reaches a file keyring"
 # The packaged code, as installed: no old CI switch, no keyrings.alt, no keyring default backend.
 "$PY" -I "$REPO/dev/release/keyring_scan.py" "$TOOL" || fail "the installed package can reach a file or registry keyring"
