@@ -98,6 +98,11 @@ class SetupWrites:
         # owl demo: nothing is added to it, and it never touches the keychain.
         self._demo = demo
 
+    def refuse_in_demo(self) -> None:
+        """Under owl demo, refuse with its one fixed reason: nothing is added, no password saved."""
+        if self._demo:
+            raise ConflictError(NOT_IN_THE_DEMO)
+
     def state(self) -> SetupState:
         """How many applications are loaded, where new ones go, the store and the keychain."""
         backend = self._store.url.get_backend_name()
@@ -122,8 +127,7 @@ class SetupWrites:
 
     def save_application(self, name: str, body: SaveApplication) -> Change:
         """A new application's application.yaml: without base, previewed; with it, written."""
-        if self._demo:
-            raise ConflictError(NOT_IN_THE_DEMO)
+        self.refuse_in_demo()
         if name in self._applications:
             raise ConflictError(f"an application named {name} is already loaded")
         document: dict[str, Any] = {
@@ -152,8 +156,7 @@ class SetupWrites:
 
     def save_connector(self, application: str, connector: str, body: SaveConnector) -> Change:
         """A new connector bound in one environment, or a binding for one not bound yet."""
-        if self._demo:
-            raise ConflictError(NOT_IN_THE_DEMO)
+        self.refuse_in_demo()
         app = self._loaded(application, body.environment)
         production = app.application.environments[body.environment].production
         binding = _binding(connector, body.type, body.environment, body.binding, production)

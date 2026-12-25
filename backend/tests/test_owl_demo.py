@@ -5,8 +5,9 @@ The demo's applications arrive with #268, so these tests give it a small one of 
 """
 
 import socket
+import sqlite3
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -130,6 +131,27 @@ def client(app: Any, kwargs: dict[str, Any]) -> TestClient:
     )
 
 
+RUN = {
+    "application": "demo_wallet",
+    "environment": "uat",
+    "probe": "topup_completed",
+    "value": "tp_91f2c7",
+    "investigation": {"reason": "proactive_check"},
+}
+
+
+def finished(api: TestClient, body: dict[str, Any]) -> Any:
+    """Start a run and wait for it to finish."""
+    started = api.post("/api/runs", json=body)
+    assert started.status_code == 202, started.text
+    run = api.get(f"/api/runs/{started.json()['id']}").json()
+    for _ in range(100):
+        if run["status"] != "running":
+            break
+        run = api.get(f"/api/runs/{run['id']}").json()
+    return run
+
+
 def files(folder: Path) -> dict[str, bytes]:
     return {
         p.relative_to(folder).as_posix(): p.read_bytes() for p in sorted(folder.rglob("*.yaml"))
@@ -183,6 +205,29 @@ def test_owl_demo_never_touches_what_owl_serve_uses(
     assert not (Path.cwd() / "probeowl").exists()
 
 
+def test_a_demo_run_and_its_audit_reach_the_demos_store_and_no_other(
+    home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A person's two stores: the one PROBEOWL_STORE_URL names, and the default file.
+    named = tmp_path / "theirs.db"
+    monkeypatch.setenv(STORE_URL_VARIABLE, f"sqlite:///{named.as_posix()}")
+    (home / ".probeowl").mkdir()
+    default = home / ".probeowl" / "store.db"
+    default.write_bytes(b"theirs")
+    app, kwargs, _ = start(monkeypatch)
+    own = home / ".probeowl" / "demo" / "store.db"
+    assert Path(app.state.runs.store.url.database or "") == own
+    api = client(app, kwargs)
+    run = finished(api, RUN)
+    assert run["status"] == "failed"
+    with closing(sqlite3.connect(own)) as store:
+        assert store.execute("SELECT id FROM runs").fetchall() == [(run["id"],)]
+        actions = {a for (a,) in store.execute("SELECT action FROM audit_events")}
+    assert {"run_started", "run_finished"} <= actions
+    assert not named.exists()
+    assert default.read_bytes() == b"theirs"
+
+
 def test_owl_demo_saves_no_password_and_asks_the_keychain_nothing(
     home: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -206,7 +251,9 @@ def test_owl_demo_saves_no_password_and_asks_the_keychain_nothing(
     assert {s["transport"] for s in statuses} == {"a file on this machine: no network"}
     assert {s["health"] for s in statuses} == {"healthy"}
     url = "/api/applications/demo_wallet/connectors/wallet_db/environments/uat/secret"
-    assert api.put(url, json={"password": "x"}).status_code == 501
+    refused = api.put(url, json={"password": "x"})
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["detail"] == demo.NOT_IN_THE_DEMO
 
 
 def test_owl_serve_says_it_is_no_demo(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -228,20 +275,7 @@ def test_a_run_in_the_demo_reads_the_bundled_file_and_masks_as_anywhere(
 ) -> None:
     app, kwargs, _ = start(monkeypatch)
     api = client(app, kwargs)
-    body = {
-        "application": "demo_wallet",
-        "environment": "uat",
-        "probe": "topup_completed",
-        "value": "tp_91f2c7",
-        "investigation": {"reason": "proactive_check"},
-    }
-    started = api.post("/api/runs", json=body)
-    assert started.status_code == 202, started.text
-    run = api.get(f"/api/runs/{started.json()['id']}").json()
-    for _ in range(100):
-        if run["status"] != "running":
-            break
-        run = api.get(f"/api/runs/{run['id']}").json()
+    run = finished(api, RUN)
     # The planted fault: the top-up has no ledger entries.
     assert run["status"] == "failed"
     assert {loc["location"]: loc["outcome"] for loc in run["locations"]} == {
@@ -297,6 +331,68 @@ def test_nothing_can_be_added_to_the_demo(home: Path, monkeypatch: pytest.Monkey
         assert response.status_code == status, response.text
         assert response.json()["detail"] == demo.NOT_IN_THE_DEMO
     assert files(config) == before
+
+
+def test_the_server_refuses_every_change_to_a_connector_or_a_password(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Not the web app's doing: these are the requests themselves, on the demo's own connector.
+    app, kwargs, _ = start(monkeypatch)
+    api = client(app, kwargs)
+    config = home / ".probeowl" / "demo" / "config"
+    before = files(config)
+    own = "/api/applications/demo_wallet/connectors/wallet_db"
+    binding = {"host": "db.example", "port": 1433, "database": "wallet", "user": "ro"}
+    connector = {"type": "sqlserver", "environment": "uat", "binding": binding}
+    retyped = {"connector": "wallet_db", "password": "x", **connector}
+    new_password = {"connector": "wallet_db", "type": "sqlserver", "environment": "uat"} | {
+        "password": "x"
+    }
+    drafts = "/api/applications/demo_wallet/connectors/test-draft"
+    for response, status in (
+        (api.put(own, json=connector), 409),
+        (api.put(own, json={**connector, "base": "0" * 64}), 409),
+        (api.put(f"{own}/environments/uat/secret", json={"password": "x"}), 409),
+        (api.put(f"{own}/environments/prod/secret", json={"password": "x"}), 409),
+        (api.post(drafts, json=retyped), 403),
+        (api.post(drafts, json=new_password), 403),
+    ):
+        assert response.status_code == status, response.text
+        assert response.json()["detail"] == demo.NOT_IN_THE_DEMO
+    # The demo's own type is no type a request can name.
+    for response in (
+        api.put(own, json={**connector, "type": "sqlite"}),
+        api.post(drafts, json={**retyped, "type": "sqlite"}),
+    ):
+        assert response.status_code == 422, response.text
+    assert files(config) == before
+    assert app.state.secrets is None
+
+
+def test_what_the_demo_does_save_is_written_inside_its_own_folder(
+    home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    theirs = tmp_path / "theirs"
+    (theirs / "wallet").mkdir(parents=True)
+    (theirs / "wallet" / "application.yaml").write_text(APPLICATION, encoding="utf-8")
+    monkeypatch.setenv(CONFIG_VARIABLE, str(theirs))
+    before = files(theirs)
+    app, kwargs, _ = start(monkeypatch)
+    api = client(app, kwargs)
+    root = home / ".probeowl" / "demo"
+    assert Path(api.get("/api/setup").json()["config_folder"]) == root / "config"
+    edited = PROBE.replace("count(ledger) == 2", "count(ledger) >= 1")
+    preview = api.put(PROBE_URL, json={"probe": edited, "environment": "uat"})
+    body = {"probe": edited, "environment": "uat", "base": preview.json()["base"]}
+    assert api.put(PROBE_URL, json=body).status_code == 200
+    # A name that would climb out of the folder is no probe's name.
+    for name in ("..%2F..%2F..%2Fmine", "%2E%2E", "..%5C..%5Cmine"):
+        climbed = api.put(f"/api/applications/demo_wallet/probes/{name}", json=body)
+        assert climbed.status_code in (404, 405, 422), climbed.text
+    everything = {p for p in tmp_path.rglob("*") if p.is_file() and "bundled" not in p.parts}
+    outside = {p for p in everything if root not in p.parents}
+    assert outside == {theirs / "wallet" / "application.yaml"}
+    assert files(theirs) == before
 
 
 def test_no_file_in_the_demos_folder_can_name_its_connector_or_its_type(
