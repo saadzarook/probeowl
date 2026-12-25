@@ -88,13 +88,14 @@ WEB_ORIGINS_VARIABLE = "PROBEOWL_WEB_ORIGINS"
 app = typer.Typer(
     help=(
         "ProbeOwl: validate production data across databases and APIs, safely.\n\n"
+        "New here? Run owl demo: invented data bundled with ProbeOwl, so it needs no database, "
+        "password or setup. Then owl serve, and open the browser: it walks you through setup "
+        "for your own systems. owl init does the same in the terminal, for scripts.\n\n"
         "owl serve loads the config folder and runs every probe. validate, inspect, catalog, "
         "kill, reload and audit are its clients: they take no --config, so start "
         "owl serve --config <folder> first. "
         "They reach it at $PROBEOWL_SERVER, else http://127.0.0.1:7878 (--server to change). "
-        "check, store and connector add read the folder and the store themselves. "
-        "New here? Run owl serve and open the browser; it walks you through setup. "
-        "owl init does the same in the terminal, for scripts."
+        "check, store and connector add read the folder and the store themselves."
     )
 )
 store_app = typer.Typer(help="Create and inspect ProbeOwl's own store.")

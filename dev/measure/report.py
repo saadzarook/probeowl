@@ -1,11 +1,13 @@
 # Author: @SaadZarook
 """The newcomer path's measure as a Markdown table, from the parts its script records.
 
-    report.py <work folder> <probeowl version> [baseline | first-run]
+    report.py <work folder> <probeowl version> [baseline | first-run | demo]
 
 baseline (newcomer_baseline.sh, v0.1): install.json, init.json, serve.json and browser.json.
 first-run (newcomer_first_run.sh, v0.2): install.json, serve.json and browser.json; there is no
 owl init, and everything after owl serve happens in the browser.
+demo (owl_demo.sh, v0.3.2): the same parts, with owl demo in owl serve's place: no setup, no
+connection and no database, so the browser opens the address and presses Validate.
 """
 
 import json
@@ -29,11 +31,19 @@ COMMANDS = {
         "uv tool update-shell",
         "owl serve",
     ],
+    # The demo's guide page: install, then one command.
+    "demo": [
+        "uv tool install probeowl",
+        "uv tool update-shell",
+        "owl demo",
+    ],
 }
 INSTALL = {
     "baseline": "`uv tool install`, cold cache, from PyPI",
     "first-run": "`uv tool install` of the wheel, cold cache, its dependencies from PyPI",
+    "demo": "`uv tool install` of the wheel, cold cache, its dependencies from PyPI",
 }
+SERVER = {"baseline": "owl serve", "first-run": "owl serve", "demo": "owl demo"}
 NOTES = {
     "baseline": [
         "An action is a command run, an answer to `owl init` (Enter for a default counts),",
@@ -47,6 +57,13 @@ NOTES = {
         "The connector id is left as suggested and not counted: the run replaces it with a",
         "test-only id for its keychain entry, deleted after. Machine seconds exclude a person's",
         "reading and thinking time.",
+    ],
+    "demo": [
+        "An action is a command run, a click, a choice in a select, a field filled, or a key",
+        "that is not a character. `uv tool update-shell` is counted, though only a machine",
+        "whose PATH lacks uv's tool folder needs it. Nothing is typed in the browser: the",
+        "address opens with the ID and the reason filled in. Machine seconds exclude a",
+        "person's reading and thinking time.",
     ],
 }
 
@@ -62,7 +79,7 @@ def main() -> int:
     work, version = Path(sys.argv[1]), sys.argv[2]
     path = sys.argv[3] if len(sys.argv) > 3 else "baseline"
     if path not in COMMANDS:
-        sys.exit(f"the path is baseline or first-run, not {path}")
+        sys.exit(f"the path is baseline, first-run or demo, not {path}")
     commands = COMMANDS[path]
     install, serve = read(work, "install"), read(work, "serve")
     browser = json.loads((work / "browser.json").read_text(encoding="utf-8"))
@@ -73,20 +90,23 @@ def main() -> int:
     ]
     if (work / "settle.json").exists():
         settle = read(work, "settle")["seconds"]
-        note = "three imports of what owl serve loads, while antivirus checks the new files"
+        note = f"three imports of what {SERVER[path]} loads, while antivirus checks the new files"
         rows.append(("First loads after install", 0, 0, settle, note))
     if path == "baseline":
         init = read(work, "init")
         note = f"{init['answers']} answers, {init['defaults']} by Enter; Test and import on"
         rows.append(("owl init", init["answers"], init["characters"], init["seconds"], note))
-    rows.append(("owl serve", 0, 0, serve["seconds"], "until the API answers"))
+    rows.append((SERVER[path], 0, 0, serve["seconds"], "until the API answers"))
     rows += [(s["name"], s["actions"], s["characters"], s["seconds"], "browser") for s in browser]
 
     title = "install to first Validate"
     if path == "first-run":
         title = "install, then owl serve in an empty folder, to first Validate"
+    heading = f"## Newcomer path on ProbeOwl {version}: {title}"
+    if path == "demo":
+        heading = f"## owl demo on ProbeOwl {version}: install to the first result, no database"
     lines = [
-        f"## Newcomer path on ProbeOwl {version}: {title}",
+        heading,
         "",
         "| Segment | Actions | Characters | Machine seconds | Notes |",
         "| --- | ---: | ---: | ---: | --- |",

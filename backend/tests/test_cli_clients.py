@@ -63,8 +63,10 @@ def test_the_root_help_says_which_commands_are_clients_of_owl_serve() -> None:
     [
         (
             [],
-            "New here? Run owl serve and open the browser; it walks you through setup. "
-            "owl init does the same in the terminal, for scripts.",
+            "New here? Run owl demo: invented data bundled with ProbeOwl, so it needs no "
+            "database, password or setup. Then owl serve, and open the browser: it walks you "
+            "through setup for your own systems. owl init does the same in the terminal, for "
+            "scripts.",
         ),
         (["serve"], "New here? Open the address it prints in the browser"),
         (["init"], "In the terminal, for scripts"),

@@ -1,0 +1,124 @@
+# Author: @SaadZarook
+"""The demo's exit check (#269): owl demo, as installed from the wheel, to its first result.
+
+A person installs ProbeOwl, runs owl demo, opens its address and presses Validate. This is that
+path without the browser: the address serves the web app, the demo says what it is, and the three
+things it offers to try read as the examples do on the real test databases. It needs only what
+the wheel installs, so the wheel check runs it with the installed tool's own Python.
+
+    python ci/demo_exit_check.py http://127.0.0.1:7879
+"""
+
+import sys
+import time
+from typing import Any
+
+import httpx
+
+REASON = {"reason": "proactive_check"}
+FIRST = "The ledger has exactly one double entry"
+
+
+def fail(message: str) -> None:
+    print(f"FAIL: {message}", file=sys.stderr)
+    raise SystemExit(1)
+
+
+def finished(api: httpx.Client, application: str, probe: str, value: str, **more: Any) -> Any:
+    """Start a run in UAT and wait for it."""
+    body = {"application": application, "environment": "uat", "probe": probe, "value": value}
+    started = api.post("/api/runs", json=body | {"investigation": REASON} | more)
+    if started.status_code != 202:
+        fail(f"{value} did not start: {started.status_code} {started.text}")
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        run = api.get(f"/api/runs/{started.json()['id']}").json()
+        if run["status"] != "running":
+            return run
+        time.sleep(0.2)
+    fail(f"the run on {value} did not finish within 60 s")
+    return None
+
+
+def outcomes(run: Any) -> dict[str, str]:
+    return {loc["location"]: loc["outcome"] for loc in run["locations"]}
+
+
+def failed(run: Any) -> list[str]:
+    return [e["title"] for e in run["expectations"] if e["result"] == "fail"]
+
+
+def rows(run: Any, location: str) -> list[dict[str, Any]]:
+    [found] = [loc for loc in run["locations"] if loc["location"] == location]
+    return list(found["evidence"]["rows"])
+
+
+def main(base: str) -> None:
+    api = httpx.Client(base_url=base, headers={"X-ProbeOwl-Request": "1"}, timeout=60)
+
+    print("== its address serves the web app, and it says it is the demo")
+    page = api.get("/")
+    if page.status_code != 200 or "<title>ProbeOwl" not in page.text:
+        fail(f"the first page: {page.status_code}")
+    setup = api.get("/api/setup").json()
+    if setup.get("demo") is not True or setup["store"]["dialect"] != "sqlite":
+        fail(f"owl demo should say it is the demo, on its own SQLite store: {setup}")
+    titles = {a["name"]: a["title"] for a in api.get("/api/applications").json()}
+    if titles != {"demo_card_access": "Demo: Card access", "demo_wallet": "Demo: Wallet"}:
+        fail(f"the demo's two applications: {titles}")
+
+    print("== the first result: the top-up the address opens on fails on the ledger")
+    first = finished(api, "demo_wallet", "topup_completed", "tp_91f2c7")
+    if first["status"] != "failed" or failed(first) != [FIRST]:
+        fail(f"tp_91f2c7 should fail on '{FIRST}' alone: {first['status']} {failed(first)}")
+    if outcomes(first)["ledger"] != "missing":
+        fail(f"its ledger should be Missing: {outcomes(first)}")
+    record = rows(first, "record")[0]
+    if record["amount"] != "500.00" or record["customer_email"] != "[masked]":
+        fail(f"its amount should read 500.00 and its email be masked: {record}")
+
+    print("== the second thing to try: no link to the ledger, so the ledger is Blocked")
+    second = finished(api, "demo_wallet", "topup_completed", "tp_93b001")
+    if second["status"] != "failed" or outcomes(second)["ledger"] != "blocked":
+        fail(f"tp_93b001's ledger should be Blocked: {second['status']} {outcomes(second)}")
+
+    print("== the third: the visitor's three cards, a different problem with each")
+    third = finished(api, "demo_card_access", "visitor_cards", "VP00012931")
+    if len(failed(third)) != 3 or set(outcomes(third).values()) != {"found"}:
+        fail(f"VP00012931 should give three issues: {failed(third)} {outcomes(third)}")
+
+    print("== the healthy top-up passes")
+    healthy = finished(api, "demo_wallet", "topup_completed", "tp_91f2b9")
+    if healthy["status"] != "passed":
+        fail(f"tp_91f2b9 should pass: {healthy['status']} {failed(healthy)}")
+
+    print("== Production in the demo asks for a reference")
+    refused = api.post(
+        "/api/runs",
+        json={
+            "application": "demo_wallet",
+            "environment": "prod",
+            "probe": "topup_completed",
+            "value": "tp_91f2c7",
+            "investigation": REASON,
+        },
+    )
+    if refused.status_code != 422:
+        fail(f"Production with no reference should be refused: {refused.status_code}")
+
+    print("== nothing can be added to it")
+    binding = {"host": "db.example", "port": 1433, "database": "wallet", "user": "ro"}
+    connector = {"type": "sqlserver", "environment": "uat", "binding": binding}
+    added = api.put("/api/applications/demo_wallet/connectors/mine_db", json=connector)
+    if added.status_code != 409 or "the demo reads only the data bundled" not in added.text:
+        fail(f"a new connector should be refused with the demo's reason: {added.text}")
+
+    print("== the runs are in the demo's audit")
+    actions = {e["action"] for e in api.get("/api/audit").json()["events"]}
+    if not {"run_started", "run_finished"} <= actions:
+        fail(f"the audit should hold the runs: {sorted(actions)}")
+    print("The demo's exit check passed")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:7879")

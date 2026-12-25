@@ -50,6 +50,7 @@ markdown_extensions:
 
 nav:
   - Home: index.md
+  - Try the demo: demo.md
   - Getting started: getting-started.md
   - Your first application: first-application.md
   - Concepts: concepts.md

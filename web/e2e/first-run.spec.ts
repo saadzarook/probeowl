@@ -12,6 +12,14 @@ async function nameIt(page: Page, name: string, owner: string) {
   await page.getByLabel("Owning team").fill(owner);
 }
 
+test("first-run setup offers the demo first, and says why it is a command of its own (#269)", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("mock-no-applications", "1"));
+  await page.goto("/setup");
+  const offer = page.getByRole("note").filter({ hasText: "Or try the demo first" });
+  await expect(offer).toContainText("run owl demo");
+  await expect(offer).toContainText("its own folder, port and store");
+});
+
 test("with no applications, every screen opens first-run setup", async ({ page }) => {
   for (const screen of ["/", "/inspect", "/validate", "/probes", "/tables", "/connectors"]) {
     await page.goto(screen);
@@ -20,7 +28,7 @@ test("with no applications, every screen opens first-run setup", async ({ page }
   }
   await expect(page.getByText("Your first application · owl init does the same from a terminal")).toBeVisible();
   await expect(page.getByRole("link", { name: "Your first application" })).toHaveAttribute("href", "/guide/first-application/");
-  await expect(page.getByRole("note")).toContainText("ProbeOwl made its store when it started");
+  await expect(page.getByRole("note").filter({ hasText: "its store" })).toContainText("ProbeOwl made its store when it started");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   // A tool needs no application, so it still opens.
   await page.goto("/tools/compare-files");
