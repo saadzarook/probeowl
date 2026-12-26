@@ -40,6 +40,7 @@
   --ui-code-bg: #14171c;
   --ui-code-fg: #e8eaee;
   --ui-overlay: rgb(20 23 28 / 0.5);
+  --ui-overlay-strong: rgb(20 23 28 / 0.72);
   --ui-shadow: rgb(20 23 28 / 14%);
   --ui-blue-bg: #e3ecfc;
   --ui-blue-fg: #1f4fb4;
@@ -86,6 +87,7 @@
   --ui-sidebar-active: #1e232b;
   --ui-code-bg: #0b0d10;
   --ui-overlay: rgb(0 0 0 / 0.6);
+  --ui-overlay-strong: rgb(0 0 0 / 0.8);
   --ui-shadow: rgb(0 0 0 / 50%);
   --ui-blue-bg: #172a4a;
   --ui-blue-fg: #9cc0f5;
@@ -130,6 +132,7 @@
     --ui-sidebar-active: #1e232b;
     --ui-code-bg: #0b0d10;
     --ui-overlay: rgb(0 0 0 / 0.6);
+    --ui-overlay-strong: rgb(0 0 0 / 0.8);
     --ui-shadow: rgb(0 0 0 / 50%);
     --ui-blue-bg: #172a4a;
     --ui-blue-fg: #9cc0f5;
