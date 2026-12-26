@@ -2,7 +2,7 @@
 import { Badge, Button } from "../ui";
 import * as Dialog from "@radix-ui/react-dialog";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useId, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { searchAll, type SearchItem } from "../api/client";
 import { useEntities } from "../api/useEntities";
@@ -145,6 +145,9 @@ function PaletteBody({ close, onNotice, returnFocus }: { close: () => void; onNo
     void navigate(resultPath(item));
   }
 
+  // Every page's text is read for each search: once per search, not once per render.
+  const guidePages = useMemo(() => guideMatches(guide.data ?? [], q), [guide.data, q]);
+
   // From what was typed, never from a stored run: a masked subject can't be offered here.
   const idRows = looksLikeAnId(q) ? withTyped("Inspect this ID", "Validate this ID", q, true) : [];
 
@@ -214,11 +217,10 @@ function PaletteBody({ close, onNotice, returnFocus }: { close: () => void; onNo
         })),
       });
     }
-    const pages = guideMatches(guide.data ?? [], q);
-    if (pages.length > 0) {
+    if (guidePages.length > 0) {
       found.push({
         title: "Guide",
-        options: pages.map((page) => ({
+        options: guidePages.map((page) => ({
           key: `guide:${page.location}`,
           label: page.title,
           type: "Guide page",
@@ -290,7 +292,7 @@ function PaletteBody({ close, onNotice, returnFocus }: { close: () => void; onNo
   }
 
   const nothing = q !== "" && results.isSuccess && results.data.groups.length === 0;
-  const pages = guideMatches(guide.data ?? [], q).length;
+  const pages = guidePages.length;
 
   let index = -1;
   return (

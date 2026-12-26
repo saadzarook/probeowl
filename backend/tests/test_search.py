@@ -100,6 +100,133 @@ def test_prefix_ranks_before_substring_and_names_before_titles(setup: Setup) -> 
     assert locations[0] == "topup.ledger"  # the name, before a title that only mentions it
 
 
+# --- Loosely: spacing, word order and one small typo (#286) ------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("q", "kind", "expected"),
+    [
+        ("top up", "entity", "topup"),  # a space where the title has a hyphen
+        ("top_up", "entity", "topup"),
+        ("topup completed", "probe", "topup_completed"),  # a space where the name has _
+        ("wallet top", "runbook", "topup_not_credited"),  # two words of its title, out of order
+        ("credited captured", "runbook", "topup_not_credited"),
+        ("leger", "location", "topup.ledger"),  # a letter missing
+        ("ledgerr", "location", "topup.ledger"),  # a letter extra
+        ("legder", "location", "topup.ledger"),  # two swapped
+        ("vistor", "entity", "visitor"),
+        ("vizitor cards", "probe", "visitor_cards"),  # one word out, one as written
+    ],
+)
+def test_names_and_titles_are_matched_loosely(
+    setup: Setup, q: str, kind: str, expected: str
+) -> None:
+    assert expected in ids(setup, q, kind)
+
+
+@pytest.mark.parametrize("q", ["crad", "topp", "lxdgxr", "wallet zebra", "leger zebra"])
+def test_a_short_word_two_letters_out_or_a_word_that_is_nowhere_finds_nothing(
+    setup: Setup, q: str
+) -> None:
+    # crad and topp: under five letters, too easily another word. The rest: not one letter out,
+    # or one word of two that nothing holds.
+    assert found(setup, q) == {}
+
+
+def test_a_table_is_found_by_its_label_and_a_column_by_its_role(setup: Setup) -> None:
+    imported(setup)
+    assert "wallet_db.topups" in ids(setup, "transaction", "table")
+    assert "wallet_db.topups" in ids(setup, "transacton", "table")  # and loosely
+    assert "wallet_db.topups.created_at" in ids(setup, "time", "column")
+    # "suggested" marks a label nobody confirmed: it is not one.
+    assert ids(setup, "suggested", "table") == []
+
+
+def test_a_typo_ranks_last_and_is_given_only_when_the_others_leave_room(setup: Setup) -> None:
+    columns = [
+        ColumnSchema(name=name, type="varchar(16)", nullable=False)
+        for name in ["states", "status", "status_code"]
+    ]
+    snapshot = SchemaSnapshot(
+        application="wallet",
+        connector="wallet_db",
+        environment="uat",
+        imported_at=datetime(2026, 11, 1, tzinfo=UTC),
+        tables=[TableSchema(table="orders", columns=columns, primary_key=["status"])],
+    )
+    with setup.store.begin() as conn:
+        save_snapshot(conn, LOCAL_WORKSPACE, snapshot)
+
+    def columns_for(limit: int) -> tuple[list[str], int]:
+        response = setup.client().get("/api/search", params={"q": "status", "limit": limit})
+        [group] = [g for g in response.json()["groups"] if g["kind"] == "column"]
+        return [item["title"] for item in group["items"]], group["more"]
+
+    # states is status with one letter wrong: after both that hold it as typed.
+    assert columns_for(8) == (["status", "status_code", "states"], 0)
+    # With no room left it is neither given nor counted.
+    assert columns_for(2) == (["status", "status_code"], 0)
+
+
+def test_a_run_is_never_matched_loosely(setup: Setup) -> None:
+    stored(setup, "9f3c2a71-run", 0)  # subject tp_91f2c7, not PII: found exactly or by a prefix
+    assert ids(setup, "tp_91f2c7", "run") == ["9f3c2a71-run"]
+    for q in [
+        "tp 91f2c7",  # respelled
+        "tp-91f2c7",
+        "tp91f2c7",
+        "91f2c7 tp",  # reordered
+        "tp_91f2c8",  # one letter out
+        "tp_91f2c",  # one letter short of it, but a prefix: still found, by today's rule
+        "9f3c2a71 run",
+        "9f3c2a17-run",
+    ]:
+        expected = ["9f3c2a71-run"] if q == "tp_91f2c" else []
+        assert ids(setup, q, "run") == expected, q
+
+
+def test_a_typo_a_respelling_or_a_reordering_of_a_masked_value_finds_nothing(
+    setup: Setup,
+) -> None:
+    stored(
+        setup,
+        "by-email",
+        0,
+        application="card_access",
+        probe="visitor_cards",
+        kind="inspect",
+        entity="visitor",
+        identifier="email",
+        identifier_value="[masked]",
+        subject=None,
+    )
+    for q in [
+        "dana.khan@exmaple.test",  # two letters swapped
+        "dana.khan@example.tes",  # one missing
+        "dana khan example test",  # respelled
+        "danakhan@exampletest",
+        "example.test dana.khan",  # reordered
+        "khan dana",
+        "[maskd]",
+        "maksed",
+        "masked ]",
+        "m a s k e d",
+    ]:
+        response = setup.client().get("/api/search", params={"q": q})
+        assert response.status_code == 200
+        assert "run" not in {g["kind"] for g in response.json()["groups"]}, q
+        assert EMAIL not in str(response.json()["groups"])
+
+
+def test_a_pii_subject_is_never_matched_loosely_either(setup: Setup) -> None:
+    stored(setup, "9f3c2a71-run", 0, identifier_value="[masked]")
+    applications = pii_root(setup.applications)
+    for q in ["tp_91f2c8", "tp 91f2c7", "tp91f2c7", "91f2c7 tp", "tp_91f2c"]:
+        results = search(applications, setup.store, q)
+        assert [g.kind for g in results.groups if g.kind == "run"] == [], q
+        assert "tp_91f2c7" not in results.model_dump_json().replace(f'"query":"{q}"', "")
+
+
 # --- Never matched ---------------------------------------------------------------------------
 
 

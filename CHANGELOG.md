@@ -25,6 +25,14 @@ See docs/implementation-plan.md, Releases. -->
   stored under it, leads with "Inspect this ID" and "Validate this ID": filled in, never run. When
   nothing matches, search says where it looked, and offers every application and the guide.
 
+- **Search finds a name that is nearly right** (#286). Spaces, hyphens and underscores no longer
+  matter (`top up` finds Top-up), the words can come in any order (`wallet top` finds "Top-up
+  captured but wallet not credited"), and a word of five or more letters can be one letter out
+  (`leger` finds the ledger). A table is found by its label and a column by its role. The guide's
+  pages are matched the same way, by their text as well as their titles. A near match comes after
+  every exact one. Runs are matched as before, by what was typed: a run's subject is never matched
+  loosely, and a masked value still matches nothing.
+
 ### Fixed
 
 - **"Inspect" and "Validate" from search fill the field on the screen you are already on** (#285).

@@ -123,11 +123,60 @@ export function rememberRecent(item: Pick<SearchItem, "kind" | "application" | "
 export interface GuidePage {
   location: string;
   title: string;
+  /** The page's or section's words, as MkDocs indexes them; markup and all. */
+  text?: string;
 }
 
-/** Guide pages and sections whose title has the query, at most five, from MkDocs' index. */
+const GUIDE_MAX = 5;
+/** A word this long may be one letter out, as in the backend's search (#286). */
+const MIN_TYPO = 5;
+const WORD = /[\p{L}\p{N}]+/gu;
+
+const wordsOf = (text: string): string[] => text.toLowerCase().match(WORD) ?? [];
+
+/** One letter wrong, missing or extra, or two next to each other swapped. */
+function oneLetterOut(a: string, b: string): boolean {
+  if (a.length === b.length) {
+    const at = [...a].flatMap((letter, i) => (letter === b[i] ? [] : [i]));
+    const [first, second] = at;
+    if (at.length === 1) return true;
+    return at.length === 2 && first !== undefined && second === first + 1 && a[first] === b[second] && a[second] === b[first];
+  }
+  const [short, long] = a.length < b.length ? [a, b] : [b, a];
+  if (long.length - short.length !== 1) return false;
+  return [...long].some((_, i) => long.slice(0, i) + long.slice(i + 1) === short);
+}
+
+/**
+ * Guide pages and sections that match, at most five, from MkDocs' index. Matched as names and
+ * titles are in the backend: spacing and punctuation ignored, the words in any order, a longer
+ * word one letter out. The title before the text, and a match that needed a typo last and only
+ * when the others leave room.
+ */
 export function guideMatches(index: GuidePage[], q: string): GuidePage[] {
-  const folded = q.trim().toLowerCase();
-  if (folded === "") return [];
-  return index.filter((page) => page.title.toLowerCase().includes(folded)).slice(0, 5);
+  const words = wordsOf(q);
+  if (words.length === 0) return [];
+  const squeezed = words.join("");
+  const ranked: { page: GuidePage; rank: number }[] = [];
+  const typos: GuidePage[] = [];
+  for (const page of index) {
+    const title = wordsOf(page.title);
+    const titleRun = title.join("");
+    // Markup is dropped before the text is read: a tag's name is not a word of the page.
+    const text = wordsOf((page.text ?? "").replace(/<[^>]*>/g, " "));
+    const textRun = text.join("");
+    if (titleRun.startsWith(squeezed)) ranked.push({ page, rank: 0 });
+    else if (titleRun.includes(squeezed)) ranked.push({ page, rank: 1 });
+    else if (words.every((word) => titleRun.includes(word))) ranked.push({ page, rank: 2 });
+    else if (textRun.includes(squeezed)) ranked.push({ page, rank: 3 });
+    else if (words.every((word) => titleRun.includes(word) || textRun.includes(word))) ranked.push({ page, rank: 4 });
+    else {
+      const all = new Set([...title, ...text]);
+      const missing = words.filter((word) => !titleRun.includes(word) && !textRun.includes(word));
+      if (missing.every((word) => word.length >= MIN_TYPO && [...all].some((other) => oneLetterOut(word, other)))) typos.push(page);
+    }
+  }
+  // Array.sort is stable: within a rank, the guide's own order.
+  const best = ranked.sort((a, b) => a.rank - b.rank).map((r) => r.page);
+  return [...best, ...typos].slice(0, GUIDE_MAX);
 }
