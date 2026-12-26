@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: ProbeOwl API
   description: Validate production data across databases and APIs, safely.
-  version: 0.3.1
+  version: 0.3.2
 paths:
   /api/applications:
     get:
@@ -6835,6 +6835,13 @@ components:
           $ref: '#/components/schemas/StoreInfo'
         keychain:
           $ref: '#/components/schemas/KeychainInfo'
+        demo:
+          type: boolean
+          title: Demo
+          description: 'True under owl demo: everything read is invented data bundled
+            with ProbeOwl. The web app says so on every screen and turns Add connection
+            off.'
+          default: false
       additionalProperties: false
       type: object
       required:

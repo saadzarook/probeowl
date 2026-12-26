@@ -1,7 +1,8 @@
 // Author: @SaadZarook
 import type { ConnectorStatus } from "./api/client";
 
-const TYPES: Record<string, string> = { sqlserver: "SQL Server", oracle: "Oracle", mariadb: "MariaDB", rest: "REST" };
+// sqlite is owl demo's bundled file: no connector file can name it.
+const TYPES: Record<string, string> = { sqlserver: "SQL Server", oracle: "Oracle", mariadb: "MariaDB", rest: "REST", sqlite: "Demo data" };
 
 /** The connector type as a person says it; an unknown type is shown as given. */
 export function typeTitle(type: string): string {

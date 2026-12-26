@@ -29,12 +29,14 @@ jobs:
           EVENT: ${{ github.event_name }}
         # Packaging: the project and its lock, the CLI, the build hooks that put the web app, the
         # guide and the licences in the wheel, the web app's and the guide's own dependencies and
-        # build settings, the check itself, and this workflow. Every push to main runs it.
+        # build settings, the check itself, and this workflow. And what owl demo carries or runs
+        # on: its data, applications and connector, the fake APIs, the examples its applications
+        # are built from, and its exit check (#269). Every push to main runs it.
         run: |
           if [ "$EVENT" != "pull_request" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           changed=$(git diff --name-only "origin/$BASE...HEAD")
           printf '%s\n' "$changed"
-          if printf '%s\n' "$changed" | grep -qE '^(backend/(pyproject\.toml|uv\.lock|hatch_build\.py|guide_build\.py|release_notices\.py)$|backend/probeowl/cli/|backend/probeowl/secrets\.py$|dev/ci/keychain\.sh$|web/(package\.json|package-lock\.json|vite\.config\.ts)$|guide/(mkdocs\.yml|requirements\.txt|hooks\.py)$|dev/release/|\.github/workflows/wheel\.yml$)'; then
+          if printf '%s\n' "$changed" | grep -qE '^(backend/(pyproject\.toml|uv\.lock|hatch_build\.py|guide_build\.py|release_notices\.py)$|backend/probeowl/cli/|backend/probeowl/secrets\.py$|backend/probeowl/demo/|backend/probeowl/connectors/demo\.py$|backend/ci/demo_exit_check\.py$|dev/demo/|dev/fakes/|examples/|dev/ci/keychain\.sh$|web/(package\.json|package-lock\.json|vite\.config\.ts)$|guide/(mkdocs\.yml|requirements\.txt|hooks\.py)$|dev/release/|\.github/workflows/wheel\.yml$)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "Nothing that goes in the wheel changed: the wheel check is not needed."
@@ -53,3 +55,9 @@ jobs:
       - name: Build, install and check the wheel
         if: steps.changed.outputs.run == 'true'
         run: bash dev/release/wheel_check.sh
+      - name: The same wheel on another day (#155)
+        # Builds twice, the second time with the clock three days ahead, and compares.
+        if: steps.changed.outputs.run == 'true'
+        run: |
+          sudo apt-get install -y --no-install-recommends faketime
+          bash dev/release/same_wheel.sh

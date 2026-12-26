@@ -6,6 +6,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import Protocol
 
+from probeowl.connectors.demo import DemoAdapter
 from probeowl.connectors.lookup import LookupResult
 from probeowl.connectors.mariadb import MariaDbAdapter
 from probeowl.connectors.oracle import OracleAdapter
@@ -22,6 +23,8 @@ _SQL_ADAPTERS: dict[str, type[SqlAdapter]] = {
     "sqlserver": SqlServerAdapter,
     "oracle": OracleAdapter,
     "mariadb": MariaDbAdapter,
+    # The demo's alone: no connector file can name it (docs/owl-demo.md).
+    "sqlite": DemoAdapter,
 }
 
 
@@ -63,7 +66,8 @@ def configured_guards(connector: SqlConnector, environment: str) -> list[str]:
     """The guards a lookup on this binding runs under, from config: no secret, no connection."""
     binding = connector.environments[environment]
     # Never connects, so it needs no password.
-    return _SQL_ADAPTERS[connector.type](binding, "", _with_ceiling(connector, None)).guards()
+    adapter = _SQL_ADAPTERS[connector.type]
+    return adapter.for_binding(binding, "", _with_ceiling(connector, None)).guards()
 
 
 def _with_ceiling(connector: SqlConnector, limits: SqlLimits | None) -> SqlLimits:
@@ -80,8 +84,11 @@ def open_sql(
     binding = connector.environments.get(environment)
     if binding is None:
         return None
-    password = _secret(connector, environment, binding.secret, secrets)
-    return _SQL_ADAPTERS[connector.type](binding, password, _with_ceiling(connector, limits))
+    adapter = _SQL_ADAPTERS[connector.type]
+    password = ""
+    if adapter.needs_secret:
+        password = _secret(connector, environment, binding.secret, secrets)
+    return adapter.for_binding(binding, password, _with_ceiling(connector, limits))
 
 
 def _secret(

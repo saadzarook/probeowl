@@ -80,6 +80,7 @@ def prepare(
     _refuse_other_databases(tree, rules, {d.lower() for d in allowed_databases})
     tokens = Dialect.get_or_raise(rules.sqlglot_dialect).tokenize(sql)
     _refuse_run_comments(sql, tokens)
+    _refuse_dollar_parameters(tokens)
     names = sorted({p.name for p in tree.find_all(exp.Placeholder)})
     values = {name: _value(name, parameters) for name in names}
     placed = _placeholders(tokens, tree)
@@ -242,6 +243,15 @@ def _refuse_run_comments(sql: str, tokens: list[Token]) -> None:
                 )
     if tokens and tokens[-1].token_type == TokenType.SEMICOLON:
         raise GuardViolation("end the query without a semicolon: it runs as written")
+
+
+def _refuse_dollar_parameters(tokens: list[Token]) -> None:
+    # $name is a parameter to SQLite and PostgreSQL, and a column's name to sqlglot, so the parse
+    # shows no parameter and nothing would be bound. A name with $ inside it (v$session) and a
+    # quoted one ("$c") are not this.
+    for token in tokens:
+        if token.token_type == TokenType.VAR and token.text.startswith("$"):
+            raise GuardViolation("use named parameters (:name), not $name")
 
 
 def _placeholders(tokens: list[Token], tree: exp.Query) -> list[tuple[int, int, str]]:

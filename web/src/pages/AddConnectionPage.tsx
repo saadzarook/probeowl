@@ -16,6 +16,7 @@ import {
 } from "../api/client";
 import { ChangePreview } from "../components/ChangePreview";
 import { ConfirmSuggested } from "../components/ConfirmSuggested";
+import { NOT_IN_THE_DEMO, useDemo } from "../components/DemoBanner";
 import { EmptyState, GuideLink } from "../components/EmptyState";
 import { DEFAULT_PORTS, parseConnectionString, withoutPassword, type ConnectionType } from "../connectionString";
 import { useSelection } from "../selection";
@@ -66,6 +67,7 @@ function bindingOf(type: ConnectionType, f: Fields): SaveConnector["binding"] {
 /** Add connection: a new connector, or a binding for an environment not bound yet, with its password kept in this machine's keychain. */
 export function AddConnectionPage() {
   const { application, environment, selectEnvironment } = useSelection();
+  const demo = useDemo();
   const [params] = useSearchParams();
   const client = useQueryClient();
   const existing = params.get("connector") ?? undefined;
@@ -130,6 +132,16 @@ export function AddConnectionPage() {
     mutationFn: () => testDraftConnection(application?.name ?? "", { ...draftBody(), password: null, use_saved_password: true }),
   });
 
+  if (demo) {
+    // The API refuses it too; the form is not shown, so nothing is typed that can't be saved.
+    return (
+      <EmptyState level={1} title="Add connection is off in the demo" message={NOT_IN_THE_DEMO}>
+        <RouterLink className={buttonClass({ variant: "outline" })} to="/connectors">
+          Back to Connectors
+        </RouterLink>
+      </EmptyState>
+    );
+  }
   if (!application) {
     return <EmptyState level={1} title="Choose an application" message="A connection belongs to one application: choose it in the top bar." />;
   }

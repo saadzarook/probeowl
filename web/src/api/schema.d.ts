@@ -3363,6 +3363,12 @@ export interface components {
             config_folder: string;
             store: components["schemas"]["StoreInfo"];
             keychain: components["schemas"]["KeychainInfo"];
+            /**
+             * Demo
+             * @description True under owl demo: everything read is invented data bundled with ProbeOwl. The web app says so on every screen and turns Add connection off.
+             * @default false
+             */
+            demo: boolean;
         };
         /**
          * SqlBindingDraft

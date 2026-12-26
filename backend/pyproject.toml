@@ -1,7 +1,7 @@
 # Author: @SaadZarook
 [project]
 name = "probeowl"
-version = "0.3.1"
+version = "0.3.2"
 description = "Validate production data across databases and APIs, safely."
 license = "Apache-2.0"
 authors = [{ name = "Saad Zarook (@SaadZarook)" }]
@@ -64,6 +64,11 @@ packages = ["probeowl"]
 "../plugins" = "plugins"
 # owl mcp's examples tool reads them (#39); a checkout reads ../examples instead.
 "../examples" = "probeowl/bundled_examples"
+# owl demo starts them (docs/owl-demo.md); a checkout reads ../dev/fakes instead.
+"../dev/fakes/payments.py" = "probeowl/demo/fakes/payments.py"
+"../dev/fakes/door_controller.py" = "probeowl/demo/fakes/door_controller.py"
+# The demo's two applications, built from examples/ by dev/demo/build_config.py.
+"../dev/demo/config" = "probeowl/demo/config"
 
 # A release wheel carries the web app's build (hatch_build.py); editable installs do not.
 [tool.hatch.build.targets.wheel.hooks.custom]

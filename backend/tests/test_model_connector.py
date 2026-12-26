@@ -1,10 +1,15 @@
 # Author: @SaadZarook
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
+from probeowl.errors import ConfigError
 from probeowl.model import Application, Connector, RestConnector, SqlConnector
+from probeowl.model.load import load_file
+from probeowl.model.schemas import build_schemas
 
 connector_adapter: TypeAdapter[Connector] = TypeAdapter(Connector)
 
@@ -65,6 +70,31 @@ def test_unknown_connector_type_is_rejected() -> None:
     data = wallet_db() | {"type": "postgres"}
     with pytest.raises(ValidationError, match="does not match any of the expected tags"):
         connector_adapter.validate_python(data)
+
+
+def test_no_connector_file_can_name_sqlite_which_is_the_demos_alone() -> None:
+    # The guards hold rules for SQLite, for owl demo's bundled file (docs/owl-demo.md). That makes
+    # it no type a person's connector can have, in the model or in the contract's schema.
+    data = wallet_db() | {"type": "sqlite"}
+    with pytest.raises(ValidationError, match="does not match any of the expected tags"):
+        connector_adapter.validate_python(data)
+    schema = json.loads(build_schemas()["connector.schema.json"])
+    assert "sqlite" not in schema["discriminator"]["mapping"]
+    assert schema["$defs"]["SqlConnector"]["properties"]["type"]["enum"] == [
+        "sqlserver",
+        "oracle",
+        "mariadb",
+    ]
+
+
+def test_a_connector_file_that_names_sqlite_is_refused(tmp_path: Path) -> None:
+    file = tmp_path / "demo_db.yaml"
+    file.write_text(
+        "connector: demo_db\ntype: sqlite\nenvironments:\n  uat:\n    host: demo.db\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ConfigError, match=r"demo_db\.yaml"):
+        load_file(file)
 
 
 def test_sql_binding_fields_are_not_accepted_on_rest() -> None:

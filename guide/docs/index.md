@@ -19,8 +19,10 @@ There are two ways to look:
 
 <div class="grid cards" markdown>
 
-- **[Getting started](getting-started.md)**: run the examples, with their planted problems,
-  in one command.
+- **[Try the demo](demo.md)**: `owl demo` shows ProbeOwl on invented data it carries. No
+  database, password or setup.
+- **[Getting started](getting-started.md)**: install it, and run the examples against real
+  test databases.
 - **[Your first application](first-application.md)**: set up in the browser: your application,
   its first connection, then an entity and a probe.
 - **[Concepts](concepts.md)**: applications, connectors, entities, locations, probes and

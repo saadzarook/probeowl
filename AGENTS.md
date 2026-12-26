@@ -65,10 +65,13 @@ Full glossary: `docs/design.md`, section Glossary.
 - **Table catalog**, **table label** (Transaction, Master, Audit, Log, Reference, External mapping, Outbox), **column role**.
 - **Healthy comparison**: the same probe on a known-good subject, side by side.
 - **Expected to vary**: a compare field that normally differs between two healthy records, such as an amount or a timestamp. Shown in the differences, but never highlighted as a likely cause.
+- **Block**: one expectation drawn as a sentence of choices; a view of its rule, never a second copy.
+- **Example**: a healthy record given to probe by example, which proposes the checks that hold for every example.
 - **Runbook** and **step** (read query, reference query, write query, external query, manual step, probe). **Write queries are never run.**
 - **Row ceiling**: the most rows any lookup on a connector can return, set in the connector's guards (default 1,000). A location's `max_rows` can't exceed it, and the adapter enforces it at run time too.
 - **Guard**, **save checks**, **circuit breaker**, **kill switch** (global, per application or per connector), **masking**, **actor**.
 - **Plugin**: a first-party tool or integration in `plugins/<name>/`. **Capability**: what its manifest declares, and all it is given. **Manifest**: its `plugin.yaml`.
+- **Demo**: `owl demo`, the product on invented data bundled with it, in its own folder and store. Never a probed system; its connector opens only the bundled file.
 - **Store**: ProbeOwl's own database (SQLite, PostgreSQL, SQL Server, Oracle or MariaDB). Never a probed database.
 - Do not use "trace" for a probe kind. "Trace" only means a Dynatrace or OpenTelemetry trace.
 

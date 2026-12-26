@@ -19,8 +19,15 @@ from probeowl.runs import RunService
 class ConfigReloader:
     """Reloads owl serve's config folder in place of the configuration it loaded."""
 
-    def __init__(self, folder: Path, config_folder: ConfigFolder, runs: RunService):
+    def __init__(
+        self,
+        folder: Path,
+        config_folder: ConfigFolder,
+        runs: RunService,
+        load: Callable[[Path], dict[str, LoadedApplication]] = load_applications,
+    ):
         self._folder = folder  # as owl serve was given it, as at start
+        self._load = load  # as at start too: owl demo's adds its connectors
         self._config_folder = config_folder
         self._runs = runs
         # Sent with every API response, so an open screen sees that owl reload loaded a new one.
@@ -43,7 +50,7 @@ class ConfigReloader:
         def load() -> dict[str, LoadedApplication]:
             if change is not None:
                 change()
-            return load_applications(self._folder)
+            return self._load(self._folder)
 
         with self._config_folder.lock:
             self._runs.reload(load, record)

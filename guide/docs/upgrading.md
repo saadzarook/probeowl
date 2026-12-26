@@ -27,6 +27,15 @@ owl check probeowl         # names any file the new release reads differently
   everyone installs the same release. An older `owl serve` refuses a newer store with the same
   kind of line.
 
+## 0.3.2, from 0.3.1
+
+- **Nothing to run.** This release has no store migration.
+- **A query that writes a parameter as `$name` is refused** when its probe or runbook is saved
+  or run, with "use named parameters (:name), not $name". Write it as `:name`. A name with `$`
+  inside it, such as Oracle's `v$session`, is read as before.
+- **New: `owl demo`** shows ProbeOwl on invented data it carries. It keeps its own folder, store
+  and port, and never touches what `owl serve` uses: see [Try the demo](demo.md).
+
 ## 0.3.1, from 0.3.0
 
 - **Run `owl store upgrade`.** This release has two store migrations (0011 and 0012): each

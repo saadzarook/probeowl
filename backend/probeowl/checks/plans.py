@@ -26,7 +26,13 @@ SMALL_TABLE_ROWS = 1000
 # Plans answer quickly, but Oracle's EXPLAIN PLAN takes longer than a keyed lookup.
 PLAN_LIMITS = SqlLimits(statement_timeout_s=10)
 IDENTIFIER_INDEX = "Identifier index"
-_DIALECTS = {"sqlserver": "SQL Server", "oracle": "Oracle", "mariadb": "MariaDB"}
+# sqlite is owl demo's bundled file: its plan checks read SQLite's query plan.
+_DIALECTS = {
+    "sqlserver": "SQL Server",
+    "oracle": "Oracle",
+    "mariadb": "MariaDB",
+    "sqlite": "Demo data",
+}
 # SQL Server reads a plan with fixed literals (sqlserver.plan_sql); MariaDB's EXPLAIN gets
 # the placeholders' values from the check, not a subject's.
 PLACEHOLDER_NOTE = "planned with placeholder values; the real plan can differ for unusual values"

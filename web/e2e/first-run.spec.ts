@@ -1,5 +1,6 @@
 // Author: @SaadZarook
 import AxeBuilder from "@axe-core/playwright";
+import { expectNoOverflow } from "./overflow";
 import { expect, test, type Page } from "@playwright/test";
 
 // First run in the browser (#36): with no applications, every screen opens the setup.
@@ -12,6 +13,24 @@ async function nameIt(page: Page, name: string, owner: string) {
   await page.getByLabel("Owning team").fill(owner);
 }
 
+for (const theme of ["light", "dark"] as const) {
+  for (const width of [1440, 390]) {
+    test(`first-run setup offers the demo first, and says why it is a command of its own (#269), ${theme} ${width}`, async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem("mock-no-applications", "1"));
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/setup");
+      const offer = page.getByRole("note").filter({ hasText: "Or try the demo first" });
+      await expect(offer).toContainText("run owl demo");
+      await expect(offer).toContainText("its own folder, port and store");
+      await expectNoOverflow(page, `first-run setup, ${theme} ${width}`);
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      const shots = process.env["SHOTS"];
+      if (shots) await page.screenshot({ path: `${shots}/first-run-demo-${theme}-${width}.png`, fullPage: true });
+    });
+  }
+}
+
 test("with no applications, every screen opens first-run setup", async ({ page }) => {
   for (const screen of ["/", "/inspect", "/validate", "/probes", "/tables", "/connectors"]) {
     await page.goto(screen);
@@ -20,7 +39,7 @@ test("with no applications, every screen opens first-run setup", async ({ page }
   }
   await expect(page.getByText("Your first application · owl init does the same from a terminal")).toBeVisible();
   await expect(page.getByRole("link", { name: "Your first application" })).toHaveAttribute("href", "/guide/first-application/");
-  await expect(page.getByRole("note")).toContainText("ProbeOwl made its store when it started");
+  await expect(page.getByRole("note").filter({ hasText: "its store" })).toContainText("ProbeOwl made its store when it started");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   // A tool needs no application, so it still opens.
   await page.goto("/tools/compare-files");
