@@ -310,10 +310,10 @@ test("every row says what it is, and the keys are on screen", async ({ page }) =
   await openWithKeys(page);
   for (const typed of ["", "top", "slow to start"]) {
     if (typed !== "") await search(page, typed);
-    const options = palette(page).getByRole("option");
-    const count = await options.count();
-    expect(count).toBeGreaterThan(0);
-    await expect(palette(page).locator('[role="option"] .palette-type:not(:empty)')).toHaveCount(count);
+    // No row without a label, asked in one question: the list can still be filling in, and a
+    // count of rows taken first would be compared with a count of labels taken later.
+    await expect(palette(page).getByRole("option").first()).toBeVisible();
+    await expect(palette(page).locator('[role="option"]:not(:has(.palette-type:not(:empty)))')).toHaveCount(0);
   }
   await search(page, "topup_comp");
   await expect(palette(page).getByRole("group", { name: "Probes" }).getByRole("option").first().locator(".palette-type")).toHaveText("Probe");
