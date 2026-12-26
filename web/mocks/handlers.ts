@@ -1015,10 +1015,10 @@ export const handlers = [
   http.get("/guide/search/search_index.json", () =>
     json({
       docs: [
-        { location: "getting-started/", title: "Getting started" },
-        { location: "troubleshooting/", title: "Troubleshooting" },
+        { location: "getting-started/", title: "Getting started", text: "<p>Install ProbeOwl, then write your first probes.</p>" },
+        { location: "troubleshooting/", title: "Troubleshooting", text: "" },
         { location: "troubleshooting/#owl-serve-is-slow-to-start-the-first-time", title: "owl serve is slow to start the first time" },
-        { location: "writing-probes/", title: "Writing probes" },
+        { location: "writing-probes/", title: "Writing probes", text: "<p>An <code>expectation</code> is one rule in a probe.</p>" },
       ],
     }),
   ),

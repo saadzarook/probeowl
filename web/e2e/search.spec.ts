@@ -166,6 +166,32 @@ test("the guide's pages are searched too", async ({ page }) => {
   await expect(palette(page).getByRole("group", { name: "Guide" }).getByRole("option")).toContainText("owl serve is slow to start");
 });
 
+test("the guide is matched loosely, by its titles and its text", async ({ page }) => {
+  await page.goto("/inspect");
+  await openWithKeys(page);
+  const pages = palette(page).getByRole("group", { name: "Guide" }).getByRole("option");
+  const cases: [string, string[]][] = [
+    ["start slow", ["owl serve is slow to start the first time"]], // two words, out of order
+    ["getting-started", ["Getting started"]], // a hyphen for the space
+    ["gettingstarted", ["Getting started"]],
+    ["troubleshoting", ["Troubleshooting"]], // a letter missing
+    ["trouble shooting", ["Troubleshooting"]],
+    ["expectation rule", ["Writing probes"]], // two words of its text
+    ["expectaton", ["Writing probes"]], // one of them, a letter missing
+    ["probes", ["Writing probes", "Getting started"]], // the title before the text
+  ];
+  for (const [typed, titles] of cases) {
+    await search(page, typed);
+    await expect(pages, typed).toHaveCount(titles.length);
+    for (const [at, title] of titles.entries()) await expect(pages.nth(at), typed).toContainText(title);
+  }
+  // Markup is not the page's words, and a short word is never taken for another.
+  for (const typed of ["code", "prob rulx", "ruel"]) {
+    await search(page, typed);
+    await expect(pages, typed).toHaveCount(0);
+  }
+});
+
 test("nothing found, and a search that fails, each say so", async ({ page }) => {
   await page.goto("/inspect");
   await openWithKeys(page);
