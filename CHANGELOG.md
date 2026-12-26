@@ -14,7 +14,7 @@ v0.4 phase (c) blocks and probe by example, v0.5 phase (d) New runbook. Template
 Backlog (#223).
 See docs/implementation-plan.md, Releases. -->
 
-## [0.3.2] - 2026-12-25
+## [0.3.2] - 2026-12-26
 
 owl demo: try ProbeOwl in minutes, with no setup. `uv tool install probeowl`, then `owl demo`,
 shows ProbeOwl on invented data it carries: no database, no password, no clone and no Docker.
