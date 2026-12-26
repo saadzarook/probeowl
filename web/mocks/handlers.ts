@@ -1017,6 +1017,7 @@ export const handlers = [
       docs: [
         { location: "getting-started/", title: "Getting started", text: "<p>Install ProbeOwl, then write your first probes.</p>" },
         { location: "troubleshooting/", title: "Troubleshooting", text: "" },
+        { location: "cli/#owl-validate-and-owl-inspect", title: "<code>owl validate</code> and <code>owl inspect</code>", text: "<p>Exit status &amp; output.</p>" },
         { location: "troubleshooting/#owl-serve-is-slow-to-start-the-first-time", title: "owl serve is slow to start the first time" },
         { location: "writing-probes/", title: "Writing probes", text: "<p>An <code>expectation</code> is one rule in a probe.</p>" },
       ],

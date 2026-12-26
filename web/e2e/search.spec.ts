@@ -185,8 +185,14 @@ test("the guide is matched loosely, by its titles and its text", async ({ page }
     await expect(pages, typed).toHaveCount(titles.length);
     for (const [at, title] of titles.entries()) await expect(pages.nth(at), typed).toContainText(title);
   }
+  // A title is shown as its words, not as the markup MkDocs indexes it with.
+  await search(page, "inspect owl validate");
+  await expect(pages).toHaveCount(1);
+  await expect(pages.first().locator(".palette-what")).toHaveText("owl validate and owl inspect");
+  await search(page, "exit status & output");
+  await expect(pages).toHaveCount(1);
   // Markup is not the page's words, and a short word is never taken for another.
-  for (const typed of ["code", "prob rulx", "ruel"]) {
+  for (const typed of ["code", "amp", "prob rulx", "ruel"]) {
     await search(page, typed);
     await expect(pages, typed).toHaveCount(0);
   }

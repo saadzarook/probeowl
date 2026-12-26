@@ -123,7 +123,7 @@ export function rememberRecent(item: Pick<SearchItem, "kind" | "application" | "
 export interface GuidePage {
   location: string;
   title: string;
-  /** The page's or section's words, as MkDocs indexes them; markup and all. */
+  /** The page's or section's words. */
   text?: string;
 }
 
@@ -131,6 +131,20 @@ const GUIDE_MAX = 5;
 /** A word this long may be one letter out, as in the backend's search (#286). */
 const MIN_TYPO = 5;
 const WORD = /[\p{L}\p{N}]+/gu;
+
+const ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
+
+/**
+ * MkDocs indexes a title and its text as HTML. This is the words alone: its tags dropped and the
+ * five entities it writes read back, so `<code>owl kill</code>` is shown and matched as owl kill.
+ */
+export function plainText(html: string): string {
+  return html
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&(?:amp|lt|gt|quot|#39);/g, (entity) => ENTITIES[entity] ?? entity)
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 const wordsOf = (text: string): string[] => text.toLowerCase().match(WORD) ?? [];
 
@@ -162,8 +176,7 @@ export function guideMatches(index: GuidePage[], q: string): GuidePage[] {
   for (const page of index) {
     const title = wordsOf(page.title);
     const titleRun = title.join("");
-    // Markup is dropped before the text is read: a tag's name is not a word of the page.
-    const text = wordsOf((page.text ?? "").replace(/<[^>]*>/g, " "));
+    const text = wordsOf(page.text ?? "");
     const textRun = text.join("");
     if (titleRun.startsWith(squeezed)) ranked.push({ page, rank: 0 });
     else if (titleRun.includes(squeezed)) ranked.push({ page, rank: 1 });

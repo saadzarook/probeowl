@@ -52,6 +52,8 @@ matched only by what was typed, and a masked value matches nothing.
 
 - **"Inspect" and "Validate" from search fill the field on the screen you are already on** (#285).
   Chosen on Inspect itself, or Validate on Validate, the value was left out.
+- **A guide page's title in search is shown as words.** A title written with code in it, such as
+  the CLI page's "owl validate and owl inspect", showed its `<code>` markup.
 
 ## [0.3.2] - 2026-12-26
 
