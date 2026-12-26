@@ -5,9 +5,12 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { searchAll, type SearchItem } from "../api/client";
+import { useEntities } from "../api/useEntities";
+import { useApplicationProbes } from "../api/useProbes";
+import { DEMO_TRIES, tryAddress } from "../demoTries";
 import { useReloadConfiguration } from "../api/useReloadConfiguration";
 import { reloadSummary } from "../reload";
-import { environmentFor, guideMatches, readRecent, rememberRecent, resultPath, withValue, type GuidePage } from "../search";
+import { environmentFor, filling, guideMatches, looksLikeAnId, readRecent, rememberRecent, resultPath, withValue, type GuidePage } from "../search";
 import { useSelection } from "../selection";
 import { useDemo } from "./DemoBanner";
 
@@ -26,9 +29,29 @@ const GROUP_TITLES: Record<SearchItem["kind"], string> = {
   run: "Runs",
 };
 
+/** What a row is, said on the row itself: a group's heading scrolls away. */
+const TYPE_LABELS: Record<SearchItem["kind"], string> = {
+  application: "Application",
+  entity: "Entity",
+  probe: "Probe",
+  location: "Location",
+  connector: "Connector",
+  runbook: "Runbook",
+  table: "Table",
+  column: "Column",
+  run: "Run",
+};
+
+/** How many of this application's probes and entities the palette lists before anything is typed. */
+const EMPTY_STATE_MAX = 6;
+
 interface Option {
   key: string;
   label: string;
+  /** What the row is: Probe, Table, Guide page, Action. */
+  type: string;
+  /** Selected without an arrow key or the pointer, once something is typed. Never a row that creates or changes anything. */
+  auto: boolean;
   detail?: string | null;
   labels?: string[];
   run: () => void;
@@ -70,8 +93,11 @@ function PaletteBody({ close, onNotice, returnFocus }: { close: () => void; onNo
   const id = useId();
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
-  const [everywhere, setEverywhere] = useState(application === undefined);
-  const [active, setActive] = useState(0);
+  // What the person chose. With no application chosen, or none loaded yet, there is only everywhere.
+  const [all, setEverywhere] = useState(false);
+  const everywhere = all || application === undefined;
+  // The row chosen with the arrows or the pointer; null until then, and again after each keystroke.
+  const [chosen, setChosen] = useState<number | null>(null);
   const [recent] = useState(readRecent);
 
   // Searched a moment after typing stops, not on every key.
@@ -81,6 +107,8 @@ function PaletteBody({ close, onNotice, returnFocus }: { close: () => void; onNo
   }, [typed]);
 
   const scope = everywhere ? undefined : application?.name;
+  const probes = useApplicationProbes(application?.name);
+  const entities = useEntities(application?.name);
   const results = useQuery({
     queryKey: ["search", q, scope ?? null],
     queryFn: () => searchAll(q, scope),
@@ -117,6 +145,9 @@ function PaletteBody({ close, onNotice, returnFocus }: { close: () => void; onNo
     void navigate(resultPath(item));
   }
 
+  // From what was typed, never from a stored run: a masked subject can't be offered here.
+  const idRows = looksLikeAnId(q) ? withTyped("Inspect this ID", "Validate this ID", q, true) : [];
+
   // Built on each render from what the palette shows: a handful of groups, cheap to rebuild.
   const groups: Group[] = (() => {
     const found: Group[] = [];
@@ -127,19 +158,56 @@ function PaletteBody({ close, onNotice, returnFocus }: { close: () => void; onNo
           options: recent.map((r) => ({
             key: `recent:${r.kind}:${r.application ?? ""}:${r.id}`,
             label: r.title,
-            detail: r.application ? `${GROUP_TITLES[r.kind]} · ${r.application}` : GROUP_TITLES[r.kind],
+            type: TYPE_LABELS[r.kind],
+            auto: false,
+            detail: r.application,
             run: () => openItem(r),
           })),
         });
       }
+      if (demo) {
+        found.push({
+          title: "Try in the demo",
+          options: DEMO_TRIES.map((t) => ({
+            key: `try:${t.id}`,
+            label: t.label,
+            type: "Demo",
+            auto: false,
+            detail: t.shows,
+            // Filled in, never run: the demo's start page opens the screen, and the person presses the button.
+            run: () => go(tryAddress(t.id)),
+          })),
+        });
+      }
+      if (application) {
+        const own = (kind: "probe" | "entity", all: { name: string; title: string; detail: string | null }[]): Group => ({
+          title: `${GROUP_TITLES[kind]} in ${application.title}`,
+          more: Math.max(all.length - EMPTY_STATE_MAX, 0),
+          options: all.slice(0, EMPTY_STATE_MAX).map((it) => ({
+            key: `own:${kind}:${it.name}`,
+            label: it.title,
+            type: TYPE_LABELS[kind],
+            auto: false,
+            detail: it.detail,
+            run: () => openItem({ kind, application: application.name, id: it.name, title: it.title }),
+          })),
+        });
+        found.push(own("probe", (probes.data ?? []).map((p) => ({ name: p.name, title: p.title, detail: p.entity }))));
+        found.push(own("entity", (entities.data ?? []).map((e) => ({ name: e.entity, title: e.title, detail: e.root_key }))));
+      }
     }
-    for (const group of results.data?.groups ?? []) {
+    const matched = results.data?.groups ?? [];
+    // A pasted ID with nothing stored under it is most likely a subject to look up: offered first.
+    if (idRows.length > 0 && matched.length === 0) found.push({ title: "This ID", options: idRows });
+    for (const group of q === "" ? [] : matched) {
       found.push({
         title: GROUP_TITLES[group.kind],
         more: group.more,
         options: group.items.map((item) => ({
           key: `${item.kind}:${item.application ?? ""}:${item.id}`,
           label: item.title,
+          type: TYPE_LABELS[item.kind],
+          auto: true,
           detail: [item.detail, everywhere && item.application ? item.application : null].filter(Boolean).join(" · ") || null,
           labels: item.labels,
           run: () => openItem(item),
@@ -153,6 +221,8 @@ function PaletteBody({ close, onNotice, returnFocus }: { close: () => void; onNo
         options: pages.map((page) => ({
           key: `guide:${page.location}`,
           label: page.title,
+          type: "Guide page",
+          auto: true,
           run: () => {
             close();
             window.location.assign(`/guide/${page.location}`);
@@ -160,59 +230,67 @@ function PaletteBody({ close, onNotice, returnFocus }: { close: () => void; onNo
         })),
       });
     }
+    if (idRows.length > 0 && matched.length > 0) found.push({ title: "This ID", options: idRows });
     found.push({ title: "Actions", options: actions() });
     return found.filter((g) => g.options.length > 0);
   })();
 
   function actions(): Option[] {
+    const action = (key: string, label: string, run: () => void): Option => ({ key: `action:${key}`, label, type: "Action", auto: false, run });
     const all: Option[] = [
-      { key: "action:new-entity", label: "New entity", run: () => go("/probes/new-entity") },
-      { key: "action:new-probe", label: "New probe", run: () => go("/probes?new=validate") },
+      action("new-entity", "New entity", () => go("/probes/new-entity")),
+      action("new-probe", "New probe", () => go("/probes?new=validate")),
       // Not offered in owl demo, where nothing can be added.
-      ...(demo ? [] : [{ key: "action:add-connection", label: "Add connection", run: () => go("/connectors/new") }]),
-      {
-        key: "action:reload",
-        label: "Reload configuration",
-        run: () => {
-          close();
-          reload.mutate(undefined, {
-            onSuccess: (report) => onNotice(reloadSummary(report).join(" ")),
-            onError: (error) => onNotice(error.message),
-          });
-        },
-      },
+      ...(demo ? [] : [action("add-connection", "Add connection", () => go("/connectors/new"))]),
+      action("reload", "Reload configuration", () => {
+        close();
+        reload.mutate(undefined, {
+          onSuccess: (report) => onNotice(reloadSummary(report).join(" ")),
+          onError: (error) => onNotice(error.message),
+        });
+      }),
     ];
-    const matching = q === "" ? all : all.filter((a) => a.label.toLowerCase().includes(q.toLowerCase()));
-    if (q === "") return matching;
-    // Filled in, never run: the person presses Inspect or Validate there.
+    if (q === "") return all;
+    const matching = all.filter((a) => a.label.toLowerCase().includes(q.toLowerCase()));
+    // What was typed isn't shaped like an ID, but may still be one: offered last.
+    return idRows.length > 0 ? matching : [...matching, ...withTyped(`Inspect "${q}"`, `Validate "${q}"`, null, false)];
+  }
+
+  // Filled in, never run: the person presses Inspect or Validate there.
+  function withTyped(inspect: string, validate: string, detail: string | null, auto: boolean): Option[] {
     return [
-      ...matching,
-      { key: "action:inspect", label: `Inspect "${q}"`, run: () => go(withValue("/inspect", q)) },
-      { key: "action:validate", label: `Validate "${q}"`, run: () => go(withValue("/validate", q)) },
+      { key: "action:inspect", label: inspect, type: "Action", auto, detail, run: () => go(withValue("/inspect", q), filling()) },
+      { key: "action:validate", label: validate, type: "Action", auto, detail, run: () => go(withValue("/validate", q), filling()) },
     ];
   }
 
-  function go(path: string) {
+  function go(path: string, state?: { fill: string }) {
     close();
-    void navigate(path);
+    void navigate(path, { state });
   }
 
   const flat = groups.flatMap((g) => g.options);
-  const current = Math.min(active, Math.max(flat.length - 1, 0));
+  // Before anything is typed nothing is selected, so Enter does nothing. After, the first row
+  // that only opens something; one that creates or changes something waits for an arrow key.
+  const first = q === "" ? -1 : flat.findIndex((o) => o.auto);
+  const current = chosen !== null && chosen < flat.length ? chosen : first;
   const optionId = (index: number) => `${id}-option-${index}`;
 
   function onKey(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "ArrowDown") {
+    if (event.key === "ArrowDown" && flat.length > 0) {
       event.preventDefault();
-      setActive((current + 1) % Math.max(flat.length, 1));
-    } else if (event.key === "ArrowUp") {
+      setChosen((current + 1) % flat.length);
+    } else if (event.key === "ArrowUp" && flat.length > 0) {
       event.preventDefault();
-      setActive((current - 1 + flat.length) % Math.max(flat.length, 1));
+      setChosen(current <= 0 ? flat.length - 1 : current - 1);
     } else if (event.key === "Enter") {
       event.preventDefault();
       flat[current]?.run();
     }
   }
+
+  const nothing = q !== "" && results.isSuccess && results.data.groups.length === 0;
+  const pages = guideMatches(guide.data ?? [], q).length;
 
   let index = -1;
   return (
@@ -236,21 +314,30 @@ function PaletteBody({ close, onNotice, returnFocus }: { close: () => void; onNo
         aria-expanded="true"
         aria-controls={`${id}-list`}
         aria-autocomplete="list"
-        aria-activedescendant={flat.length > 0 ? optionId(current) : undefined}
+        aria-activedescendant={current >= 0 ? optionId(current) : undefined}
         placeholder="Search probes, entities, tables, runs, the guide…"
         autoComplete="off"
         spellCheck={false}
         value={typed}
         onChange={(e) => {
           setTyped(e.target.value);
-          setActive(0);
+          setChosen(null);
         }}
         onKeyDown={onKey}
       />
-      <label className="palette-scope">
-        <input type="checkbox" checked={everywhere} disabled={application === undefined} onChange={(e) => setEverywhere(e.target.checked)} />
-        All applications{application && !everywhere ? ` (now: ${application.title})` : ""}
-      </label>
+      {application && (
+        <fieldset className="palette-scope">
+          <legend className="sr-only">Search in</legend>
+          <label>
+            <input type="radio" name={`${id}-scope`} checked={!everywhere} onChange={() => setEverywhere(false)} />
+            <span>This application</span>
+          </label>
+          <label>
+            <input type="radio" name={`${id}-scope`} checked={everywhere} onChange={() => setEverywhere(true)} />
+            <span>All</span>
+          </label>
+        </fieldset>
+      )}
       {results.isFetching && <p className="hint" aria-busy="true">Searching…</p>}
       {results.isError && (
         <div role="alert" className="error-state">
@@ -260,12 +347,30 @@ function PaletteBody({ close, onNotice, returnFocus }: { close: () => void; onNo
           </Button>
         </div>
       )}
-      {q !== "" && results.isSuccess && (results.data.groups.length === 0) && <p className="hint">Nothing in ProbeOwl matches "{q}".</p>}
+      {nothing && (
+        <div className="palette-nothing" role="status">
+          <p>
+            No probe, entity, table or run in {scope && application ? application.title : "any application"} matches "{q}".
+            {pages > 0 ? " The guide has pages on it, below." : ""}
+          </p>
+          {pages === 0 && <p className="hint">Search matches names and titles as they are written.</p>}
+          <p className="palette-ways">
+            {scope !== undefined && (
+              <Button type="button" variant="outline" onClick={() => setEverywhere(true)}>
+                Search all applications
+              </Button>
+            )}
+            {pages === 0 && <a href="/guide/">Look in the guide</a>}
+          </p>
+        </div>
+      )}
       {guide.isError && q !== "" && <p className="hint">The guide's pages can't be searched here: its index wasn't found.</p>}
-      <div id={`${id}-list`} role="listbox" aria-label="Results" className="palette-list">
-        {groups.map((group) => (
-          <div key={group.title} role="group" aria-labelledby={`${id}-${group.title}`}>
-            <p id={`${id}-${group.title}`} className="palette-group" role="presentation">
+      {/* Busy from the first key until what was typed has been searched for. */}
+      <div id={`${id}-list`} role="listbox" aria-label="Results" aria-busy={typed.trim() !== q || results.isFetching} className="palette-list">
+        {groups.map((group, at) => (
+          // By its place, not its title: an id can't hold the spaces a title has.
+          <div key={group.title} role="group" aria-labelledby={`${id}-group-${at}`}>
+            <p id={`${id}-group-${at}`} className="palette-group" role="presentation">
               {group.title}
               {group.more ? <span className="hint"> · {group.more} more</span> : null}
             </p>
@@ -279,22 +384,30 @@ function PaletteBody({ close, onNotice, returnFocus }: { close: () => void; onNo
                   role="option"
                   aria-selected={mine === current}
                   className="palette-option"
-                  onMouseMove={() => setActive(mine)}
+                  onMouseMove={() => setChosen(mine)}
                   onClick={() => option.run()}
                 >
-                  <span>{option.label}</span>
-                  {option.detail && <span className="hint"> {option.detail}</span>}
-                  {(option.labels ?? []).map((label) => (
-                    <Badge key={label} className="ml-2">
-                      {label}
-                    </Badge>
-                  ))}
+                  <span className="palette-what">
+                    <span>{option.label}</span>
+                    {option.detail && <span className="hint"> {option.detail}</span>}
+                    {(option.labels ?? []).map((label) => (
+                      <Badge key={label} className="ml-2">
+                        {label}
+                      </Badge>
+                    ))}
+                  </span>
+                  <span className="palette-type">{option.type}</span>
                 </div>
               );
             })}
           </div>
         ))}
       </div>
+      {/* For the eye; the same is said to a screen reader in the hint above. */}
+      <p className="palette-keys" aria-hidden="true">
+        <kbd>↑</kbd>
+        <kbd>↓</kbd> move · <kbd>Enter</kbd> open · <kbd>Esc</kbd> close
+      </p>
     </Dialog.Content>
   );
 }

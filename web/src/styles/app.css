@@ -402,19 +402,22 @@ input.mono { font-family: var(--font-mono); }
   max-width: 420px;
 }
 
-/* Global search, the command palette (#38). */
+/* Global search, the command palette (#38, #285). The backdrop is darker than a dialog's and
+   blurred: the palette opens over any screen, and that screen's text must not read through. */
 .palette-overlay {
   position: fixed;
   inset: 0;
-  background: var(--ui-overlay);
+  background: var(--ui-overlay-strong);
+  backdrop-filter: blur(3px);
 }
 .palette {
   position: fixed;
-  top: 12vh;
+  /* Below the top bar and, at 1440 by 900, the demo's banner with its three things to try. */
+  top: 28vh;
   left: 50%;
   transform: translateX(-50%);
-  width: min(640px, calc(100vw - 32px));
-  max-height: 72vh;
+  width: min(560px, calc(100vw - 32px));
+  max-height: 64vh;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -424,12 +427,59 @@ input.mono { font-family: var(--font-mono); }
   border-radius: 8px;
   box-shadow: 0 12px 32px var(--ui-shadow);
 }
+/* A phone has no room to sit below anything: it takes the top of the screen. */
+@media (max-width: 640px) {
+  .palette {
+    top: 12px;
+    max-height: calc(100vh - 24px);
+  }
+}
 .palette-input {
   font-size: 1rem;
   padding: 8px 10px;
 }
 .palette-scope {
+  display: inline-flex;
+  align-self: flex-start;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
   font-size: 0.875rem;
+}
+.palette-scope label {
+  position: relative;
+  cursor: pointer;
+}
+/* The radio itself stays in the page for the keyboard and a screen reader; its label is what shows. */
+.palette-scope input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.palette-scope span {
+  display: block;
+  padding: 3px 10px;
+  border-radius: 4px;
+  color: var(--color-text-muted);
+}
+.palette-scope input:checked + span {
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 600;
+}
+.palette-scope input:focus-visible + span {
+  outline: 2px solid var(--color-action-blue);
+}
+.palette-nothing p {
+  margin: 4px 0;
+}
+.palette-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
 }
 .palette-list {
   overflow-y: auto;
@@ -441,13 +491,40 @@ input.mono { font-family: var(--font-mono); }
   color: var(--color-text-muted);
 }
 .palette-option {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
   padding: 6px 8px;
   border-radius: 4px;
   cursor: pointer;
 }
+.palette-what {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.palette-type {
+  flex: none;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
 .palette-option[aria-selected="true"] {
   background: var(--color-surface);
   outline: 2px solid var(--color-action-blue);
+}
+.palette-keys {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+.palette-keys kbd {
+  padding: 0 4px;
+  margin-right: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: 3px;
+  font-family: inherit;
 }
 .switch-notice {
   display: flex;

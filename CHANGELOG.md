@@ -14,6 +14,22 @@ v0.4 phase (c) blocks and probe by example, v0.5 phase (d) New runbook. Template
 Backlog (#223).
 See docs/implementation-plan.md, Releases. -->
 
+### Changed
+
+- **Search (Ctrl+K) reads more clearly** (#285). The page behind it is dimmed and blurred, and the
+  palette sits below the top bar. Before you type, nothing is selected and it lists recent items,
+  this application's probes and entities, and under `owl demo` its three things to try. Scope is a
+  switch, "This application · All". Every row says what it is, and the keys are shown. A row that
+  creates or changes something is never selected by itself: Enter opens it only after an arrow key.
+- **A pasted ID is offered first.** Something shaped like an ID or an email address, with nothing
+  stored under it, leads with "Inspect this ID" and "Validate this ID": filled in, never run. When
+  nothing matches, search says where it looked, and offers every application and the guide.
+
+### Fixed
+
+- **"Inspect" and "Validate" from search fill the field on the screen you are already on** (#285).
+  Chosen on Inspect itself, or Validate on Validate, the value was left out.
+
 ## [0.3.2] - 2026-12-26
 
 owl demo: try ProbeOwl in minutes, with no setup. `uv tool install probeowl`, then `owl demo`,

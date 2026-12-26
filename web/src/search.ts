@@ -40,6 +40,27 @@ export function resultPath(item: Pick<SearchItem, "kind" | "id">): string {
 /** Inspect or Validate with the value typed in the palette, filled in and not yet run. */
 export const withValue = (screen: "/inspect" | "/validate", value: string): string => at(screen, { value });
 
+/**
+ * Handed to Inspect or Validate with a value to fill in. Their forms read the address once, as
+ * they open; a new mark each time makes the form start again, also when that screen is already
+ * the one showing.
+ */
+export const filling = (): { fill: string } => ({ fill: String(Date.now()) });
+
+/** The mark filling() left on a navigation, if it left one: the form's key. */
+export function fillMark(state: unknown): string | undefined {
+  const mark = typeof state === "object" && state !== null ? (state as Record<string, unknown>)["fill"] : undefined;
+  return typeof mark === "string" ? mark : undefined;
+}
+
+/**
+ * Whether what was typed is shaped like an ID: one word with a digit or an @ in it, such as
+ * tp_91f2c7, VP00012931 or an email address. A plain word is more likely a name to search for.
+ */
+export function looksLikeAnId(q: string): boolean {
+  return q.length >= 3 && !/\s/.test(q) && /[0-9@]/.test(q);
+}
+
 export interface EnvironmentChoice {
   environment: EnvironmentSummary | undefined;
   /** What to tell the person when the environment shown changes; never silent. */

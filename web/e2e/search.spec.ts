@@ -1,10 +1,18 @@
 // Author: @SaadZarook
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { expectNoOverflow } from "./overflow";
 
 // Global search, the command palette (#38): Ctrl+K anywhere, / outside a text field, keyboard
 // first, each result on its own screen in its own application, and never a silent environment
 // change. Masked subjects show as [masked] and match nothing.
+//
+// Its UX pass (#285): nothing is selected before typing and no row that creates something is
+// ever selected by itself; the empty state says what is here; scope is a two-option switch; every
+// row says what it is; a pasted ID is offered to Inspect and Validate first. SHOTS=<folder> saves
+// the palette in the demo at 1440 and 390, light and dark, for the PR.
+
+const SHOTS = process.env["SHOTS"];
 
 const palette = (page: Page) => page.getByRole("dialog");
 const box = (page: Page) => palette(page).getByRole("combobox", { name: "Search" });
@@ -18,8 +26,8 @@ async function openWithKeys(page: Page) {
 
 async function search(page: Page, text: string) {
   await box(page).fill(text);
-  // The palette searches a moment after typing stops.
-  await expect(palette(page).getByText("Searching…")).toHaveCount(0);
+  // The palette searches a moment after typing stops: the list is busy until it shows that search.
+  await expect(palette(page).getByRole("listbox", { name: "Results" })).toHaveAttribute("aria-busy", "false");
 }
 
 test("Ctrl+K opens it, the arrows and Enter open a result, all from the keyboard", async ({ page }) => {
@@ -86,7 +94,7 @@ test("a result in another application opens there, and says so when its environm
   await page.getByRole("button", { name: /Onboarding/ }).last().click();
   await page.getByRole("banner").getByLabel("Environment").selectOption("staging");
   await openWithKeys(page);
-  await palette(page).getByLabel(/^All applications/).check();
+  await palette(page).getByRole("radio", { name: "All" }).check();
   await search(page, "Wallet");
   await palette(page).getByRole("group", { name: "Applications" }).getByRole("option", { name: /^Wallet/ }).click();
   // Wallet has no Staging: it opens in UAT, its first environment that isn't Production, and says so.
@@ -100,7 +108,7 @@ test("an application with nothing but Production opens there, and says it is Pro
   await page.goto("/inspect");
   await page.getByRole("banner").getByLabel("Environment").selectOption("uat");
   await openWithKeys(page);
-  await palette(page).getByLabel(/^All applications/).check();
+  await palette(page).getByRole("radio", { name: "All" }).check();
   await search(page, "Settlements");
   await palette(page).getByRole("option", { name: /^Settlements/ }).click();
   await expect(page.getByRole("banner").getByLabel("Environment")).toHaveValue("prod");
@@ -113,7 +121,7 @@ test("a result in the same environment opens with no notice, and the view stays 
   await page.goto("/inspect");
   await page.getByRole("banner").getByLabel("Environment").selectOption("uat");
   await openWithKeys(page);
-  await palette(page).getByLabel(/^All applications/).check();
+  await palette(page).getByRole("radio", { name: "All" }).check();
   await search(page, "access_db");
   await palette(page).getByRole("option", { name: /^access_db/ }).click();
   await expect(page).toHaveURL(/\/connectors\?connector=access_db$/);
@@ -131,7 +139,7 @@ test("Inspect and Validate with the typed value fill the field, and nothing runs
   await page.goto("/inspect");
   await openWithKeys(page);
   await search(page, "tp_91f2c7");
-  await palette(page).getByRole("option", { name: 'Validate "tp_91f2c7"' }).click();
+  await palette(page).getByRole("option", { name: /^Validate this ID/ }).click();
   await expect(page).toHaveURL(/\/validate\?value=tp_91f2c7$/);
   await expect(page.getByLabel("Any ID")).toHaveValue("tp_91f2c7");
   expect(runs).toEqual([]);
@@ -162,9 +170,199 @@ test("nothing found, and a search that fails, each say so", async ({ page }) => 
   await page.goto("/inspect");
   await openWithKeys(page);
   await search(page, "zzzz-nothing");
-  await expect(palette(page).getByText('Nothing in ProbeOwl matches "zzzz-nothing".')).toBeVisible();
+  const nothing = palette(page).locator(".palette-nothing");
+  await expect(nothing).toContainText(/No probe, entity, table or run in Wallet matches "zzzz-nothing"\./);
+  // Two ways on: the guide, and every application.
+  await expect(nothing.getByRole("link", { name: "Look in the guide" })).toHaveAttribute("href", "/guide/");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await nothing.getByRole("button", { name: "Search all applications" }).click();
+  await expect(palette(page).getByRole("radio", { name: "All" })).toBeChecked();
+  await expect(nothing).toContainText('in any application matches "zzzz-nothing".');
+  await expect(nothing.getByRole("button", { name: "Search all applications" })).toHaveCount(0);
   await search(page, "fail-search");
   const failed = palette(page).getByRole("alert");
   await expect(failed).toContainText("Search could not be run.");
   await expect(failed.getByRole("button", { name: "Retry" })).toBeVisible();
 });
+
+const selected = (page: Page) => palette(page).locator('[role="option"][aria-selected="true"]');
+
+test("nothing is selected before typing, and Enter on an empty box does nothing", async ({ page }) => {
+  await page.goto("/inspect");
+  await openWithKeys(page);
+  await expect(palette(page).getByRole("option").first()).toBeVisible();
+  await expect(selected(page)).toHaveCount(0);
+  await expect(box(page)).not.toHaveAttribute("aria-activedescendant");
+  await page.keyboard.press("Enter");
+  await expect(palette(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/inspect$/);
+  // The arrows still reach every row.
+  await page.keyboard.press("ArrowDown");
+  await expect(palette(page).getByRole("option").first()).toHaveAttribute("aria-selected", "true");
+});
+
+test("a row that creates or changes something is never selected by itself", async ({ page }) => {
+  await page.goto("/inspect");
+  await openWithKeys(page);
+  for (const typed of ["new", "reload"]) {
+    await search(page, typed);
+    await expect(palette(page).getByRole("group", { name: "Actions" }).getByRole("option").first()).toBeVisible();
+    await expect(selected(page).filter({ has: page.locator(".palette-type", { hasText: "Action" }) })).toHaveCount(0);
+  }
+  // Only actions match: Enter opens nothing, and the arrows get there.
+  await search(page, "new entity");
+  await expect(selected(page)).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/inspect$/);
+  await page.keyboard.press("ArrowDown");
+  await expect(selected(page)).toContainText("New entity");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/probes\/new-entity$/);
+});
+
+test("before typing it lists this application's probes and entities, then the actions", async ({ page }) => {
+  await page.goto("/inspect");
+  await openWithKeys(page);
+  const groups = palette(page).getByRole("listbox", { name: "Results" }).getByRole("group");
+  await expect(groups).toHaveCount(3);
+  await expect(groups.nth(0)).toHaveAccessibleName(/^Probes in Wallet/);
+  await expect(groups.nth(1)).toHaveAccessibleName(/^Entities in Wallet/);
+  await expect(groups.nth(2)).toHaveAccessibleName("Actions");
+  await expect(groups.nth(0).getByRole("option").first()).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await groups.nth(0).getByRole("option", { name: /^Top-up completed/ }).click();
+  await expect(page).toHaveURL(/\/probes\?probe=topup_completed$/);
+  // What was opened is first the next time.
+  await openWithKeys(page);
+  await expect(groups.nth(0)).toHaveAccessibleName("Recent");
+});
+
+test("in the demo its three things to try come before the probes, filled in and not run", async ({ page }) => {
+  const runs: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST" && new URL(r.url()).pathname === "/api/runs") runs.push(r.url());
+  });
+  await page.addInitScript(() => localStorage.setItem("mock-demo", "1"));
+  await page.goto("/probes");
+  await openWithKeys(page);
+  const groups = palette(page).getByRole("listbox", { name: "Results" }).getByRole("group");
+  await expect(groups.nth(0)).toHaveAccessibleName("Try in the demo");
+  await expect(groups.nth(0).getByRole("option")).toHaveCount(3);
+  await expect(groups.nth(1)).toHaveAccessibleName(/^Probes in /);
+  await groups.nth(0).getByRole("option", { name: /^Validate top-up tp_91f2c7/ }).click();
+  await expect(page).toHaveURL(/\/validate\?entity=topup&probe=topup_completed&value=tp_91f2c7$/);
+  await expect(page.getByLabel("Any ID")).toHaveValue("tp_91f2c7");
+  expect(runs).toEqual([]);
+});
+
+test("scope is a switch of two, moved with the arrow keys", async ({ page }) => {
+  await page.goto("/inspect");
+  await openWithKeys(page);
+  const here = palette(page).getByRole("radio", { name: "This application" });
+  const all = palette(page).getByRole("radio", { name: "All" });
+  await expect(palette(page).getByRole("group", { name: "Search in" }).getByRole("radio")).toHaveCount(2);
+  await expect(here).toBeChecked();
+  await here.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(all).toBeChecked();
+  await search(page, "access_db");
+  await expect(palette(page).getByRole("option", { name: /^access_db/ })).toBeVisible();
+  await all.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(here).toBeChecked();
+  await expect(palette(page).getByRole("option", { name: /^access_db/ })).toHaveCount(0);
+});
+
+test("every row says what it is, and the keys are on screen", async ({ page }) => {
+  await page.goto("/inspect");
+  await openWithKeys(page);
+  for (const typed of ["", "top", "slow to start"]) {
+    if (typed !== "") await search(page, typed);
+    const options = palette(page).getByRole("option");
+    const count = await options.count();
+    expect(count).toBeGreaterThan(0);
+    await expect(palette(page).locator('[role="option"] .palette-type:not(:empty)')).toHaveCount(count);
+  }
+  await search(page, "topup_comp");
+  await expect(palette(page).getByRole("group", { name: "Probes" }).getByRole("option").first().locator(".palette-type")).toHaveText("Probe");
+  await search(page, "slow to start");
+  await expect(palette(page).getByRole("group", { name: "Guide" }).getByRole("option").first().locator(".palette-type")).toHaveText("Guide page");
+  await expect(palette(page).locator(".palette-keys")).toHaveText("↑↓ move · Enter open · Esc close");
+});
+
+for (const pasted of ["tp_00000001", "nobody@example.com"]) {
+  test(`a pasted ID is offered to Inspect and Validate first: ${pasted}`, async ({ page }) => {
+    await page.goto("/inspect");
+    await openWithKeys(page);
+    await search(page, pasted);
+    const groups = palette(page).getByRole("listbox", { name: "Results" }).getByRole("group");
+    await expect(groups.first()).toHaveAccessibleName("This ID");
+    const rows = groups.first().getByRole("option");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toContainText("Inspect this ID");
+    await expect(rows.nth(0)).toContainText(pasted);
+    await expect(rows.nth(1)).toContainText("Validate this ID");
+    // Selected, since it only fills a field in: Enter opens Inspect, and nothing runs.
+    await expect(rows.nth(0)).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Enter");
+    await expect(page.getByLabel("Identifier")).toHaveValue(pasted);
+  });
+}
+
+test("Validate this ID fills the field on Validate itself, and nothing runs", async ({ page }) => {
+  const runs: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST" && new URL(r.url()).pathname === "/api/runs") runs.push(r.url());
+  });
+  await page.goto("/validate");
+  await page.getByLabel("Any ID").fill("typed-before");
+  await openWithKeys(page);
+  await search(page, "tp_00000001");
+  await palette(page).getByRole("option", { name: /^Validate this ID/ }).click();
+  await expect(page.getByLabel("Any ID")).toHaveValue("tp_00000001");
+  expect(runs).toEqual([]);
+});
+
+test("a plain word is searched for, and offered as an ID only last", async ({ page }) => {
+  await page.goto("/inspect");
+  await openWithKeys(page);
+  await search(page, "topup");
+  await expect(palette(page).getByRole("group", { name: "This ID" })).toHaveCount(0);
+  await expect(palette(page).getByRole("option").last()).toContainText('Validate "topup"');
+});
+
+for (const theme of ["light", "dark"] as const) {
+  for (const width of [1440, 390]) {
+    test(`the palette in the demo, ${theme} at ${width}: a backdrop, no sideways scroll, axe clean`, async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem("mock-demo", "1"));
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await page.goto("/validate");
+      await expect(page.locator(".demo-banner")).toBeVisible();
+      await page.getByRole("button", { name: /^Search/ }).click();
+      await expect(box(page)).toBeFocused();
+      await expect(palette(page).getByRole("group", { name: "Try in the demo" })).toBeVisible();
+      // The page behind is dimmed well past a dialog's backdrop, and blurred.
+      const backdrop = await page.locator(".palette-overlay").evaluate((el) => {
+        const style = getComputedStyle(el);
+        return { alpha: Number(/[\d.]+\)$/.exec(style.backgroundColor)?.[0].slice(0, -1) ?? "1"), blur: style.backdropFilter };
+      });
+      expect(backdrop.alpha).toBeGreaterThanOrEqual(0.7);
+      expect(backdrop.blur).toContain("blur");
+      if (width === 1440) {
+        // Clear of the demo's banner, and no wider than 560.
+        const top = await palette(page).evaluate((el) => el.getBoundingClientRect().top);
+        const bannerEnd = await page.locator(".demo-banner").evaluate((el) => el.getBoundingClientRect().bottom);
+        expect(top).toBeGreaterThanOrEqual(bannerEnd);
+        expect(await palette(page).evaluate((el) => el.getBoundingClientRect().width)).toBeLessThanOrEqual(560);
+      }
+      const states: [string, string][] = [["1-empty", ""], ["2-ledger", "ledger"], ["3-typo", "leger"], ["4-id", "tp_91f2c7"], ["5-nothing", "top up"]];
+      for (const [name, typed] of states) {
+        if (typed !== "") await search(page, typed);
+        await expectNoOverflow(page, `the palette, ${name}, ${theme} ${width}`);
+        expect((await new AxeBuilder({ page }).analyze()).violations, name).toEqual([]);
+        if (SHOTS) await page.screenshot({ path: `${SHOTS}/after-${name}-${width}-${theme}.png` });
+      }
+    });
+  }
+}
