@@ -162,10 +162,11 @@ function oneLetterOut(a: string, b: string): boolean {
 }
 
 /**
- * Guide pages and sections that match, at most five, from MkDocs' index. Matched as names and
- * titles are in the backend: spacing and punctuation ignored, the words in any order, a longer
- * word one letter out. The title before the text, and a match that needed a typo last and only
- * when the others leave room.
+ * Guide pages and sections that match, at most five, from MkDocs' index. Spacing and punctuation
+ * are ignored and the words may come in any order, in a title and in its text. A longer word may
+ * be one letter out of a word of the title only: a page's text holds so many words that a typo
+ * would find every page that mentions one. The title before the text, and a match that needed a
+ * typo last and only when the others leave room.
  */
 export function guideMatches(index: GuidePage[], q: string): GuidePage[] {
   const words = wordsOf(q);
@@ -176,17 +177,15 @@ export function guideMatches(index: GuidePage[], q: string): GuidePage[] {
   for (const page of index) {
     const title = wordsOf(page.title);
     const titleRun = title.join("");
-    const text = wordsOf(page.text ?? "");
-    const textRun = text.join("");
+    const textRun = wordsOf(page.text ?? "").join("");
     if (titleRun.startsWith(squeezed)) ranked.push({ page, rank: 0 });
     else if (titleRun.includes(squeezed)) ranked.push({ page, rank: 1 });
     else if (words.every((word) => titleRun.includes(word))) ranked.push({ page, rank: 2 });
     else if (textRun.includes(squeezed)) ranked.push({ page, rank: 3 });
     else if (words.every((word) => titleRun.includes(word) || textRun.includes(word))) ranked.push({ page, rank: 4 });
     else {
-      const all = new Set([...title, ...text]);
       const missing = words.filter((word) => !titleRun.includes(word) && !textRun.includes(word));
-      if (missing.every((word) => word.length >= MIN_TYPO && [...all].some((other) => oneLetterOut(word, other)))) typos.push(page);
+      if (missing.every((word) => word.length >= MIN_TYPO && title.some((other) => oneLetterOut(word, other)))) typos.push(page);
     }
   }
   // Array.sort is stable: within a rank, the guide's own order.

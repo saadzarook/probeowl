@@ -14,7 +14,7 @@ v0.4 phase (c) blocks and probe by example, v0.5 phase (d) New runbook. Template
 Backlog (#223).
 See docs/implementation-plan.md, Releases. -->
 
-## [0.3.3] - 2026-12-26
+## [0.3.3] - 2026-12-27
 
 Search that finds it. Ctrl+K reads clearly, says what is here before you type, and finds a name
 that is nearly right: `top up`, `wallet top` and `leger` each find what they mean. A run is still
@@ -40,8 +40,9 @@ matched only by what was typed, and a masked value matches nothing.
   matter (`top up` finds Top-up), the words can come in any order (`wallet top` finds "Top-up
   captured but wallet not credited"), and a word of five or more letters can be one letter out
   (`leger` finds the ledger). A table is found by its label and a column by its role. The guide's
-  pages are matched the same way, by their text as well as their titles. A near match comes after
-  every exact one. Runs are matched as before, by what was typed: a run's subject is never matched
+  pages are matched by their text as well as their titles, with the same rules for spacing and
+  word order; a letter out is allowed in a page's title only, so `leger` doesn't list every page
+  that mentions the ledger. A near match comes after every exact one. Runs are matched as before, by what was typed: a run's subject is never matched
   loosely, and a masked value still matches nothing.
 - **The web app's packages are up to date** within their major versions (#289): CodeMirror, Radix,
   TanStack Query, the fonts, and the build and test tools.

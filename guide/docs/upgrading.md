@@ -32,8 +32,9 @@ owl check probeowl         # names any file the new release reads differently
 - **Nothing to run.** This release has no store migration, and no config file or CLI output
   changes.
 - **Search finds more.** It now ignores spacing, takes words in any order and forgives one wrong
-  letter in a longer word, for names, titles, labels and the guide. A run is found as before: by
-  its id, or by its subject as typed.
+  letter in a longer word, for names, titles and labels. The guide's pages are found the same way
+  by their titles, and by their text when its words are typed as they are. A run is found as
+  before: by its id, or by its subject as typed.
 
 ## 0.3.2, from 0.3.1
 
