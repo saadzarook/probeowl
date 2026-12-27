@@ -166,6 +166,40 @@ test("the guide's pages are searched too", async ({ page }) => {
   await expect(palette(page).getByRole("group", { name: "Guide" }).getByRole("option")).toContainText("owl serve is slow to start");
 });
 
+test("a typo doesn't list the guide pages that only mention the word", async ({ page }) => {
+  await page.goto("/inspect");
+  await openWithKeys(page);
+  const pages = palette(page).getByRole("group", { name: "Guide" }).getByRole("option");
+  // Typed right, the page that mentions the ledger in its text is found.
+  await search(page, "ledger");
+  await expect(pages).toHaveCount(1);
+  await expect(pages.first()).toContainText("Reading a result");
+  // One letter out, that page is not listed. (That the ledger itself is found is the backend's,
+  // tested there and in the demo's exit check: these mocks match plainly.)
+  await search(page, "leger");
+  await expect(pages).toHaveCount(0);
+  // A typo of a title's own word still finds its page.
+  await search(page, "readng");
+  await expect(pages).toHaveCount(1);
+  await expect(pages.first()).toContainText("Reading a result");
+});
+
+test("markup in a guide page's title or text is shown as text, never made into elements", async ({ page }) => {
+  await page.goto("/inspect");
+  await openWithKeys(page);
+  const pages = palette(page).getByRole("group", { name: "Guide" }).getByRole("option");
+  // Found by its title, then by its text: both hold markup, written and escaped.
+  for (const typed of ["shown as text", "never as a page"]) {
+    await search(page, typed);
+    await expect(pages, typed).toHaveCount(1);
+    // The escaped tag is read back and shown as the characters it stands for.
+    await expect(pages.first().locator(".palette-what"), typed).toHaveText('Shown as text <img src=x onerror="window.__markup=1">');
+    // Nothing of the page became an element, and nothing in it ran.
+    await expect(palette(page).locator("img, script, b"), typed).toHaveCount(0);
+    expect(await page.evaluate(() => "__markup" in window), typed).toBe(false);
+  }
+});
+
 test("the guide is matched loosely, by its titles and its text", async ({ page }) => {
   await page.goto("/inspect");
   await openWithKeys(page);
@@ -177,7 +211,6 @@ test("the guide is matched loosely, by its titles and its text", async ({ page }
     ["troubleshoting", ["Troubleshooting"]], // a letter missing
     ["trouble shooting", ["Troubleshooting"]],
     ["expectation rule", ["Writing probes"]], // two words of its text
-    ["expectaton", ["Writing probes"]], // one of them, a letter missing
     ["probes", ["Writing probes", "Getting started"]], // the title before the text
   ];
   for (const [typed, titles] of cases) {
@@ -185,8 +218,15 @@ test("the guide is matched loosely, by its titles and its text", async ({ page }
     await expect(pages, typed).toHaveCount(titles.length);
     for (const [at, title] of titles.entries()) await expect(pages.nth(at), typed).toContainText(title);
   }
-  // Markup is not the page's words, and a short word is never taken for another.
-  for (const typed of ["code", "prob rulx", "ruel"]) {
+  // A title is shown as its words, not as the markup MkDocs indexes it with.
+  await search(page, "inspect owl validate");
+  await expect(pages).toHaveCount(1);
+  await expect(pages.first().locator(".palette-what")).toHaveText("owl validate and owl inspect");
+  await search(page, "exit status & output");
+  await expect(pages).toHaveCount(1);
+  // Markup is not the page's words, a short word is never taken for another, and a typo is
+  // allowed in a title only: a word of the text has to be typed as it is.
+  for (const typed of ["code", "amp", "prob rulx", "ruel", "expectaton", "expectaton rule"]) {
     await search(page, typed);
     await expect(pages, typed).toHaveCount(0);
   }
@@ -304,10 +344,10 @@ test("every row says what it is, and the keys are on screen", async ({ page }) =
   await openWithKeys(page);
   for (const typed of ["", "top", "slow to start"]) {
     if (typed !== "") await search(page, typed);
-    const options = palette(page).getByRole("option");
-    const count = await options.count();
-    expect(count).toBeGreaterThan(0);
-    await expect(palette(page).locator('[role="option"] .palette-type:not(:empty)')).toHaveCount(count);
+    // No row without a label, asked in one question: the list can still be filling in, and a
+    // count of rows taken first would be compared with a count of labels taken later.
+    await expect(palette(page).getByRole("option").first()).toBeVisible();
+    await expect(palette(page).locator('[role="option"]:not(:has(.palette-type:not(:empty)))')).toHaveCount(0);
   }
   await search(page, "topup_comp");
   await expect(palette(page).getByRole("group", { name: "Probes" }).getByRole("option").first().locator(".palette-type")).toHaveText("Probe");

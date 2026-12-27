@@ -10,7 +10,7 @@ import { useApplicationProbes } from "../api/useProbes";
 import { DEMO_TRIES, tryAddress } from "../demoTries";
 import { useReloadConfiguration } from "../api/useReloadConfiguration";
 import { reloadSummary } from "../reload";
-import { environmentFor, filling, guideMatches, looksLikeAnId, readRecent, rememberRecent, resultPath, withValue, type GuidePage } from "../search";
+import { environmentFor, filling, guideMatches, looksLikeAnId, plainText, readRecent, rememberRecent, resultPath, withValue, type GuidePage } from "../search";
 import { useSelection } from "../selection";
 import { useDemo } from "./DemoBanner";
 
@@ -124,7 +124,8 @@ function PaletteBody({ close, onNotice, returnFocus }: { close: () => void; onNo
       const response = await fetch("/guide/search/search_index.json");
       if (!response.ok) throw new Error("the guide's index could not be read");
       const body = (await response.json()) as { docs?: GuidePage[] };
-      return body.docs ?? [];
+      // Read as words once, here: a tag's name is neither shown in a result nor matched.
+      return (body.docs ?? []).map((page) => ({ location: page.location, title: plainText(page.title), text: plainText(page.text ?? "") }));
     },
     staleTime: Infinity,
     retry: false,
