@@ -35,7 +35,7 @@ function PluginPage({ screen }: { screen: PluginScreen }) {
       </div>
     );
   }
-  if (!plugins.data.some((p) => p.name === screen.plugin)) return <Navigate to="/inspect" replace />;
+  if (!plugins.data.some((p) => p.name === screen.plugin)) return <Navigate to="/" replace />;
   return <>{screen.element}</>;
 }
 

@@ -8,6 +8,7 @@ import { useEntities } from "../api/useEntities";
 import { useProbes } from "../api/useProbes";
 import { REASON_LABELS, REFERENCE_PLACEHOLDER } from "../reasons";
 import { sampleFromState } from "../samples";
+import { rememberKind } from "../kinds";
 import { useSelection } from "../selection";
 import { Button, Card, Field, FormGrid, Input, Select } from "../ui";
 import { NoProbes } from "./NoProbes";
@@ -41,7 +42,13 @@ export function ValidateForm({ onStarted }: ValidateFormProps) {
   const [customerReference, setCustomerReference] = useState("");
   const [notes, setNotes] = useState("");
 
-  const start = useMutation({ mutationFn: startRun, onSuccess: onStarted });
+  const start = useMutation({
+    mutationFn: startRun,
+    onSuccess: (id, request) => {
+      rememberKind(request.application, "validate");
+      onStarted(id);
+    },
+  });
   const failed = splitError(start.error, "value");
 
   const production = environment?.production === true;

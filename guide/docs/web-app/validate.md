@@ -23,6 +23,8 @@ Locations fill in as they're read. Then:
 - **Expectations** show pass, fail or skip, with the values compared, and why a step was skipped.
 - A run whose result may not be final, such as a Missing on a replica whose lag is unknown, carries
   a caveat on its status.
+- **Copy summary** copies the result as plain text for a ticket: the failed checks with the rows
+  they name, and each location's outcome. Masked values stay masked, and no query is in it.
 
 ## Compare with a healthy record
 

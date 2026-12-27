@@ -10,6 +10,7 @@ import { RESULT_LABELS, formatTime, keyLine, locationName, titleCase, withCaveat
 import { ResultChip } from "./ResultChip";
 import { useSelection } from "../selection";
 import { CliCommand } from "./CliCommand";
+import { CopySummary } from "./CopySummary";
 import { EvidencePanel } from "./EvidencePanel";
 import { ExpectationRows, expectationName, failingRows } from "./ExpectationRows";
 import { NotChecked } from "./NotChecked";
@@ -100,6 +101,7 @@ export function RunResult({ runId }: { runId: string }) {
             ) : null}
           </p>
           <CliCommand run={run} />
+          <CopySummary run={run} />
           <p className="hint">
             Run {run.id} · {formatTime(run.started_at)} ·{" "}
             {running ? "running…" : `${countOf(run, "fail")} failed, ${countOf(run, "pass")} passed, ${countOf(run, "skip")} skipped${notApplicableCount(run) > 0 ? `, ${notApplicableCount(run)} not applicable` : ""}`}

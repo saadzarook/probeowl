@@ -7,7 +7,8 @@ const routes = ["Inspect", "Validate", "Probes", "Knowledge base", "Tables", "Co
 
 test("shell shows sidebar, top bar, Production banner and empty state", async ({ page }) => {
   await page.goto("/");
-  await expect(page).toHaveURL(/\/inspect$/);
+  // Wallet has a Validate probe and no Inspect probe, so that is where it opens (#219).
+  await expect(page).toHaveURL(/\/validate$/);
 
   const nav = page.getByRole("navigation", { name: "Main" });
   for (const label of routes) {
@@ -15,7 +16,7 @@ test("shell shows sidebar, top bar, Production banner and empty state", async ({
   }
   // The user owl serve answers /api/me with (s.khan in the mocks), never a fixture in the app.
   await expect(page.getByLabel("Signed in as s.khan")).toContainText("SK");
-  await expect(page.getByText("Nothing inspected yet")).toBeVisible();
+  await expect(page.getByText("Nothing validated yet")).toBeVisible();
   await expect(page.locator(".prod-banner")).toContainText("Production");
 });
 

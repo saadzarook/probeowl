@@ -8,6 +8,7 @@ import { ResultChip } from "./ResultChip";
 import { useSelection } from "../selection";
 import { AmbiguousMatches, showValue } from "./AmbiguousMatches";
 import { CliCommand } from "./CliCommand";
+import { CopySummary } from "./CopySummary";
 import { Button, type Column, ListOrTable } from "../ui";
 import { EvidencePanel } from "./EvidencePanel";
 import { ExpectationRows, failingRows } from "./ExpectationRows";
@@ -223,6 +224,7 @@ export function InspectResult({ runId, entity, onInspect, onStarted }: InspectRe
               {run.probe_title} on <code className="font-mono">{run.subject ?? run.identifier_value}</code>
             </h2>
             <CliCommand run={run} />
+            <CopySummary run={run} />
             <p className="hint">
               Run {run.id} · {formatTime(run.started_at)}
               {record && (

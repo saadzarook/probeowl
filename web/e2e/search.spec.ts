@@ -357,21 +357,21 @@ test("every row says what it is, and the keys are on screen", async ({ page }) =
 });
 
 for (const pasted of ["tp_00000001", "nobody@example.com"]) {
-  test(`a pasted ID is offered to Inspect and Validate first: ${pasted}`, async ({ page }) => {
+  test(`a pasted ID is offered first, to the kind that has a probe: ${pasted}`, async ({ page }) => {
     await page.goto("/inspect");
     await openWithKeys(page);
     await search(page, pasted);
     const groups = palette(page).getByRole("listbox", { name: "Results" }).getByRole("group");
     await expect(groups.first()).toHaveAccessibleName("This ID");
     const rows = groups.first().getByRole("option");
-    await expect(rows).toHaveCount(2);
-    await expect(rows.nth(0)).toContainText("Inspect this ID");
+    // Wallet has a Validate probe and no Inspect probe: Inspect is not offered (#219).
+    await expect(rows).toHaveCount(1);
+    await expect(rows.nth(0)).toContainText("Validate this ID");
     await expect(rows.nth(0)).toContainText(pasted);
-    await expect(rows.nth(1)).toContainText("Validate this ID");
-    // Selected, since it only fills a field in: Enter opens Inspect, and nothing runs.
+    // Selected, since it only fills a field in: Enter opens Validate, and nothing runs.
     await expect(rows.nth(0)).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Enter");
-    await expect(page.getByLabel("Identifier")).toHaveValue(pasted);
+    await expect(page.getByLabel("Any ID")).toHaveValue(pasted);
   });
 }
 
