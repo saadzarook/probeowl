@@ -40,6 +40,27 @@ export function resultPath(item: Pick<SearchItem, "kind" | "id">): string {
 /** Inspect or Validate with the value typed in the palette, filled in and not yet run. */
 export const withValue = (screen: "/inspect" | "/validate", value: string): string => at(screen, { value });
 
+/**
+ * Handed to Inspect or Validate with a value to fill in. Their forms read the address once, as
+ * they open; a new mark each time makes the form start again, also when that screen is already
+ * the one showing.
+ */
+export const filling = (): { fill: string } => ({ fill: String(Date.now()) });
+
+/** The mark filling() left on a navigation, if it left one: the form's key. */
+export function fillMark(state: unknown): string | undefined {
+  const mark = typeof state === "object" && state !== null ? (state as Record<string, unknown>)["fill"] : undefined;
+  return typeof mark === "string" ? mark : undefined;
+}
+
+/**
+ * Whether what was typed is shaped like an ID: one word with a digit or an @ in it, such as
+ * tp_91f2c7, VP00012931 or an email address. A plain word is more likely a name to search for.
+ */
+export function looksLikeAnId(q: string): boolean {
+  return q.length >= 3 && !/\s/.test(q) && /[0-9@]/.test(q);
+}
+
 export interface EnvironmentChoice {
   environment: EnvironmentSummary | undefined;
   /** What to tell the person when the environment shown changes; never silent. */
@@ -102,11 +123,72 @@ export function rememberRecent(item: Pick<SearchItem, "kind" | "application" | "
 export interface GuidePage {
   location: string;
   title: string;
+  /** The page's or section's words. */
+  text?: string;
 }
 
-/** Guide pages and sections whose title has the query, at most five, from MkDocs' index. */
+const GUIDE_MAX = 5;
+/** A word this long may be one letter out, as in the backend's search (#286). */
+const MIN_TYPO = 5;
+const WORD = /[\p{L}\p{N}]+/gu;
+
+const ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
+
+/**
+ * MkDocs indexes a title and its text as HTML. This is the words alone: its tags dropped and the
+ * five entities it writes read back, so `<code>owl kill</code>` is shown and matched as owl kill.
+ */
+export function plainText(html: string): string {
+  return html
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&(?:amp|lt|gt|quot|#39);/g, (entity) => ENTITIES[entity] ?? entity)
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const wordsOf = (text: string): string[] => text.toLowerCase().match(WORD) ?? [];
+
+/** One letter wrong, missing or extra, or two next to each other swapped. */
+function oneLetterOut(a: string, b: string): boolean {
+  if (a.length === b.length) {
+    const at = [...a].flatMap((letter, i) => (letter === b[i] ? [] : [i]));
+    const [first, second] = at;
+    if (at.length === 1) return true;
+    return at.length === 2 && first !== undefined && second === first + 1 && a[first] === b[second] && a[second] === b[first];
+  }
+  const [short, long] = a.length < b.length ? [a, b] : [b, a];
+  if (long.length - short.length !== 1) return false;
+  return [...long].some((_, i) => long.slice(0, i) + long.slice(i + 1) === short);
+}
+
+/**
+ * Guide pages and sections that match, at most five, from MkDocs' index. Spacing and punctuation
+ * are ignored and the words may come in any order, in a title and in its text. A longer word may
+ * be one letter out of a word of the title only: a page's text holds so many words that a typo
+ * would find every page that mentions one. The title before the text, and a match that needed a
+ * typo last and only when the others leave room.
+ */
 export function guideMatches(index: GuidePage[], q: string): GuidePage[] {
-  const folded = q.trim().toLowerCase();
-  if (folded === "") return [];
-  return index.filter((page) => page.title.toLowerCase().includes(folded)).slice(0, 5);
+  const words = wordsOf(q);
+  if (words.length === 0) return [];
+  const squeezed = words.join("");
+  const ranked: { page: GuidePage; rank: number }[] = [];
+  const typos: GuidePage[] = [];
+  for (const page of index) {
+    const title = wordsOf(page.title);
+    const titleRun = title.join("");
+    const textRun = wordsOf(page.text ?? "").join("");
+    if (titleRun.startsWith(squeezed)) ranked.push({ page, rank: 0 });
+    else if (titleRun.includes(squeezed)) ranked.push({ page, rank: 1 });
+    else if (words.every((word) => titleRun.includes(word))) ranked.push({ page, rank: 2 });
+    else if (textRun.includes(squeezed)) ranked.push({ page, rank: 3 });
+    else if (words.every((word) => titleRun.includes(word) || textRun.includes(word))) ranked.push({ page, rank: 4 });
+    else {
+      const missing = words.filter((word) => !titleRun.includes(word) && !textRun.includes(word));
+      if (missing.every((word) => word.length >= MIN_TYPO && title.some((other) => oneLetterOut(word, other)))) typos.push(page);
+    }
+  }
+  // Array.sort is stable: within a rank, the guide's own order.
+  const best = ranked.sort((a, b) => a.rank - b.rank).map((r) => r.page);
+  return [...best, ...typos].slice(0, GUIDE_MAX);
 }

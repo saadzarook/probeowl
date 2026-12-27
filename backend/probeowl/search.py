@@ -8,8 +8,14 @@ keychain name. A run is found by its id, or by its subject or identifier as stor
 masked is matched or shown: a PII identifier is stored as [masked], which matches nothing, and
 the subject of an entity whose root key is PII is neither matched nor shown. Only identifiers
 that aren't PII match by a prefix of 4 or more characters; otherwise a run matches exactly.
+
+Names, titles, labels and roles are matched loosely (#286): spacing and punctuation are ignored,
+the words may come in any order, and a longer word may be one letter out. Runs never are. A near
+match on a stored subject would let someone find a value by guessing around it, so a run is
+matched by what was typed, as it was typed.
 """
 
+import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime
@@ -27,6 +33,9 @@ from probeowl.store.tables import LOCAL_WORKSPACE, runs
 
 MAX_QUERY = 128
 MIN_PREFIX = 4  # a run id or an identifier that isn't PII matches from this many characters
+MIN_TYPO = 5  # a word this long may be one letter out; a shorter one is too easily another word
+ANY_ORDER, TYPO = 5, 6  # ranks after the five a name, a title or a label gives as typed
+_WORD = re.compile(r"[^\W_]+")  # letters and digits: spaces, hyphens and underscores part words
 RUN_CANDIDATES = 200  # the newest rows the store gives before the PII rules apply
 KIND_TITLES = {"inspect": "Inspect", "validate": "Validate", "health": "Health"}
 
@@ -53,19 +62,77 @@ class _Match:
     item: SearchItem
 
 
-def _rank(query: str, name: str, title: str = "", also: Iterable[str] = ()) -> int | None:
-    """Prefix before substring, the name before the title; None when nothing matches."""
+@dataclass(frozen=True)
+class _Query:
+    """What was typed, as each rule reads it."""
+
+    typed: str  # case-folded and nothing else: all that a run is matched by
+    words: tuple[str, ...]
+    squeezed: str  # its words run together, so top up, top-up and topup are one
+
+
+def _query(text: str) -> _Query:
+    typed = text.casefold()
+    words = tuple(_WORD.findall(typed))
+    return _Query(typed, words, "".join(words))
+
+
+def _squeezed(text: str) -> str:
+    return "".join(_WORD.findall(text))
+
+
+def _starts(text: str, q: _Query) -> bool:
+    return text.startswith(q.typed) or (q.squeezed != "" and _squeezed(text).startswith(q.squeezed))
+
+
+def _holds(text: str, q: _Query) -> bool:
+    return q.typed in text or (q.squeezed != "" and q.squeezed in _squeezed(text))
+
+
+def _one_letter_out(a: str, b: str) -> bool:
+    """One letter wrong, missing or extra, or two next to each other swapped."""
+    if len(a) == len(b):
+        at = [i for i in range(len(a)) if a[i] != b[i]]
+        swapped = (
+            len(at) == 2 and at[1] == at[0] + 1 and a[at[0]] == b[at[1]] and a[at[1]] == b[at[0]]
+        )
+        return len(at) == 1 or swapped
+    short, long = sorted((a, b), key=len)
+    if len(long) - len(short) != 1:
+        return False
+    return any(long[:i] + long[i + 1 :] == short for i in range(len(long)))
+
+
+def _rank(q: _Query, name: str, title: str = "", also: Iterable[str] = ()) -> int | None:
+    """Prefix before substring, the name before the title, then words in any order, then a typo.
+
+    None when nothing matches. also: a runbook's symptoms, a table's label, a column's roles.
+    """
     name, title = name.casefold(), title.casefold()
-    if name.startswith(query):
+    others = [other.casefold() for other in also]
+    if _starts(name, q):
         return 0
-    if title.startswith(query):
+    if _starts(title, q):
         return 1
-    if query in name:
+    if _holds(name, q):
         return 2
-    if query in title:
+    if _holds(title, q):
         return 3
-    if any(query in other.casefold() for other in also):
+    if any(_holds(other, q) for other in others):
         return 4
+    if not q.words:
+        return None
+    texts = [name, title, *others]
+    squeezed = [_squeezed(text) for text in texts]
+    missing = [word for word in q.words if not any(word in text for text in squeezed)]
+    if not missing:
+        return ANY_ORDER
+    words = {word for text in texts for word in _WORD.findall(text)}
+    if all(
+        len(word) >= MIN_TYPO and any(_one_letter_out(word, other) for other in words)
+        for word in missing
+    ):
+        return TYPO
     return None
 
 
@@ -86,31 +153,34 @@ def search(
     if application is not None and application not in applications:
         raise unknown_application(application, applications)
     scope = [applications[application]] if application else list(applications.values())
-    folded = query.casefold()
+    typed = _query(query)
     found: dict[SearchKind, list[_Match]] = {kind: [] for kind in SearchKind}
     for app in scope:
-        for kind, matches in _configuration(app, folded):
+        for kind, matches in _configuration(app, typed):
             found[kind].extend(matches)
     with store.connect() as conn:
         for app in scope:
             snapshots = latest_snapshots(conn, workspace_id, app.application.application)
-            for kind, matches in _tables_and_columns(app, snapshots, folded):
+            for kind, matches in _tables_and_columns(app, snapshots, typed):
                 found[kind].extend(matches)
         groups = [_group(kind, matches, limit) for kind, matches in found.items() if matches]
-        run_group = _runs(conn, workspace_id, scope, folded, limit)
+        run_group = _runs(conn, workspace_id, scope, typed.typed, limit)
     if run_group is not None:
         groups.append(run_group)
     return SearchResults(query=query, groups=groups)
 
 
 def _group(kind: SearchKind, matches: list[_Match], limit: int) -> SearchGroup:
-    best = sorted(matches, key=lambda m: (m.rank, m.key))
+    best = sorted((m for m in matches if m.rank < TYPO), key=lambda m: (m.rank, m.key))
+    if len(best) < limit:
+        # A match that needed a typo is given only when the others leave room.
+        best += sorted((m for m in matches if m.rank == TYPO), key=lambda m: m.key)
     return SearchGroup(
         kind=kind, items=[m.item for m in best[:limit]], more=max(0, len(best) - limit)
     )
 
 
-def _configuration(app: LoadedApplication, q: str) -> Iterable[tuple[SearchKind, list[_Match]]]:
+def _configuration(app: LoadedApplication, q: _Query) -> Iterable[tuple[SearchKind, list[_Match]]]:
     name = app.application.application
     title = app.application.title
     yield (
@@ -213,7 +283,7 @@ def _symptoms(when: list[str]) -> list[str]:
 
 
 def _tables_and_columns(
-    app: LoadedApplication, snapshots: list[SchemaSnapshot], q: str
+    app: LoadedApplication, snapshots: list[SchemaSnapshot], q: _Query
 ) -> Iterable[tuple[SearchKind, list[_Match]]]:
     name = app.application.application
     review = build_review(app, snapshots)
@@ -231,7 +301,8 @@ def _tables_and_columns(
         else:
             labels = []
         tables += _one(
-            _rank(q, table.table),
+            # By its label too, confirmed or suggested; "suggested" is a mark, not a label.
+            _rank(q, table.table, also=labels[:1]),
             SearchItem(
                 kind=SearchKind.TABLE,
                 application=name,
@@ -252,7 +323,7 @@ def _tables_and_columns(
                     continue
                 seen.add(key)
                 columns += _one(
-                    _rank(q, column.name),
+                    _rank(q, column.name, also=roles.get(key, [])),
                     SearchItem(
                         kind=SearchKind.COLUMN,
                         application=name,

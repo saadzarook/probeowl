@@ -1,16 +1,19 @@
 // Author: @SaadZarook
 import { useState } from "react";
+import { useLocation } from "react-router-dom";
 import { EmptyState } from "../components/EmptyState";
 import { HealthyComparisonSection } from "../components/HealthyComparison";
 import { RunResult } from "../components/RunResult";
 import { SuggestedNextSteps } from "../components/SuggestedNextSteps";
 import { ValidateForm } from "../components/ValidateForm";
 import type { NavItem } from "../routes";
+import { fillMark } from "../search";
 import { useSelection } from "../selection";
 
 /** Validate a flow: start a validate probe on one subject and read the run as it fills in. */
 export function ValidatePage({ item }: { item: NavItem }) {
   const { application, environment } = useSelection();
+  const location = useLocation();
   const [started, setStarted] = useState<{ id: string; scope: string }>();
   const scope = `${application?.name ?? ""}/${environment?.name ?? ""}`;
 
@@ -24,7 +27,7 @@ export function ValidatePage({ item }: { item: NavItem }) {
         <EmptyState title="Choose an application" message="Validate runs against one application at a time." />
       ) : (
         <>
-          <ValidateForm onStarted={(id) => setStarted({ id, scope })} />
+          <ValidateForm key={fillMark(location.state)} onStarted={(id) => setStarted({ id, scope })} />
           {/* Switching application or environment clears the result. */}
           {started?.scope === scope ? (
             <>

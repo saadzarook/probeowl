@@ -14,6 +14,48 @@ v0.4 phase (c) blocks and probe by example, v0.5 phase (d) New runbook. Template
 Backlog (#223).
 See docs/implementation-plan.md, Releases. -->
 
+## [0.3.3] - 2026-12-27
+
+Search that finds it. Ctrl+K reads clearly, says what is here before you type, and finds a name
+that is nearly right: `top up`, `wallet top` and `leger` each find what they mean. A run is still
+matched only by what was typed, and a masked value matches nothing.
+
+### Upgrading from 0.3.2
+
+- **Nothing to run.** This release has no store migration, no change to a config file and no
+  change to the CLI's output.
+
+### Changed
+
+- **Search (Ctrl+K) reads more clearly** (#285). The page behind it is dimmed and blurred, and the
+  palette sits below the top bar. Before you type, nothing is selected and it lists recent items,
+  this application's probes and entities, and under `owl demo` its three things to try. Scope is a
+  switch, "This application · All". Every row says what it is, and the keys are shown. A row that
+  creates or changes something is never selected by itself: Enter opens it only after an arrow key.
+- **A pasted ID is offered first** (#285). Something shaped like an ID or an email address, with
+  nothing stored under it, leads with "Inspect this ID" and "Validate this ID": filled in, never
+  run. When nothing matches, search says where it looked, and offers every application and the
+  guide.
+- **Search finds a name that is nearly right** (#286). Spaces, hyphens and underscores no longer
+  matter (`top up` finds Top-up), the words can come in any order (`wallet top` finds "Top-up
+  captured but wallet not credited"), and a word of five or more letters can be one letter out
+  (`leger` finds the ledger). A table is found by its label and a column by its role. The guide's
+  pages are matched by their text as well as their titles, with the same rules for spacing and
+  word order; a letter out is allowed in a page's title only, so `leger` doesn't list every page
+  that mentions the ledger. A near match comes after every exact one. Runs are matched as before, by what was typed: a run's subject is never matched
+  loosely, and a masked value still matches nothing.
+- **The web app's packages are up to date** within their major versions (#289): CodeMirror, Radix,
+  TanStack Query, the fonts, and the build and test tools.
+- **The demo's exit check searches** (#290): on `owl demo` as the wheel installs it, a near match
+  is found, and an email address a run was started by finds no run, however it is spelled.
+
+### Fixed
+
+- **"Inspect" and "Validate" from search fill the field on the screen you are already on** (#285).
+  Chosen on Inspect itself, or Validate on Validate, the value was left out.
+- **A guide page's title in search is shown as words.** A title written with code in it, such as
+  the CLI page's "owl validate and owl inspect", showed its `<code>` markup.
+
 ## [0.3.2] - 2026-12-26
 
 owl demo: try ProbeOwl in minutes, with no setup. `uv tool install probeowl`, then `owl demo`,

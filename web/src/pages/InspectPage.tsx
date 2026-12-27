@@ -2,6 +2,7 @@
 import { Button } from "../ui";
 import { useMutation } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { PasswordMissingError, pickMatches, splitError, startRun } from "../api/client";
 import { RunNeedsPassword } from "../components/RunNeedsPassword";
 import { useEntities } from "../api/useEntities";
@@ -11,11 +12,13 @@ import { InspectForm } from "../components/InspectForm";
 import { InspectResult } from "../components/InspectResult";
 import { SuggestedNextSteps } from "../components/SuggestedNextSteps";
 import type { NavItem } from "../routes";
+import { fillMark } from "../search";
 import { useSelection } from "../selection";
 
 /** Inspect a subject: start an inspect probe from any identifier and read each run as it fills in. */
 export function InspectPage({ item }: { item: NavItem }) {
   const { application, environment } = useSelection();
+  const location = useLocation();
   const entities = useEntities(application?.name);
   const entity = entities.data?.[0];
   const [started, setStarted] = useState<{ ids: string[]; scope: string }>();
@@ -63,6 +66,7 @@ export function InspectPage({ item }: { item: NavItem }) {
       ) : (
         <>
           <InspectForm
+            key={fillMark(location.state)}
             entity={entity}
             pending={start.isPending || pick.isPending}
             error={start.error instanceof PasswordMissingError ? undefined : splitError(start.error ?? pick.error, "value").rest}

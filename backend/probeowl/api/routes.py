@@ -519,13 +519,21 @@ def search_everything(
     application: Name | None = None,
     limit: Annotated[int, Query(ge=1, le=20)] = 8,
 ) -> SearchResults:
-    """Global search: names and titles, imported tables and columns, and runs. Not audited.
+    """Global search: names and titles, imported tables and columns with their labels and
+    roles, and runs. Not audited.
 
-    Prefix matches rank before substring matches, names before titles. A run is found by its
-    id (4 or more characters) or by its subject or identifier as stored: exactly, or by a
-    prefix of 4 or more characters when it isn't PII. A masked value matches nothing. Never
-    matched: run results, evidence, lookups' SQL, runbook steps, hosts, URLs, logins or
-    keychain names. application: omitted, every application. limit: per group.
+    Names, titles, labels and roles are matched loosely. Spaces, hyphens and underscores are
+    ignored, so top up, top-up and topup are the same. Every word of q must match, in any
+    order. A word of 5 or more letters may differ by one letter: one wrong, missing or extra,
+    or two swapped. Prefix matches rank before substring matches, names before titles, and a
+    match that needed a typo ranks after every match that did not; it is given only when
+    those leave room under limit.
+
+    Runs are never matched loosely. A run is found by its id (4 or more characters) or by its
+    subject or identifier as stored: exactly, or by a prefix of 4 or more characters when it
+    isn't PII. A masked value matches nothing, however q is spelled. Never matched: run
+    results, evidence, lookups' SQL, runbook steps, hosts, URLs, logins or keychain names.
+    application: omitted, every application. limit: per group.
     """
     service = _runs(http)
     return search(service.applications, service.store, q, application, limit)

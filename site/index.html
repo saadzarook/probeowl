@@ -403,7 +403,7 @@ footer { margin-top: 96px; border-top: 1px solid var(--rule); }
           </div>
           <a class="btn btn-amber" href="./guide/">Read the guide</a>
         </div>
-        <p class="meta"><a href="https://github.com/saadzarook/probeowl/releases/tag/v0.3.1">v0.3.1 pre-release</a> · <a href="#new">what’s new</a> · Apache 2.0 · runs on your machine</p>
+        <p class="meta"><a href="https://github.com/saadzarook/probeowl/releases/tag/v0.3.2">v0.3.2 pre-release</a> · <a href="#new">what’s new</a> · Apache 2.0 · runs on your machine</p>
       </div>
 
       <figure class="term" style="margin:0" aria-label="A ProbeOwl run in the terminal">
@@ -430,22 +430,23 @@ footer { margin-top: 96px; border-top: 1px solid var(--rule); }
 
   <section class="s new" id="new" aria-labelledby="new-h">
     <div class="new-head">
-      <p class="eyebrow">New in 0.3.1</p>
-      <h2 id="new-h">Results that explain themselves.</h2>
+      <p class="eyebrow">New in 0.3.2</p>
+      <h2 id="new-h">Try ProbeOwl in minutes, with no setup.</h2>
     </div>
     <div class="new-body">
     <figure class="new-shot">
-      <img class="shot-light" src="images/result-light.png" width="540" height="1018" alt="The checks of a failed run on the top-up tp_91f2c7. The first failed check leads with its title, Exactly one webhook delivery, with its rule, 2 == 1, and the two rows it counted beneath. The Evidence table below shows both webhook rows, each marked Fails.">
-      <img class="shot-dark" src="images/result-dark.png" width="540" height="1018" alt="The same result in the dark theme.">
-      <figcaption>A webhook delivered twice. The check says what it means, and the two rows it counted are marked in the evidence.</figcaption>
+      <img class="shot-light" src="images/demo-light.png" width="540" height="1018" alt="ProbeOwl's demo, as its address opens. A banner says Demo: invented data bundled with ProbeOwl, nothing here is your system, and lists three things to try. Below is Validate in UAT, with the top-up tp_91f2c7 and the reason Proactive check already filled in.">
+      <img class="shot-dark" src="images/demo-dark.png" width="540" height="1018" alt="The same screen in the dark theme.">
+      <figcaption>Where the demo opens: a planted top-up, filled in and one press from its result. Every screen says it is a demo.</figcaption>
     </figure>
     <ul class="new-list">
-      <li><h3>Checks with titles</h3><p>Give a check a title, such as “At most one active card”, and the result leads with it, on Validate, in Runs and in the terminal. The rule stays beside it for whoever wants it.</p></li>
-      <li><h3>The rows behind a failure</h3><p>Evidence shows the rows each lookup returned, masked as everywhere else. A failed check names the rows and values it failed on, and marks them in the table.</p></li>
-      <li><h3>Read without the query</h3><p>The examples plant three faults. In 0.3.0 the result alone explained 1 of 3; in 0.3.1 it explains 3 of 3, in words and with the record’s own values, with no SQL or YAML to read.</p></li>
+      <li><h3>Two commands to a first result</h3><p><code>uv tool install probeowl</code>, then <code>owl demo</code>. Open the address it prints and press Validate. That is 5 actions from install to a result, with no database, password, clone or Docker; before, it took test databases of your own.</p></li>
+      <li><h3>Real queries, the same guards</h3><p>The demo reads invented data ProbeOwl carries in one file, opened read-only. Every lookup is a real query through the same guards, masking and audit as on your own systems, so a check you edit really runs.</p></li>
+      <li><h3>Clearly a demo</h3><p>Two applications, with faults planted on purpose and three things to try. It keeps its own folder, port and store, never touches what <code>owl serve</code> uses, and nothing can be added to it.</p></li>
     </ul>
     </div>
-    <p class="new-note"><strong>Upgrading from 0.3.0:</strong> run <code>owl store upgrade</code> once; until you do, <code>owl serve</code> stops with one line that says so. Scripts that read <code>owl validate</code> output should be checked: a failed check now prints its rows beneath it. <a href="./guide/upgrading/">Upgrading</a></p>
+    <p class="new-note"><strong>Upgrading from 0.3.1:</strong> nothing to run. A query that writes a parameter as <code>$name</code> is now refused: write <code>:name</code>. <a href="./guide/upgrading/">Upgrading</a></p>
+    <p class="new-note">New in 0.3.1: results that explain themselves. A check can have a title, and a failed result leads with it, names the rows and values it failed on and marks them in the evidence. Of the examples’ three planted faults, a result alone explains 3, where 0.3.0’s explained 1. Upgrading from 0.3.0, run <code>owl store upgrade</code> once.</p>
     <p class="new-note">New in 0.3: build an entity on a real record. Pick a table and give one real ID, and each place the record’s data lives is a box with its outcome, Found, Missing or Blocked. Follow a key offers the tables and APIs that share one, and Validate on the sample runs a saved probe on the same ID. A newcomer reaches a first Validate in 42 actions, down from 50 in 0.2.2 and 61 in 0.1.0.</p>
     <p class="new-note"><strong>Security fix in 0.2.4:</strong> a REST lookup whose key is masked kept that key in the request line of its evidence. Update if a REST lookup’s key is masked, then run <code>owl store mask-pii</code>. <a href="https://github.com/saadzarook/probeowl/security/advisories/GHSA-wwhv-83mx-34v4">Advisory</a></p>
     <p class="new-note"><strong>Security fix in 0.2.3:</strong> a REST lookup’s path could leave its connector’s base URL. Update if you use a REST connector. <a href="https://github.com/saadzarook/probeowl/security/advisories/GHSA-wx48-24m4-7gww">Advisory</a></p>
@@ -711,22 +712,22 @@ footer { margin-top: 96px; border-top: 1px solid var(--rule); }
     <div class="s-head">
       <p class="eyebrow">Testing</p>
       <h2 id="tested-h">Tested like it reads production.</h2>
-      <p class="lede">ProbeOwl reads systems people depend on, so each guard is tested the way it would fail. The numbers are v0.3.1’s, from its release checks on 22 Dec 2026.</p>
+      <p class="lede">ProbeOwl reads systems people depend on, so each guard is tested the way it would fail. The numbers are v0.3.2’s, from its release checks on 26 Dec 2026.</p>
     </div>
     <div class="stats">
-      <div><span class="num">2,645</span><span class="what">backend tests</span></div>
-      <div><span class="num">466</span><span class="what">browser tests on mocks, and 22 live against real databases</span></div>
+      <div><span class="num">2,803</span><span class="what">backend tests</span></div>
+      <div><span class="num">483</span><span class="what">browser tests on mocks, and 22 live against real databases</span></div>
       <div><span class="num">172</span><span class="what">database tests, run on installed SQL Server, Oracle, MariaDB and PostgreSQL</span></div>
-      <div><span class="num">4</span><span class="what">end-to-end exit checks</span></div>
+      <div><span class="num">5</span><span class="what">end-to-end exit checks, one of them the demo’s</span></div>
     </div>
     <div class="safety-wrap" style="margin-top:24px">
       <table class="safety">
         <tbody>
-          <tr><th scope="row">Every pull request</th><td>The backend and browser tests; the database tests against SQL Server, Oracle, MariaDB and PostgreSQL in containers, with SQLite as the default store; live browser tests against <code>owl serve</code> and the example databases; the four end-to-end exit checks, one per milestone; every screen under <code>owl serve</code>’s strict style policy, in light and dark, with a contrast check; and on macOS, the keychain tests against a real Keychain.</td></tr>
+          <tr><th scope="row">Every pull request</th><td>The backend and browser tests; the database tests against SQL Server, Oracle, MariaDB and PostgreSQL in containers, with SQLite as the default store; live browser tests against <code>owl serve</code> and the example databases; the four end-to-end exit checks, one per milestone, and the demo’s on the wheel as installed; every screen under <code>owl serve</code>’s strict style policy, in light and dark, with a contrast check; and on macOS, the keychain tests against a real Keychain.</td></tr>
           <tr><th scope="row">Before every release</th><td>The same tests and exit checks again on real servers installed on a machine, not containers: SQL Server 2025, Oracle AI Database 26ai Free, MariaDB 11.8 and PostgreSQL 16.</td></tr>
           <tr><th scope="row">Guards tested by attack</th><td>Writes (inside a CTE too), locks and lock hints, temporary tables, links to other databases, query hints, and comments a database would execute are each refused. Hostile identifiers (quotes, <code>OR '1'='1'</code>, <code>DROP TABLE</code>, <code>xp_cmdshell</code>, 10,000 characters) must reach the driver as one bound value, never as SQL. On a real SQL Server, a test checks that the parallelism cap sits before a trailing comment, so the comment can’t swallow it.</td></tr>
           <tr><th scope="row">Leak scans</th><td>Tests send a known email or secret through and check it never appears in API responses, the logs or the audit, and that a file comparison masks it. Before a release, a secrets scan covers every commit on every branch.</td></tr>
-          <tr><th scope="row">As users get it</th><td>The release wheel is installed with <code>uv tool install</code> and a fresh dependency resolution, then <code>owl init</code>, <code>owl check</code> and <code>owl serve</code> run on it, and the guide it bundles is opened in a browser with no request leaving the machine. A scripted newcomer run on that wheel goes from install to a first Validate through first-run setup in the browser. Built twice from the release commit, the v0.2.1 wheel is byte-for-byte the same file.</td></tr>
+          <tr><th scope="row">As users get it</th><td>The release wheel is installed with <code>uv tool install</code> and a fresh dependency resolution, then <code>owl init</code>, <code>owl check</code> and <code>owl serve</code> run on it, <code>owl demo</code> is taken to its first result, and the guide it bundles is opened in a browser with no request leaving the machine. A scripted newcomer run on that wheel goes from install to a first Validate through first-run setup in the browser. Built twice from the release commit, the wheel is byte-for-byte the same file, on whatever day it is built.</td></tr>
         </tbody>
       </table>
     </div>
@@ -803,7 +804,7 @@ footer { margin-top: 96px; border-top: 1px solid var(--rule); }
           <div class="tl-head"><span class="ver">v0.3</span><span class="chip chip-done">Shipped 6 Dec 2026</span></div>
           <h3>The entity graph</h3>
           <ul><li>Start from a table and a sample ID</li><li>Follow keys, see Found or Missing</li><li>Validate on the sample</li></ul>
-          <a href="https://github.com/saadzarook/probeowl/releases/tag/v0.3.1">0.3.1 release notes</a>
+          <a href="https://github.com/saadzarook/probeowl/releases/tag/v0.3.2">0.3.2 release notes</a>
         </div>
       </li>
       <li class="tl now">
@@ -838,7 +839,7 @@ footer { margin-top: 96px; border-top: 1px solid var(--rule); }
       <div class="bar"><span class="lbl">v0.2.2 measured</span><span class="track"><span class="fill" style="--w:72%"></span></span><span class="n">264</span></div>
       <div class="bar"><span class="lbl">v0.3.1 measured</span><span class="track"><span class="fill" style="--w:68%"></span></span><span class="n">249</span></div>
       <div class="bar"><span class="lbl">0.4 target</span><span class="track"><span class="fill target" style="--w:33%"></span></span><span class="n">≤120</span></div>
-      <p class="note">Every command, answer, click and field a newcomer needs, from installing ProbeOwl to a first Validate on the card example. v0.1.0, v0.2.2 and v0.3.1 are measured, counted the same way by a scripted run on each release wheel. 0.3’s entity graph met its target of about 42 actions; its 249 characters are 9 over the target of about 240, less than the 10 of the sample ID it asks for. 0.3.1 measures the same as 0.3.0: it changes how a result reads, not the path to it. 0.4 is a target, measured when it ships.</p>
+      <p class="note">Every command, answer, click and field a newcomer needs, from installing ProbeOwl to a first Validate on the card example. v0.1.0, v0.2.2 and v0.3.1 are measured, counted the same way by a scripted run on each release wheel. 0.3’s entity graph met its target of about 42 actions; its 249 characters are 9 over the target of about 240, less than the 10 of the sample ID it asks for. 0.3.1 and 0.3.2 measure the same as 0.3.0 on this path. 0.3.2’s <code>owl demo</code> is a path of its own: 5 actions from install to a first result on the data it carries, with nothing typed in the browser. 0.4 is a target, measured when it ships.</p>
     </div>
   </section>
 
