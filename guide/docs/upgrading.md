@@ -27,6 +27,15 @@ owl check probeowl         # names any file the new release reads differently
   everyone installs the same release. An older `owl serve` refuses a newer store with the same
   kind of line.
 
+## 0.3.3, from 0.3.2
+
+- **Nothing to run.** This release has no store migration, and no config file or CLI output
+  changes.
+- **Search finds more.** It now ignores spacing, takes words in any order and forgives one wrong
+  letter in a longer word, for names, titles and labels. The guide's pages are found the same way
+  by their titles, and by their text when its words are typed as they are. A run is found as
+  before: by its id, or by its subject as typed.
+
 ## 0.3.2, from 0.3.1
 
 - **Nothing to run.** This release has no store migration.

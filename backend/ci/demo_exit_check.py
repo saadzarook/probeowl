@@ -17,6 +17,8 @@ import httpx
 
 REASON = {"reason": "proactive_check"}
 FIRST = "The ledger has exactly one double entry"
+# The demo's invented visitor, found by an email address: PII, so its run is stored masked.
+EMAIL = "contractor.one@example.com"
 
 
 def fail(message: str) -> None:
@@ -51,6 +53,45 @@ def failed(run: Any) -> list[str]:
 def rows(run: Any, location: str) -> list[dict[str, Any]]:
     [found] = [loc for loc in run["locations"] if loc["location"] == location]
     return list(found["evidence"]["rows"])
+
+
+def search(api: httpx.Client, q: str) -> dict[str, list[dict[str, Any]]]:
+    """What search finds for q in every application, by kind."""
+    response = api.get("/api/search", params={"q": q})
+    if response.status_code != 200:
+        fail(f"search for {q!r}: {response.status_code} {response.text}")
+    return {group["kind"]: group["items"] for group in response.json()["groups"]}
+
+
+def searched(api: httpx.Client) -> None:
+    """Search finds a name that is nearly right (#288), and never a masked value."""
+    near = {
+        "leger": ("location", "topup.ledger"),  # a letter missing
+        "top up": ("entity", "topup"),  # a space where the title has a hyphen
+        "wallet top": ("runbook", "topup_not_credited"),  # two words, out of order
+    }
+    for q, (kind, wanted) in near.items():
+        ids = [item["id"] for item in search(api, q).get(kind, [])]
+        if wanted not in ids:
+            fail(f"search for {q!r} should find the {kind} {wanted}: {ids}")
+
+    by_email = finished(api, "demo_card_access", "visitor_cards", EMAIL)
+    if by_email["status"] == "error":
+        fail(f"the visitor should be found by email: {by_email}")
+    [shown] = search(api, by_email["id"]).get("run", [None])
+    if shown is None or shown["title"] != "[masked]":
+        fail(f"the run started by an email should be found by its id, masked: {shown}")
+    for q in [
+        EMAIL,
+        "contractor.one@exmaple.com",  # two letters swapped
+        "contractor.one@example.co",  # one missing
+        "contractor one example com",  # respelled
+        "example.com contractor.one",  # reordered
+        "maksed",
+    ]:
+        found = search(api, q)
+        if "run" in found or EMAIL in str(found):
+            fail(f"search for {q!r} should find no run, and hold no email: {found}")
 
 
 def main(base: str) -> None:
@@ -91,6 +132,9 @@ def main(base: str) -> None:
     healthy = finished(api, "demo_wallet", "topup_completed", "tp_91f2b9")
     if healthy["status"] != "passed":
         fail(f"tp_91f2b9 should pass: {healthy['status']} {failed(healthy)}")
+
+    print("== search finds a name that is nearly right, and never a masked value")
+    searched(api)
 
     print("== Production in the demo asks for a reference")
     refused = api.post(
