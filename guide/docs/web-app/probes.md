@@ -29,6 +29,11 @@ too, worded "Only when …".
   Only a number or a value is typed.
 - **A block is the YAML.** Changing a block rewrites that rule's text in the YAML tab and nothing
   else. A rule you wrote by hand keeps its spacing and its comments until you change its own block.
+- **The sentence is the title, until you write one.** A check added or changed in Blocks gets
+  its sentence as its title, so a result leads with "At most 1 card is active" with nothing
+  typed, and the title follows the block while it's still the sentence. A title you wrote is
+  kept, whatever the block changes to; **Use the sentence** goes back. A rule you don't touch
+  isn't given one.
 - **A rule with no sentence stays text**, in the same list, with the same save checks. It's read
   before it's written: one that can't be read never reaches the YAML.
 - **Up**, **Down** and **Remove** act on a block; <kbd>Alt</kbd>+<kbd>↑</kbd> and

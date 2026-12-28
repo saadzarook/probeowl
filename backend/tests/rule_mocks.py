@@ -32,6 +32,8 @@ EXTRA = [
     ("card_access", "visitor", "count(cards) <= 1", False),
     ("card_access", "visitor", "count(cards) - count(cards where status == 'revoked') >= 1", False),
     ("card_access", "visitor", "count(profile) >= 1", False),
+    ("card_access", "visitor", "count(profile) >= 2", False),
+    ("card_access", "visitor", "count(profile) >= 3", False),
     ("card_access", "visitor", "exists(cards)", False),
     ("wallet", "topup", "record.status == 'pending'", True),
 ]

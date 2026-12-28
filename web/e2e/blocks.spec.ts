@@ -44,6 +44,7 @@ async function addLine(page: Page, line: string) {
 
 const block = (page: Page, sentence: string | RegExp) => page.getByRole("group", { name: sentence });
 const FIRST = "At most 1 card is active";
+const TITLE = "Title, which a result leads with";
 
 test("a probe's expectations are blocks, each named by its sentence, with its title and its rule", async ({ page }) => {
   await openProbe(page, "Card access", "visitor_cards");
@@ -53,7 +54,9 @@ test("a probe's expectations are blocks, each named by its sentence, with its ti
   await expect(first.getByLabel("Number")).toHaveValue("1");
   await expect(first.getByLabel("Location")).toHaveValue("cards");
   await expect(first.getByLabel("Value of the rows")).toHaveValue("active");
-  await expect(first).toContainText("Title: At most one active card");
+  // The example's title is a person's own: shown, and said to be kept.
+  await expect(first.getByLabel(TITLE)).toHaveValue("At most one active card");
+  await expect(first).toContainText("Written by a person: kept as it is.");
   await expect(first.locator("code")).toHaveText("count(cards where status == 'active') <= 1");
   await expect(block(page, "Every active card has valid_to after now").getByLabel("Before or after")).toHaveValue(">");
   await expect(block(page, "Every card has the same status on the door controller").getByLabel("Looked up per row")).toHaveValue("controller");
@@ -88,6 +91,8 @@ test("a rule written by hand keeps its text until its own block is edited", asyn
   // Read as it means, shown as it is written.
   const written = block(page, "There is at least 1 card");
   await expect(written.locator("code")).toHaveText("count( cards ) >=1");
+  await expect(written.getByLabel(TITLE)).toHaveValue("");
+  await expect(written).toContainText("None yet: a result leads with the rule.");
 
   // Another block changes: the hand-written line is not touched.
   const number = block(page, FIRST).getByLabel("Number");
@@ -96,11 +101,13 @@ test("a rule written by hand keeps its text until its own block is edited", asyn
   await expect(block(page, "At most 2 cards are active")).toBeVisible();
   expect(await yamlOf(page)).toContain("  - count( cards ) >=1");
 
-  // Its own block changes: now it is written the one way.
+  // Its own block changes: now it is written the one way, and its sentence is its title (#303).
   await block(page, "There is at least 1 card").getByLabel("How many", { exact: true }).selectOption({ label: "At most" });
   await expect(block(page, "There is at most 1 card")).toBeVisible();
   const lines = await yamlOf(page);
-  expect(lines).toContain("  - count(cards) <= 1");
+  const at = lines.indexOf("  - rule: count(cards) <= 1");
+  expect(at).toBeGreaterThan(0);
+  expect(lines[at + 1]).toBe("    title: There is at most 1 card");
   expect(lines.join("\n")).not.toContain("count( cards )");
 });
 
@@ -152,7 +159,7 @@ test("a check is added from a kind or as text, and removed again", async ({ page
   await page.getByRole("button", { name: "Add", exact: true }).click();
   const added = block(page, "There is at least 1 visitor");
   await expect(added.locator("code")).toHaveText("count(profile) >= 1");
-  expect(await yamlOf(page)).toEqual([...before.filter((line) => line !== ""), "  - count(profile) >= 1", ""]);
+  expect(await yamlOf(page)).toEqual([...before.filter((line) => line !== ""), "  - rule: count(profile) >= 1", "    title: There is at least 1 visitor", ""]);
 
   await page.getByRole("button", { name: "Remove: There is at least 1 visitor" }).click();
   await expect(page.locator(".block-card")).toHaveCount(3);
@@ -167,7 +174,65 @@ test("a check is added from a kind or as text, and removed again", async ({ page
   await page.getByLabel("The rule, as text").fill("exists(cards)");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(block(page, "There is a card")).toBeVisible();
-  expect(await yamlOf(page)).toContain("  - exists(cards)");
+  const lines = await yamlOf(page);
+  expect(lines.slice(lines.indexOf("  - rule: exists(cards)"), lines.indexOf("  - rule: exists(cards)") + 2)).toEqual(["  - rule: exists(cards)", "    title: There is a card"]);
+});
+
+test("the sentence is the title until a person writes one, and a title a person wrote is kept (#303)", async ({ page }) => {
+  await openProbe(page, "Card access", "visitor_cards");
+  await page.getByRole("tab", { name: "Blocks" }).click();
+  await expect(block(page, FIRST)).toBeVisible();
+  const titleLine = async () => (await yamlOf(page)).filter((line) => line.startsWith("    title:")).at(-1);
+  const setNumber = async (sentence: string, to: string) => {
+    const number = block(page, sentence).getByLabel("Number");
+    await number.fill(to);
+    await number.press("Enter");
+  };
+
+  // Added with nothing typed: its sentence is its title.
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  const one = block(page, "There is at least 1 visitor");
+  await expect(one.getByLabel(TITLE)).toHaveValue("There is at least 1 visitor");
+  await expect(one).toContainText("From the sentence: it follows this block.");
+  expect(await titleLine()).toBe("    title: There is at least 1 visitor");
+
+  // While it is still the sentence, it follows the block.
+  await setNumber("There is at least 1 visitor", "2");
+  const two = block(page, "There are at least 2 visitors");
+  await expect(two.getByLabel(TITLE)).toHaveValue("There are at least 2 visitors");
+  expect(await titleLine()).toBe("    title: There are at least 2 visitors");
+
+  // A person writes their own: it is kept, whatever the block changes to.
+  const title = two.getByLabel(TITLE);
+  await title.fill("Somebody is on file: twice");
+  await title.press("Enter");
+  await expect(two).toContainText("Written by a person: kept as it is.");
+  expect(await titleLine()).toBe('    title: "Somebody is on file: twice"');
+  await setNumber("There are at least 2 visitors", "3");
+  const three = block(page, "There are at least 3 visitors");
+  await expect(three.getByLabel(TITLE)).toHaveValue("Somebody is on file: twice");
+  const kept = await yamlOf(page);
+  expect(kept.slice(-3)).toEqual(["  - rule: count(profile) >= 3", '    title: "Somebody is on file: twice"', ""]);
+
+  // Emptied, it goes back to what it was: a rule written with a title needs one.
+  await three.getByLabel(TITLE).fill("");
+  await three.getByLabel(TITLE).press("Enter");
+  await expect(three.getByLabel(TITLE)).toHaveValue("Somebody is on file: twice");
+  // And back to the sentence, on a click.
+  await three.getByRole("button", { name: "Use the sentence" }).click();
+  await expect(three.getByLabel(TITLE)).toHaveValue("There are at least 3 visitors");
+  await expect(three.getByRole("button", { name: "Use the sentence" })).toHaveCount(0);
+  expect(await titleLine()).toBe("    title: There are at least 3 visitors");
+});
+
+test("a title is written beside a rule that had none, with the rule left exactly as it is written", async ({ page }) => {
+  await openProbe(page, "Card access", "visitor_cards");
+  await addLine(page, "  - count( cards ) >=1  # mine");
+  const written = block(page, "There is at least 1 card");
+  await written.getByRole("button", { name: "Use the sentence" }).click();
+  await expect(written.getByLabel(TITLE)).toHaveValue("There is at least 1 card");
+  const lines = await yamlOf(page);
+  expect(lines.slice(-2)).toEqual(["  - rule: count( cards ) >=1  # mine", "    title: There is at least 1 card"]);
 });
 
 test("a step's condition is a block worded Only when, and a step written without a list says so", async ({ page }) => {

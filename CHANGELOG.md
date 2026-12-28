@@ -31,6 +31,10 @@ scripts.
   the YAML: changing one rewrites that rule's text and nothing else, so a rule written by hand
   keeps its text until its own block is edited. A rule no sentence covers stays text in the same
   list. Blocks move with Up and Down or Alt and the arrows, and are added and removed.
+- **A block's sentence is its expectation's title, until edited** (#303). A check added or
+  changed in Blocks gets its sentence as its title in the YAML, so a result leads with it with
+  nothing typed. The title follows the block while it is still the sentence; a title a person
+  wrote is kept. A rule nobody touches is not given one.
 - **A rule's tree and its sentence, from the backend** (#298), for blocks in 0.4. Two read-only
   API routes: `POST /api/applications/{application}/rules/parse` reads rules' text as trees and
   sentences ("At most 1 card is active"), and `…/rules/format` writes a tree back as the rule's
