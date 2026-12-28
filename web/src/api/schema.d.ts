@@ -176,6 +176,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/applications/{application}/rules/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse Rules
+         * @description Each rule's tree and its sentence, for blocks. Nothing is looked up, run or saved.
+         *
+         *     A rule is read by the one parser expectations are read by. One that doesn't parse answers
+         *     with its error and no tree, and the others are still read. The sentence is worded from the
+         *     entity's locations: null when no sentence covers the rule, which is then shown as text.
+         */
+        post: operations["parse_rules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/applications/{application}/rules/format": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Format A Rule
+         * @description A tree as its rule's text and its sentence. Nothing is looked up, run or saved.
+         *
+         *     The text is the one way the rule is written: parsing it gives the same tree back. 422 for
+         *     a tree the language cannot write, such as a field named after a keyword.
+         */
+        post: operations["format_a_rule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plugins": {
         parameters: {
             query?: never;
@@ -1123,11 +1170,102 @@ export interface components {
             next?: string | null;
         };
         /**
+         * BinaryNode
+         * @description A comparison, `in`, `and`, `or` or arithmetic.
+         */
+        "BinaryNode-Input": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "binary";
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "==" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "and" | "or" | "+" | "-" | "*" | "/";
+            /** Left */
+            left: components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Input"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Input"] | components["schemas"]["BinaryNode-Input"] | components["schemas"]["CallNode-Input"];
+            /** Right */
+            right: components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Input"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Input"] | components["schemas"]["BinaryNode-Input"] | components["schemas"]["CallNode-Input"];
+        };
+        /**
+         * BinaryNode
+         * @description A comparison, `in`, `and`, `or` or arithmetic.
+         */
+        "BinaryNode-Output": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "binary";
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "==" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "and" | "or" | "+" | "-" | "*" | "/";
+            /** Left */
+            left: components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Output"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Output"] | components["schemas"]["BinaryNode-Output"] | components["schemas"]["CallNode-Output"];
+            /** Right */
+            right: components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Output"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Output"] | components["schemas"]["BinaryNode-Output"] | components["schemas"]["CallNode-Output"];
+        };
+        /**
          * BindingHealth
          * @description How a binding is doing right now.
          * @enum {string}
          */
         BindingHealth: "healthy" | "lagging" | "paused" | "stopped" | "unreachable" | "not_checked" | "not_configured";
+        /**
+         * BooleanNode
+         * @description true or false.
+         */
+        BooleanNode: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "boolean";
+            /** Value */
+            value: boolean;
+        };
+        /**
+         * CallNode
+         * @description count, exists, sum, min, max, unique, all, any, none or now.
+         */
+        "CallNode-Input": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "call";
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "count" | "exists" | "sum" | "min" | "max" | "unique" | "all" | "any" | "none" | "now";
+            rows: components["schemas"]["RuleRows-Input"] | null;
+            /** Predicate */
+            predicate: (components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Input"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Input"] | components["schemas"]["BinaryNode-Input"] | components["schemas"]["CallNode-Input"]) | null;
+        };
+        /**
+         * CallNode
+         * @description count, exists, sum, min, max, unique, all, any, none or now.
+         */
+        "CallNode-Output": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "call";
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "count" | "exists" | "sum" | "min" | "max" | "unique" | "all" | "any" | "none" | "now";
+            rows: components["schemas"]["RuleRows-Output"] | null;
+            /** Predicate */
+            predicate: (components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Output"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Output"] | components["schemas"]["BinaryNode-Output"] | components["schemas"]["CallNode-Output"]) | null;
+        };
         /**
          * Capability
          * @description What a plugin may be given. Only what is built can be declared.
@@ -2037,6 +2175,25 @@ export interface components {
          */
         FormatChoice: "auto" | "json" | "yaml" | "csv" | "xml" | "properties" | "ini" | "env" | "text";
         /**
+         * FormatRule
+         * @description A tree to write as a rule's text.
+         */
+        FormatRule: {
+            /**
+             * Entity
+             * @description Whose locations and cardinalities word the sentence.
+             */
+            entity: string;
+            /** Tree */
+            tree: components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Input"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Input"] | components["schemas"]["BinaryNode-Input"] | components["schemas"]["CallNode-Input"];
+            /**
+             * Condition
+             * @description True for a step's when:, worded "Only when …".
+             * @default false
+             */
+            condition: boolean;
+        };
+        /**
          * HealthyAttempt
          * @description The latest attempt to find a known-good subject for this run.
          */
@@ -2330,6 +2487,32 @@ export interface components {
             column?: string | null;
         };
         /**
+         * ListNode
+         * @description A list, for `in`.
+         */
+        "ListNode-Input": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "list";
+            /** Items */
+            items: (components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Input"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Input"] | components["schemas"]["BinaryNode-Input"] | components["schemas"]["CallNode-Input"])[];
+        };
+        /**
+         * ListNode
+         * @description A list, for `in`.
+         */
+        "ListNode-Output": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "list";
+            /** Items */
+            items: (components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Output"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Output"] | components["schemas"]["BinaryNode-Output"] | components["schemas"]["CallNode-Output"])[];
+        };
+        /**
          * Location
          * @description One place a subject's data lives, with its own key and lookup.
          */
@@ -2507,11 +2690,80 @@ export interface components {
             checks: number;
         };
         /**
+         * NullNode
+         * @description null.
+         */
+        NullNode: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "null";
+        };
+        /**
+         * NumberNode
+         * @description A number, as written: 500.00 stays 500.00.
+         */
+        NumberNode: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "number";
+            /** Text */
+            text: string;
+        };
+        /**
          * Outcome
          * @description What one location returned.
          * @enum {string}
          */
         Outcome: "found" | "missing" | "waiting" | "blocked" | "ambiguous" | "error" | "stale" | "not_configured";
+        /**
+         * ParseRules
+         * @description Rules to read, each for its tree and its sentence.
+         */
+        ParseRules: {
+            /**
+             * Entity
+             * @description Whose locations and cardinalities word the sentences.
+             */
+            entity: string;
+            /** Rules */
+            rules: string[];
+            /**
+             * Condition
+             * @description True for a step's when:, worded "Only when …".
+             * @default false
+             */
+            condition: boolean;
+        };
+        /**
+         * ParsedRule
+         * @description One rule: its text as it is always written, its tree and its sentence.
+         */
+        ParsedRule: {
+            /**
+             * Rule
+             * @description The rule as format writes it. A rule written another way (its spacing, quotes or spare brackets) differs from this, and stays as written until a person changes it. The text as sent when it doesn't parse.
+             */
+            rule: string;
+            /**
+             * Tree
+             * @description Null when the rule doesn't parse.
+             */
+            tree: (components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Output"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Output"] | components["schemas"]["BinaryNode-Output"] | components["schemas"]["CallNode-Output"]) | null;
+            /**
+             * Sentence
+             * @description Null when no sentence covers the rule.
+             */
+            sentence: string | null;
+            /**
+             * Error
+             * @description Why it doesn't parse, as the save checks say it.
+             */
+            error: string | null;
+        };
         /**
          * PickMatches
          * @description Matches picked from an Ambiguous run, to run its probe for: by subject, or by number.
@@ -2742,6 +2994,19 @@ export interface components {
          */
         Reason: "incident" | "customer_complaint" | "deploy_verification" | "audit_or_compliance" | "proactive_check";
         /**
+         * RefNode
+         * @description A field: record.status, or a bare status inside a where or all/any/none.
+         */
+        RefNode: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "ref";
+            /** Parts */
+            parts: string[];
+        };
+        /**
          * RestBindingDraft
          * @description Where a REST connector points in one environment.
          */
@@ -2772,6 +3037,30 @@ export interface components {
              * @description The reviewed SQL's hash. If the SQL changes, the step goes back to copy only.
              */
             sql_sha256: string;
+        };
+        /**
+         * RuleRows
+         * @description The rows of a location, optionally one field of them, optionally filtered.
+         */
+        "RuleRows-Input": {
+            /** Location */
+            location: string;
+            /** Field */
+            field: string | null;
+            /** Where */
+            where: (components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Input"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Input"] | components["schemas"]["BinaryNode-Input"] | components["schemas"]["CallNode-Input"]) | null;
+        };
+        /**
+         * RuleRows
+         * @description The rows of a location, optionally one field of them, optionally filtered.
+         */
+        "RuleRows-Output": {
+            /** Location */
+            location: string;
+            /** Field */
+            field: string | null;
+            /** Where */
+            where: (components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Output"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Output"] | components["schemas"]["BinaryNode-Output"] | components["schemas"]["CallNode-Output"]) | null;
         };
         /**
          * Run
@@ -3546,6 +3835,19 @@ export interface components {
             created_now: boolean;
         };
         /**
+         * StringNode
+         * @description A string.
+         */
+        StringNode: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "string";
+            /** Value */
+            value: string;
+        };
+        /**
          * SuggestedRunbook
          * @description A runbook whose applies_to matches a run's outcomes.
          */
@@ -3632,6 +3934,42 @@ export interface components {
         TickRunbookStep: {
             /** Done */
             done: boolean;
+        };
+        /**
+         * UnaryNode
+         * @description not x, or -x.
+         */
+        "UnaryNode-Input": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "unary";
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "not" | "-";
+            /** Operand */
+            operand: components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Input"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Input"] | components["schemas"]["BinaryNode-Input"] | components["schemas"]["CallNode-Input"];
+        };
+        /**
+         * UnaryNode
+         * @description not x, or -x.
+         */
+        "UnaryNode-Output": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "unary";
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "not" | "-";
+            /** Operand */
+            operand: components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Output"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Output"] | components["schemas"]["BinaryNode-Output"] | components["schemas"]["CallNode-Output"];
         };
         /**
          * UnfilledParameter
@@ -4294,6 +4632,148 @@ export interface operations {
                 };
             };
             /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    parse_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParseRules"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParsedRule"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    format_a_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FormatRule"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParsedRule"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
