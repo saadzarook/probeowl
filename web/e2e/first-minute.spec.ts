@@ -98,7 +98,37 @@ test("an ID no probe's pattern takes is still offered where there is a probe, ne
   const offered = palette(page).getByRole("group", { name: "This ID" }).getByRole("option");
   await expect(offered).toHaveCount(1);
   await expect(offered.first()).toContainText("Validate this ID");
+  // With what an ID there looks like, said in words and never as the pattern.
+  await expect(offered.first()).toContainText("tp_00000001 · topup_id looks like tp_ then 6 lowercase letters or digits");
+  await expect(offered.first()).not.toContainText("[0-9a-z]");
 });
+
+test("an ID that fits a pattern is offered with no hint", async ({ page }) => {
+  await page.goto("/validate");
+  await searchFor(page, "tp_zz9999");
+  const offered = palette(page).getByRole("group", { name: "This ID" }).getByRole("option");
+  await expect(offered.first()).toContainText("Validate this ID");
+  await expect(offered.first()).not.toContainText("looks like");
+});
+
+for (const theme of ["light", "dark"] as const) {
+  for (const width of [1440, 390]) {
+    test(`the hint fits its row, ${theme} at ${width}: no sideways scroll, axe clean`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/validate");
+      await searchFor(page, "tp_00000001");
+      const row = palette(page).getByRole("group", { name: "This ID" }).getByRole("option").first();
+      await expect(row).toContainText("looks like");
+      // The row stays inside the palette, and the palette inside the screen.
+      const [rowBox, paletteBox] = [await row.boundingBox(), await palette(page).boundingBox()];
+      expect((rowBox?.x ?? 0) + (rowBox?.width ?? 0)).toBeLessThanOrEqual((paletteBox?.x ?? 0) + (paletteBox?.width ?? 0) + 1);
+      expect((paletteBox?.x ?? 0) + (paletteBox?.width ?? 0)).toBeLessThanOrEqual(width);
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      if (process.env["SHOTS"]) await page.screenshot({ path: `${process.env["SHOTS"]}/hint-${theme}-${width}.png` });
+    });
+  }
+}
 
 test.describe("Copy summary", () => {
   test.use({ permissions: ["clipboard-read", "clipboard-write"] });
@@ -120,6 +150,7 @@ test.describe("Copy summary", () => {
     const copied = (await page.evaluate(() => navigator.clipboard.readText())).replaceAll("\r\n", "\n");
     const lines = copied.split("\n");
     expect(lines[0]).toBe("Top-up completed on tp_91f2c7: Failed");
+    // The environment, the time and the run's ID: a ticket can point back to the audited run.
     expect(lines[1]).toMatch(/^Wallet · UAT · \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC · run \S+$/);
     expect(lines[2]).toBe("Reason: Incident · Reference: WALLET-482");
     expect(copied).toMatch(/^Checks: 1 failed, \d+ passed, \d+ skipped$/m);

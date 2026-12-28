@@ -299,9 +299,12 @@ def test_owl_serve_beside_a_teams_folder_names_it_and_creates_nothing(
     # owl's entry point prints a ProbeOwlError as one "error:" message and exits 1.
     assert result.exit_code != 0 and isinstance(result.exception, ConfigError)
     said = str(result.exception)
-    assert said.startswith("team-probes in this folder holds ProbeOwl applications")
-    assert "run: owl serve --config team-probes" in said
-    assert "Nothing was created." in said
+    # One line: what was found, the command to run, and that nothing was made.
+    assert said.startswith(
+        "team-probes in this folder holds ProbeOwl applications; "
+        "run: owl serve --config team-probes (nothing was created; "
+    )
+    assert "\n" not in said
     # Neither the empty folder, nor a store, nor a server.
     assert not (nothing_told / "probeowl").exists()
     assert not (tmp_path / "home" / ".probeowl" / "store.db").exists()
@@ -339,8 +342,10 @@ def test_several_setups_beside_are_all_named_the_first_in_the_command(nothing_to
     found = defaults.setups_beside(nothing_told)
     assert [path.name for path in found] == ["a-team", "b-team"]
     message = defaults.beside_message(nothing_told, found)
-    assert message.startswith("a-team (and b-team) in this folder holds ProbeOwl applications")
-    assert "owl serve --config a-team" in message
+    assert message.startswith(
+        "a-team (and b-team) in this folder holds ProbeOwl applications; "
+        "run: owl serve --config a-team "
+    )
 
 
 def test_only_probeowls_own_applications_one_level_down_count_as_a_setup(

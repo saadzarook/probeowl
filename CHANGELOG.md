@@ -15,6 +15,9 @@ scripts.
   on an application with only Validate probes.
 - **Search offers an ID only to a kind that has a probe** (#219), the one whose pattern it fits
   first. "Inspect this ID" is not offered where there is no Inspect probe.
+- **Search says what an ID looks like** (#295). An ID that fits no probe's pattern is still offered
+  to the kinds that have a probe, now with a line such as "topup_id looks like tp_ then 6
+  lowercase letters or digits".
 - **`owl serve` beside a team's folder names it, and creates nothing** (#220). Started one level
   up from a folder that holds applications, it no longer makes an empty `./probeowl` and opens
   first-run setup: it stops with the `--config` to use. A `probeowl` folder made by hand still

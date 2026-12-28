@@ -44,7 +44,7 @@ Started one level up, beside the team's folder, `owl serve` doesn't start an emp
 own. It names the folder and stops, with nothing created:
 
 ```text
-error: team-probes in this folder holds ProbeOwl applications, and this folder itself holds none; to use it, run: owl serve --config team-probes
+error: team-probes in this folder holds ProbeOwl applications; run: owl serve --config team-probes (nothing was created; for a new setup here instead, create the folder <this folder>/probeowl first)
 ```
 
 Run the command it names, or `cd` into the folder first.

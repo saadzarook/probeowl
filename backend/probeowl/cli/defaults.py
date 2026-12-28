@@ -198,10 +198,9 @@ def beside_message(here: Path, found: list[Path]) -> str:
     first = found[0].name
     others = f" (and {', '.join(path.name for path in found[1:])})" if len(found) > 1 else ""
     return (
-        f"{first}{others} in this folder holds ProbeOwl applications, and this folder itself "
-        f"holds none; to use it, run: owl serve --config {first}\n"
-        f"Nothing was created. To start a new, empty setup here instead, create the folder "
-        f"{DEFAULT_CONFIG_FOLDER} first: {here / DEFAULT_CONFIG_FOLDER}"
+        f"{first}{others} in this folder holds ProbeOwl applications; run: "
+        f"owl serve --config {first} (nothing was created; for a new setup here instead, "
+        f"create the folder {here / DEFAULT_CONFIG_FOLDER} first)"
     )
 
 
