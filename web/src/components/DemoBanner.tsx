@@ -1,8 +1,10 @@
 // Author: @SaadZarook
 import { useEffect } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useApplicationProbes } from "../api/useProbes";
 import { useSetup } from "../api/useSetup";
 import { DEMO_ENVIRONMENT, DEMO_TRIES, FROM_A_TRY, tryAddress } from "../demoTries";
+import { KIND_PATHS, lastKind, startKind } from "../kinds";
 import { useSelection } from "../selection";
 
 /** What a bundled file has no way to show, said where the demo starts (docs/owl-demo.md). */
@@ -19,10 +21,14 @@ export function useDemo(): boolean {
   return useSetup().data?.demo === true;
 }
 
-/** Where ProbeOwl's own address opens. Under owl demo that is its first try, or the one ?try= names. */
+/**
+ * Where ProbeOwl's own address opens. Under owl demo that is its first try, or the one ?try=
+ * names. Otherwise the kind of probe last run in the application, or the kind it has (#219).
+ */
 export function StartPage() {
   const setup = useSetup();
-  const { applications, loading, selectApplication } = useSelection();
+  const { application, applications, loading, selectApplication } = useSelection();
+  const probes = useApplicationProbes(application?.name);
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const demo = setup.data?.demo === true;
@@ -36,7 +42,10 @@ export function StartPage() {
   }, [demo, loading, known, chosen, selectApplication, navigate]);
   if (setup.isPending) return <p role="status">Loading…</p>;
   if (demo) return <p role="status">Opening the demo…</p>;
-  return <Navigate to="/inspect" replace />;
+  // Its probes say where to open; while they load, wait. With none to read, Inspect as before.
+  if (loading || (application !== undefined && probes.isPending)) return <p role="status">Loading…</p>;
+  const kind = startKind(probes.data ?? [], application ? lastKind(application.name) : undefined);
+  return <Navigate to={KIND_PATHS[kind]} replace />;
 }
 
 /** The demo's planted cases, listed on the two screens that run them. */

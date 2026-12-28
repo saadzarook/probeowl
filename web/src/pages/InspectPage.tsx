@@ -13,6 +13,7 @@ import { InspectResult } from "../components/InspectResult";
 import { SuggestedNextSteps } from "../components/SuggestedNextSteps";
 import type { NavItem } from "../routes";
 import { fillMark } from "../search";
+import { rememberKind } from "../kinds";
 import { useSelection } from "../selection";
 
 /** Inspect a subject: start an inspect probe from any identifier and read each run as it fills in. */
@@ -27,7 +28,10 @@ export function InspectPage({ item }: { item: NavItem }) {
   const onStarted = (ids: string[]) => setStarted({ ids, scope });
   const start = useMutation({
     mutationFn: startRun,
-    onSuccess: (id) => onStarted([id]),
+    onSuccess: (id, request) => {
+      rememberKind(request.application, "inspect");
+      onStarted([id]);
+    },
   });
   const pick = useMutation({
     mutationFn: ({ runId, subjects }: { runId: string; subjects: string[] }) =>

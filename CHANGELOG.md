@@ -8,6 +8,20 @@ scripts.
 
 ## [Unreleased]
 
+### Changed
+
+- **The web app opens where the probes are** (#219). ProbeOwl's address opens Inspect or Validate:
+  the kind last run in the application, or the kind it has probes for. It no longer opens Inspect
+  on an application with only Validate probes.
+- **Search offers an ID only to a kind that has a probe** (#219), the one whose pattern it fits
+  first. "Inspect this ID" is not offered where there is no Inspect probe.
+
+### Added
+
+- **Copy summary on a result** (#219): the result as plain text for a ticket, with each failed
+  check, the rows it names and each location's outcome. It is built from the masked result, and
+  holds no query or parameter.
+
 <!-- Each release from v0.2 to v0.5 carries one phase of No YAML required, and only that phase:
 v0.2 phase (a) first-run setup and Add connection, v0.3 phase (b) the entity graph builder,
 v0.4 phase (c) blocks and probe by example, v0.5 phase (d) New runbook. Templates are on the

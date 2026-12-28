@@ -83,6 +83,8 @@ body {
 /* Below 640 px the status sits above the title, so the title and its command get the full width. */
 @media (max-width: 639px) { .run-header { flex-direction: column; gap: 0.5rem; } .run-header > div { min-width: 0; width: 100%; } }
 .run-header h2 { margin: 0; font-size: 1.25rem; }
+.copy-summary { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.5rem 0; min-width: 0; }
+.copy-summary > [role="alert"] { flex-basis: 100%; min-width: 0; }
 .run-header [data-production="true"] { color: var(--ui-production-text); font-weight: 600; }
 /* Not checked (#81): not a pass and not a finding, so the waiting colours, never green or red. */
 .summary { margin: 1rem 0; padding: 0.75rem 1rem; border-radius: 0.5rem; background: var(--chip-blocked-bg); }

@@ -20,6 +20,9 @@ The result:
 - **Expectations** list each pass, fail and skip, with what was compared.
 - **Evidence**, per location, shows the exact query, parameters, guards and rows.
 - **Copy command** gives the `owl inspect` command that runs it again.
+- **Copy summary** copies the result as plain text for a ticket: what ran on what, each issue with
+  the rows it names, and each location's outcome. A masked value is `[masked]` there too, and no
+  query or parameter is in it.
 
 If the identifier finds several subjects, such as an email two visitors share, the run is
 **Ambiguous**: pick one, or **Inspect both**. Personal data stays masked throughout.

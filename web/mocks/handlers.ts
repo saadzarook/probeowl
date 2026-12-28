@@ -7,7 +7,7 @@ import type { ApplicationSummary, CatalogChange, CatalogReview, CatalogTable, Ta
 import type { CompareRequest } from "../../plugins/compare_files/web/types";
 import { compareFilesManifest, compareFilesResult } from "./fixtures/compareFiles";
 import { auditEvents } from "./fixtures/audit";
-import type { FieldError, HealthyAttempt, HealthyComparison, Run, RunbookView, SaveCheck, StepInRun } from "../src/api/client";
+import type { FieldError, HealthyAttempt, HealthyComparison, ProbeSummary, Run, RunbookView, SaveCheck, StepInRun } from "../src/api/client";
 import draftRunTimeFilter from "./fixtures/backend/draft-run-time-filter.json";
 import entitySavePlanScan from "./fixtures/backend/entity-save-plan-scan.json";
 import entitySaveTimeFilter from "./fixtures/backend/entity-save-time-filter.json";
@@ -678,7 +678,12 @@ export const handlers = [
 
   http.get("/api/applications/:application/probes", ({ params, request }) => {
     const entity = new URL(request.url).searchParams.get("entity");
-    const probes = params["application"] === "wallet" ? walletProbes : params["application"] === "card_access" ? cardAccessProbes : [];
+    const known = params["application"] === "wallet" ? walletProbes : params["application"] === "card_access" ? cardAccessProbes : [];
+    // Wallet with a probe of each kind, for where an application opens (#219).
+    const also: ProbeSummary[] = params["application"] === "wallet" && localStorage.getItem("mock-wallet-inspect-probe")
+      ? [{ name: "topup_state", title: "Top-up state", kind: "inspect", entity: "topup", owner: "payments-team", description: null }]
+      : [];
+    const probes = [...known, ...also];
     return json(probes.filter((p) => entity === null || p.entity === entity));
   }),
 
