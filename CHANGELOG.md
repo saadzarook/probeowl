@@ -18,6 +18,10 @@ scripts.
 - **Search says what an ID looks like** (#295). An ID that fits no probe's pattern is still offered
   to the kinds that have a probe, now with a line such as "topup_id looks like tp_ then 6
   lowercase letters or digits".
+- **`owl serve` beside a team's folder names it, and creates nothing** (#220). Started one level
+  up from a folder that holds applications, it no longer makes an empty `./probeowl` and opens
+  first-run setup: it stops with the `--config` to use. A `probeowl` folder made by hand still
+  starts a new setup there.
 
 ### Added
 
@@ -29,6 +33,8 @@ scripts.
 - **Copy summary on a result** (#219): the result as plain text for a ticket, with each failed
   check, the rows it names and each location's outcome. It is built from the masked result, and
   holds no query or parameter.
+- **A guide page, Join a team's setup** (#220): get the folder, start `owl serve` in it, the
+  password prompt and the shared store.
 
 <!-- Each release from v0.2 to v0.5 carries one phase of No YAML required, and only that phase:
 v0.2 phase (a) first-run setup and Add connection, v0.3 phase (b) the entity graph builder,

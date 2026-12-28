@@ -165,6 +165,45 @@ def choose_config_folder(
     return ConfigChoice((home or Path.home()) / DEFAULT_CONFIG_FOLDER, True, reason, not_loaded)
 
 
+# A home folder holds hundreds of folders: this many are looked into, each one level down.
+_MOST_FOLDERS_LOOKED_INTO = 200
+
+
+def setups_beside(here: Path) -> list[Path]:
+    """The folders in here that hold ProbeOwl applications, such as a team's cloned setup.
+
+    Asked before ./probeowl is created empty beside one (#220). Each folder is looked into one
+    level down, for ProbeOwl's own application.yaml only; hidden folders are left alone, and a
+    folder that can't be read holds nothing.
+    """
+    try:
+        folders = sorted(
+            path for path in here.iterdir() if path.is_dir() and not path.name.startswith(".")
+        )
+    except OSError:
+        return []
+    found = []
+    for folder in folders[:_MOST_FOLDERS_LOOKED_INTO]:
+        try:
+            files = sorted(folder.glob("*/application.yaml"))
+        except OSError:
+            continue
+        if any(_is_probeowl_application(path) for path in files):
+            found.append(folder)
+    return found
+
+
+def beside_message(here: Path, found: list[Path]) -> str:
+    """What owl serve says in place of starting an empty setup beside a team's folder."""
+    first = found[0].name
+    others = f" (and {', '.join(path.name for path in found[1:])})" if len(found) > 1 else ""
+    return (
+        f"{first}{others} in this folder holds ProbeOwl applications; run: "
+        f"owl serve --config {first} (nothing was created; for a new setup here instead, "
+        f"create the folder {here / DEFAULT_CONFIG_FOLDER} first)"
+    )
+
+
 def _is_probeowl_application(path: Path) -> bool:
     """Whether a file is a ProbeOwl application.yaml: an application name and its environments."""
     try:
