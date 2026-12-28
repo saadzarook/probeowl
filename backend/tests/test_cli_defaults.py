@@ -286,6 +286,87 @@ def test_owl_serve_says_why_it_did_not_load_this_folder(
     assert f"Config folder: {(nothing_told / 'probeowl').resolve()} (new, empty)" in result.output
 
 
+# --- A team's setup beside where an empty one would be made (#220) ------------------------------
+
+
+def test_owl_serve_beside_a_teams_folder_names_it_and_creates_nothing(
+    nothing_told: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    served: list[Any] = []
+    monkeypatch.setattr(cli.uvicorn, "run", lambda app, **kwargs: served.append(app))
+    shutil.copytree(EXAMPLES / "card-access", nothing_told / "team-probes" / "card-access")
+    result = CliRunner().invoke(cli.app, ["serve"])
+    # owl's entry point prints a ProbeOwlError as one "error:" message and exits 1.
+    assert result.exit_code != 0 and isinstance(result.exception, ConfigError)
+    said = str(result.exception)
+    assert said.startswith("team-probes in this folder holds ProbeOwl applications")
+    assert "run: owl serve --config team-probes" in said
+    assert "Nothing was created." in said
+    # Neither the empty folder, nor a store, nor a server.
+    assert not (nothing_told / "probeowl").exists()
+    assert not (tmp_path / "home" / ".probeowl" / "store.db").exists()
+    assert served == []
+
+
+def test_the_command_it_names_serves_the_teams_folder(
+    nothing_told: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    served: list[Any] = []
+    monkeypatch.setattr(cli.uvicorn, "run", lambda app, **kwargs: served.append(app))
+    shutil.copytree(EXAMPLES / "card-access", nothing_told / "team-probes" / "card-access")
+    result = CliRunner().invoke(cli.app, ["serve", "--config", "team-probes"])
+    assert result.exit_code == 0, result.output
+    [app] = served
+    assert app.state.setup.state().applications == 1
+    assert not (nothing_told / "probeowl").exists()
+
+
+def test_a_probeowl_folder_made_by_hand_starts_a_new_setup_beside_a_teams(
+    nothing_told: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cli.uvicorn, "run", lambda app, **kwargs: None)
+    shutil.copytree(EXAMPLES / "card-access", nothing_told / "team-probes" / "card-access")
+    (nothing_told / "probeowl").mkdir()
+    result = CliRunner().invoke(cli.app, ["serve"])
+    assert result.exit_code == 0, result.output
+    assert f"Config folder: {(nothing_told / 'probeowl').resolve()}" in result.output
+    assert "team-probes" not in result.output
+
+
+def test_several_setups_beside_are_all_named_the_first_in_the_command(nothing_told: Path) -> None:
+    for name in ("b-team", "a-team"):
+        shutil.copytree(EXAMPLES / "card-access", nothing_told / name / "card-access")
+    found = defaults.setups_beside(nothing_told)
+    assert [path.name for path in found] == ["a-team", "b-team"]
+    message = defaults.beside_message(nothing_told, found)
+    assert message.startswith("a-team (and b-team) in this folder holds ProbeOwl applications")
+    assert "owl serve --config a-team" in message
+
+
+def test_only_probeowls_own_applications_one_level_down_count_as_a_setup(
+    nothing_told: Path,
+) -> None:
+    # A project's own application.yaml, a hidden folder, a file, and one two levels further down.
+    (nothing_told / "projects").mkdir()
+    spring_project(nothing_told / "projects")
+    shutil.copytree(EXAMPLES / "card-access", nothing_told / ".cache" / "card-access")
+    shutil.copytree(EXAMPLES / "card-access", nothing_told / "deep" / "er" / "card-access")
+    (nothing_told / "notes.txt").write_text("not a folder", encoding="utf-8")
+    assert defaults.setups_beside(nothing_told) == []
+    assert defaults.setups_beside(nothing_told / "no-such-folder") == []
+
+
+def test_a_first_owl_serve_beside_other_projects_still_starts(
+    nothing_told: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cli.uvicorn, "run", lambda app, **kwargs: None)
+    (nothing_told / "projects").mkdir()
+    spring_project(nothing_told / "projects")
+    result = CliRunner().invoke(cli.app, ["serve"])
+    assert result.exit_code == 0, result.output
+    assert (nothing_told / "probeowl").is_dir()
+
+
 def test_a_folder_named_explicitly_keeps_its_errors(
     nothing_told: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

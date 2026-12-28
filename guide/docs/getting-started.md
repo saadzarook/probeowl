@@ -15,7 +15,8 @@ worked. If a new terminal says `owl` isn't found, run `uv tool update-shell` aga
 one.
 
 Then [Your first application](first-application.md) sets it up for one of your own systems, in
-the browser. To see what it does first, run `owl demo`: [Try the demo](demo.md) needs no database
+the browser. If a teammate has set it up already, [Join a team's setup](join-a-team.md)
+instead. To see what it does first, run `owl demo`: [Try the demo](demo.md) needs no database
 and no setup. The examples below are the same two applications on real test databases.
 
 With an AI assistant, such as Claude or GitHub Copilot, it can draft entities and probes for you
