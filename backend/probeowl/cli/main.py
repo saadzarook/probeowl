@@ -38,11 +38,13 @@ from probeowl.cli.console import colour_supported, plain_unless_coloured
 from probeowl.cli.defaults import (
     CONFIG_VARIABLE,
     STORE_URL_VARIABLE,
+    beside_message,
     choose_config_folder,
     create_store,
     default_store_url,
     ensure_default_store,
     ready_config_folder,
+    setups_beside,
     warn_inline_password,
 )
 from probeowl.cli.inspect import inspect
@@ -205,6 +207,11 @@ def serve(
         raise ConfigError(
             f"{folder} is owl demo's folder, which owl serve never loads; run: owl demo"
         )
+    # A team's folder beside where an empty one would be made: named, and nothing is created.
+    if choice.by_default and choice.not_here is None and not folder.exists():
+        beside = setups_beside(folder.parent)
+        if beside:
+            raise ConfigError(beside_message(folder.parent, beside))
     # First run: the setup screen writes the first application in the default folder.
     created = ready_config_folder(choice)
     if choice.by_default:
