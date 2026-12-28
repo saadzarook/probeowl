@@ -7,7 +7,7 @@ The Probe editor is where probes are written, checked and tested.
 - **Open probe** opens a saved probe; **New probe** starts a draft; **New entity…** builds an
   entity from the imported tables (below). On the left are its entity,
   kind, owner and the environments it's enabled in. In the middle, the **YAML** tab is the probe
-  itself, **Entity YAML** is its entity, and **Key graph** shows how each location gets its key.
+  itself, **Blocks** is the same probe as sentences of choices (below), **Entity YAML** is its entity, and **Key graph** shows how each location gets its key.
 - **Check** runs the save checks: expectations, environments, identifiers, read-only SQL, time
   filter and PII masking, and the index check against the database. Each says what passed, why
   something failed, and what would pass. See [Writing probes](../writing-probes.md#4-save-checks).
@@ -18,6 +18,26 @@ The Probe editor is where probes are written, checked and tested.
 
 An existing probe opens as its real file: an edit changes only the lines you change, and keeps its
 comments.
+
+## Blocks
+
+The **Blocks** tab shows the same probe as blocks: each expectation as a sentence of choices, such
+as "At most 1 card is active", with its title and its rule beneath. A step's condition is a block
+too, worded "Only when …".
+
+- **Choose, don't type.** How many, which location, which field and which comparison are selects.
+  Only a number or a value is typed.
+- **A block is the YAML.** Changing a block rewrites that rule's text in the YAML tab and nothing
+  else. A rule you wrote by hand keeps its spacing and its comments until you change its own block.
+- **A rule with no sentence stays text**, in the same list, with the same save checks. It's read
+  before it's written: one that can't be read never reaches the YAML.
+- **Up**, **Down** and **Remove** act on a block; <kbd>Alt</kbd>+<kbd>↑</kbd> and
+  <kbd>Alt</kbd>+<kbd>↓</kbd> move it from the keyboard. **Add a check** starts one from a kind,
+  or from a rule typed as text.
+- A step whose expectations aren't written as a list in the YAML (`expect:` with one rule) is
+  changed in its blocks, and added to, moved or removed in the YAML.
+
+Blocks add no way to reach a database. The save checks and Test run are the same ones.
 
 ## New entity
 

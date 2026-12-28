@@ -403,6 +403,26 @@ export async function checkDraft(application: string, body: DraftProbe): Promise
   throw problemError(error, "The save checks could not run.");
 }
 
+/** Each rule's tree and its sentence, from the one parser: a rule that doesn't parse says why. */
+export async function parseRules(application: string, body: ParseRules): Promise<ParsedRule[]> {
+  const { data, error } = await api.POST("/api/applications/{application}/rules/parse", {
+    params: { path: { application } },
+    body,
+  });
+  if (data) return data;
+  throw problemError(error, "The rules could not be read.");
+}
+
+/** A tree as its rule's text and its sentence; refused for a tree the language cannot write. */
+export async function formatRule(application: string, body: FormatRule): Promise<ParsedRule> {
+  const { data, error } = await api.POST("/api/applications/{application}/rules/format", {
+    params: { path: { application } },
+    body,
+  });
+  if (data) return data;
+  throw problemError(error, "The rule could not be written.");
+}
+
 /** The error field that asks for the person's acknowledgement before saving without a plan check. */
 export const PLAN_CHECK_FIELD = "save_without_plan_check";
 
