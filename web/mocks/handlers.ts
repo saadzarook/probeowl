@@ -355,6 +355,10 @@ function cardRun(id: string, request: StartRun, running: boolean): Run {
 }
 
 function runFor(id: string, request: StartRun, running: boolean): Run {
+  // A draft of Card access's probe on a planted visitor answers with that visitor's rows, so a
+  // block's value field has values to offer (#301). Any other draft run is the wallet's.
+  const cards = request.application === "card_access" && ["VP00012931", "C204518"].includes(request.value);
+  if (request.probe.startsWith(DRAFT_PREFIX) && cards && !running) return cardRun(id, request, false);
   if (request.probe.startsWith(DRAFT_PREFIX)) return running ? runningValidateRun(id) : draftRun(id);
   if (request.probe === "visitor_cards") return cardRun(id, request, running);
   if (request.value === "tp_paused") return skippedValidateRun(id);

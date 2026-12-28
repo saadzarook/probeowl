@@ -27,6 +27,9 @@ too, worded "Only when …".
 
 - **Choose, don't type.** How many, which location, which field and which comparison are selects.
   Only a number or a value is typed.
+- **Values from a test run.** After **Run draft**, a value field offers what its field held in
+  that run: for "status is …", the statuses the subject's rows had. You can always type another.
+  A masked value is never offered.
 - **A block is the YAML.** Changing a block rewrites that rule's text in the YAML tab and nothing
   else. A rule you wrote by hand keeps its spacing and its comments until you change its own block.
 - **The sentence is the title, until you write one.** A check added or changed in Blocks gets

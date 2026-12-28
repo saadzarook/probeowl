@@ -1,6 +1,8 @@
 // Author: @SaadZarook
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import type { Run } from "../src/api/client";
+import { seenValues } from "../src/blocks/seenValues";
 import { expectNoOverflow } from "./overflow";
 
 // Blocks (#300): an expectation as a sentence of choices. A block is a view of the rule's text in
@@ -274,6 +276,58 @@ test("a block's parts are reached and changed with the keyboard alone", async ({
   await page.keyboard.type("2");
   await page.keyboard.press("Enter");
   await expect(block(page, "At most 2 cards are active")).toBeVisible();
+});
+
+test("after a test run, a value field offers what its field held there, and typing stays possible (#301)", async ({ page }) => {
+  await openProbe(page, "Card access", "visitor_cards");
+  await page.getByRole("tab", { name: "Blocks" }).click();
+  const value = block(page, FIRST).getByLabel("Value of the rows");
+  // Before any run: nothing to offer, and the panel says how to get it.
+  await expect(page.getByRole("note").filter({ hasText: "Run the draft in Test run" })).toBeVisible();
+  await expect(value).not.toHaveAttribute("list");
+
+  const run = page.getByRole("form", { name: "Test run" });
+  await run.getByLabel("ID", { exact: true }).fill("C204518");
+  await run.getByLabel("Reason").selectOption("incident");
+  await run.getByLabel(/^Reference/).fill("SUP-20931");
+  await run.getByRole("button", { name: "Run draft" }).click();
+  await expect(page.getByRole("link", { name: "Open run" })).toBeVisible({ timeout: 15_000 });
+
+  // The values status took in that run's rows, each once, in the order they came.
+  await expect(page.getByRole("note").filter({ hasText: "Value fields offer what each field held in the test run on C204518." })).toBeVisible();
+  const list = await value.getAttribute("list");
+  expect(list).not.toBeNull();
+  expect(await page.locator(`datalist[id="${list}"] option`).evaluateAll((options) => options.map((o) => (o as HTMLOptionElement).value))).toEqual(["active", "revoked"]);
+  // The number is not a value compared with a field: it offers nothing.
+  await expect(block(page, FIRST).getByLabel("Number")).not.toHaveAttribute("list");
+
+  await value.fill("revoked");
+  await value.press("Enter");
+  await expect(block(page, "At most 1 card is revoked").locator("code")).toHaveText("count(cards where status == 'revoked') <= 1");
+});
+
+test("a masked value, an empty one and a long one are never offered; a number is, and a column's case doesn't matter", () => {
+  const rows = (location: string, found: Record<string, unknown>[]) => ({ location, title: location, outcome: "found", evidence: { connector: "db", query: "", rows: found } });
+  const run = {
+    locations: [
+      rows("profile", [{ NAME: "[masked]", type: "contractor", note: "x".repeat(65), level: 3, blank: "", nothing: null }]),
+      rows("cards", [{ status: "active" }, { status: "active" }, { status: "revoked" }]),
+      rows("controller", [{ status: "open" }]),
+    ],
+  } as unknown as Run;
+  expect(seenValues(run, "profile", "name")).toEqual([]);
+  expect(seenValues(run, "profile", "note")).toEqual([]);
+  expect(seenValues(run, "profile", "blank")).toEqual([]);
+  expect(seenValues(run, "profile", "nothing")).toEqual([]);
+  expect(seenValues(run, "profile", "level")).toEqual(["3"]);
+  expect(seenValues(run, "profile", "TYPE")).toEqual(["contractor"]);
+  expect(seenValues(run, "cards", "status")).toEqual(["active", "revoked"]);
+  // A lookup made per row is read under its own name, never mixed with its parent's rows.
+  expect(seenValues(run, "controller", "status")).toEqual(["open"]);
+  expect(seenValues(run, "nowhere", "status")).toEqual([]);
+  expect(seenValues(undefined, "cards", "status")).toEqual([]);
+  const many = { locations: [rows("cards", Array.from({ length: 30 }, (_, i) => ({ status: `s${i}` })))] } as unknown as Run;
+  expect(seenValues(many, "cards", "status")).toHaveLength(20);
 });
 
 for (const theme of ["light", "dark"] as const) {

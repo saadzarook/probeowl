@@ -7,6 +7,7 @@ import type { Entity, SaveCheck } from "../api/client";
 import { useEntities, useEntity, useEntityYaml } from "../api/useEntities";
 import { fetchProbeYaml } from "../api/client";
 import { useApplicationProbes } from "../api/useProbes";
+import { useRun } from "../api/useRun";
 import { useSaveChecks } from "../api/useSaveChecks";
 import { Blocks } from "../components/Blocks";
 import { EmptyState, GuideLink } from "../components/EmptyState";
@@ -132,6 +133,10 @@ export function ProbeEditorPage({ item }: { item: NavItem }) {
   const edited = entityEdit !== undefined && entityEdit.entity === entityName ? entityEdit : undefined;
   const entityText = edited ? edited.text : loadedYaml;
   const entityChanged = edited !== undefined && loadedYaml !== undefined && !sameText(edited.text, loadedYaml);
+
+  // The draft's last test run, for its entity in this application: its rows offer values to blocks (#301).
+  const [tested, setTested] = useState<{ scope: string; id: string }>();
+  const sample = useRun(tested !== undefined && tested.scope === `${name ?? ""}/${entityName ?? ""}` ? tested.id : undefined);
 
   const checks = useSaveChecks(name ?? "", probeYaml ?? "", entityChanged ? entityText : undefined, environment?.name);
   // A new draft is enabled where all its entity's connectors are bound: once its first checks say
@@ -334,7 +339,7 @@ export function ProbeEditorPage({ item }: { item: NavItem }) {
           {/* The same YAML as blocks: every change there is a change to this text (#300). */}
           {tab === "blocks" && (
             <div className="blocks-panel">
-              <Blocks application={name ?? ""} entity={entity.data} yaml={probeYaml} onChange={setProbeYaml} />
+              <Blocks application={name ?? ""} entity={entity.data} yaml={probeYaml} onChange={setProbeYaml} sample={sample.data} />
             </div>
           )}
           <div hidden={tab !== "entity"}>
@@ -366,7 +371,7 @@ export function ProbeEditorPage({ item }: { item: NavItem }) {
             error={checks.isError ? checks.error.message : undefined}
             onCheck={() => void checks.refetch()}
           />
-          <TestRunBox probe={probeYaml} entity={entityChanged ? entityText : undefined} rootKey={entity.data?.root_key} />
+          <TestRunBox probe={probeYaml} entity={entityChanged ? entityText : undefined} rootKey={entity.data?.root_key} onStarted={(id) => setTested({ scope: `${name ?? ""}/${entityName ?? ""}`, id })} />
         </div>
       </div>
     );

@@ -322,6 +322,44 @@
       },
       {
         "condition": false,
+        "written": "count(cards where status == 'revoked') <= 1",
+        "rule": "count(cards where status == 'revoked') <= 1",
+        "tree": {
+          "node": "binary",
+          "op": "<=",
+          "left": {
+            "node": "call",
+            "name": "count",
+            "rows": {
+              "location": "cards",
+              "field": null,
+              "where": {
+                "node": "binary",
+                "op": "==",
+                "left": {
+                  "node": "ref",
+                  "parts": [
+                    "status"
+                  ]
+                },
+                "right": {
+                  "node": "string",
+                  "value": "revoked"
+                }
+              }
+            },
+            "predicate": null
+          },
+          "right": {
+            "node": "number",
+            "text": "1"
+          }
+        },
+        "sentence": "At most 1 card is revoked",
+        "error": null
+      },
+      {
+        "condition": false,
         "written": "count(profile) >= 1",
         "rule": "count(profile) >= 1",
         "tree": {
