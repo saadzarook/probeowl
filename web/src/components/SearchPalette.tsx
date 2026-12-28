@@ -265,12 +265,13 @@ function PaletteBody({ close, onNotice, returnFocus }: { close: () => void; onNo
   // would open a screen with nothing to run it on.
   function withTyped(inspect: string, validate: string, detail: string | null, auto: boolean): Option[] {
     const labels = { inspect, validate };
-    return kindsFor(probes.data ?? [], entities.data ?? [], q).map((kind) => ({
+    return kindsFor(probes.data ?? [], entities.data ?? [], q).map(({ kind, hint }) => ({
       key: `action:${kind}`,
       label: labels[kind],
       type: "Action",
       auto,
-      detail,
+      // An ID that fits no pattern there is still offered, with what one looks like.
+      detail: detail !== null && hint ? `${detail} · ${hint}` : detail,
       run: () => go(withValue(KIND_PATHS[kind], q), filling()),
     }));
   }

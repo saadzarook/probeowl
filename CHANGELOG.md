@@ -15,6 +15,9 @@ scripts.
   on an application with only Validate probes.
 - **Search offers an ID only to a kind that has a probe** (#219), the one whose pattern it fits
   first. "Inspect this ID" is not offered where there is no Inspect probe.
+- **Search says what an ID looks like** (#295). An ID that fits no probe's pattern is still offered
+  to the kinds that have a probe, now with a line such as "topup_id looks like tp_ then 6
+  lowercase letters or digits".
 
 ### Added
 
