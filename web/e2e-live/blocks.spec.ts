@@ -27,7 +27,7 @@ test("a block read and changed by the real parser rewrites its own rule in the Y
   const changed = page.getByRole("group", { name: "At most 7 cards are active" });
   await expect(changed.locator("code")).toHaveText("count(cards where status == 'active') <= 7");
   // The title a person wrote is kept, and the YAML holds the new rule on its own line.
-  await expect(changed).toContainText("Title: At most one active card");
+  await expect(changed.getByLabel("Title, which a result leads with")).toHaveValue("At most one active card");
   await page.getByRole("tab", { name: "YAML", exact: true }).click();
   const yaml = page.getByLabel("Probe YAML");
   await expect(yaml).toContainText("- rule: count(cards where status == 'active') <= 7");

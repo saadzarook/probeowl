@@ -347,6 +347,56 @@
       },
       {
         "condition": false,
+        "written": "count(profile) >= 2",
+        "rule": "count(profile) >= 2",
+        "tree": {
+          "node": "binary",
+          "op": ">=",
+          "left": {
+            "node": "call",
+            "name": "count",
+            "rows": {
+              "location": "profile",
+              "field": null,
+              "where": null
+            },
+            "predicate": null
+          },
+          "right": {
+            "node": "number",
+            "text": "2"
+          }
+        },
+        "sentence": "There are at least 2 visitors",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "count(profile) >= 3",
+        "rule": "count(profile) >= 3",
+        "tree": {
+          "node": "binary",
+          "op": ">=",
+          "left": {
+            "node": "call",
+            "name": "count",
+            "rows": {
+              "location": "profile",
+              "field": null,
+              "where": null
+            },
+            "predicate": null
+          },
+          "right": {
+            "node": "number",
+            "text": "3"
+          }
+        },
+        "sentence": "There are at least 3 visitors",
+        "error": null
+      },
+      {
+        "condition": false,
         "written": "exists(cards)",
         "rule": "exists(cards)",
         "tree": {

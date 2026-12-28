@@ -2,7 +2,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { Entity, ParsedRule } from "../api/client";
 import { useCheckRule, useFormatRule, useParsedRules } from "../api/useRules";
-import { addItem, moveItem, readRules, removeItem, replaceRule, type RuleGroup, type RuleRef } from "../blocks/probeRules";
+import { MAX_TITLE, addItem, canTitle, moveItem, readRules, removeItem, replaceRule, setTitle, type RuleGroup, type RuleRef } from "../blocks/probeRules";
 import { partsOf, starters, type Part, type Tree } from "../blocks/shapes";
 import { Button, Input, Select, cn } from "../ui";
 
@@ -105,6 +105,61 @@ function RuleText({ rule, label, disabled, error, onCommit }: { rule: string; la
   );
 }
 
+/**
+ * An expectation's title: its sentence until a person writes their own (#303). It can be changed
+ * here, never emptied: a rule written with a title needs one.
+ */
+function TitleField({ title, sentence, writable, disabled, onTitle }: { title: string | undefined; sentence: string | undefined; writable: boolean; disabled: boolean; onTitle: (title: string) => void }) {
+  const id = useId();
+  const [draft, setDraft] = useState(title ?? "");
+  const [seen, setSeen] = useState(title);
+  if (seen !== title) {
+    setSeen(title);
+    setDraft(title ?? "");
+  }
+  const commit = () => {
+    const typed = draft.trim();
+    if (typed === "" || typed === title) return setDraft(title ?? "");
+    onTitle(typed);
+  };
+  const fits = sentence !== undefined && sentence.length <= MAX_TITLE;
+  const how = title === undefined ? "None yet: a result leads with the rule." : title === sentence ? "From the sentence: it follows this block." : "Written by a person: kept as it is.";
+  return (
+    <div className="grid min-w-0 gap-1">
+      <label htmlFor={id} className="text-xs text-muted">
+        Title, which a result leads with
+      </label>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <Input
+          id={id}
+          className="h-9 min-w-0 flex-1 basis-56"
+          value={draft}
+          maxLength={MAX_TITLE}
+          placeholder={fits ? sentence : undefined}
+          disabled={disabled || !writable}
+          aria-describedby={`${id}-how`}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              commit();
+            }
+          }}
+        />
+        {writable && fits && title !== sentence && (
+          <Button variant="outline" size="sm" disabled={disabled} onClick={() => onTitle(sentence)}>
+            Use the sentence
+          </Button>
+        )}
+      </div>
+      <p id={`${id}-how`} className="m-0 text-xs text-muted">
+        {writable ? how : "This rule's title is changed in the YAML."}
+      </p>
+    </div>
+  );
+}
+
 interface BlockProps {
   entity: Entity;
   place: Place;
@@ -119,11 +174,12 @@ interface BlockProps {
   moves?: { first: boolean; last: boolean; only: boolean };
   onTree: (place: Place, tree: Tree, condition: boolean) => void;
   onText: (place: Place, typed: string, condition: boolean) => void;
+  onTitle: (place: Place, title: string) => void;
   onMove: (place: Place, by: -1 | 1) => void;
   onRemove: (place: Place) => void;
 }
 
-function Block({ entity, place, rule, parsed, loading, failed, condition, busy, error, moves, onTree, onText, onMove, onRemove }: BlockProps) {
+function Block({ entity, place, rule, parsed, loading, failed, condition, busy, error, moves, onTree, onText, onTitle, onMove, onRemove }: BlockProps) {
   const parts = parsed?.tree ? partsOf(parsed.tree, entity) : undefined;
   const sentence = parsed?.sentence ?? undefined;
   const name = sentence ?? rule.text;
@@ -186,13 +242,9 @@ function Block({ entity, place, rule, parsed, loading, failed, condition, busy, 
         )}
         <div className="grid min-w-0 gap-1">
           {sentence !== undefined && <p className="m-0 text-sm font-semibold text-foreground">{sentence}</p>}
-          {rule.title !== undefined && (
-            <p className="m-0 text-xs text-muted">
-              Title: <span className="text-foreground">{rule.title}</span>
-            </p>
-          )}
           {parts !== undefined && <code className="font-mono text-xs text-muted wrap-anywhere">{rule.text}</code>}
         </div>
+        {!condition && !loading && <TitleField title={rule.title} sentence={sentence} writable={canTitle(rule)} disabled={busy} onTitle={(title) => onTitle(place, title)} />}
         {!condition && (
           <div className="flex flex-wrap items-center justify-end gap-2">
             {moves ? (
@@ -308,16 +360,29 @@ export function Blocks({ application, entity, yaml, onChange }: BlocksProps) {
   const busy = format.isPending || check.isPending;
   const at = (place: Place) => `${place.group}:${place.index}`;
 
-  /** Replace the rule at a place, if it is still the text the change was made to. */
-  const write = (place: Place, was: string, rule: string) => {
+  /** A sentence as a title, when it fits one. */
+  const asTitle = (sentence: string | null | undefined) => (sentence != null && sentence.length <= MAX_TITLE ? sentence : undefined);
+  /** Replace the rule at a place, and its title if one is given, if it is still the text the change was made to. */
+  const write = (place: Place, was: string, rule: string, title?: string) => {
     const now = ruleAt(readRules(latest.current), place);
-    if (now && now.text === was) onChange(replaceRule(latest.current, now, rule));
+    if (now && now.text === was) onChange(replaceRule(latest.current, now, rule, title));
   };
   const onTree = (place: Place, tree: Tree, condition: boolean) => {
-    const was = ruleAt(groups, place)?.text;
-    if (was === undefined) return;
+    const ref = ruleAt(groups, place);
+    if (ref === undefined) return;
+    // The title follows the block while it is still the sentence, or there is none; a title a
+    // person wrote is kept, whatever the block changes to (#303).
+    const sentenceWas = answers[flat.findIndex((f) => at(f.place) === at(place))]?.data?.sentence;
+    const follows = !condition && canTitle(ref) && (ref.title === undefined || ref.title === sentenceWas);
     setProblem(undefined);
-    format.mutate({ tree, condition }, { onSuccess: (parsed) => write(place, was, parsed.rule), onError: (error) => setProblem({ at: at(place), message: error.message }) });
+    format.mutate(
+      { tree, condition },
+      { onSuccess: (parsed) => write(place, ref.text, parsed.rule, follows ? asTitle(parsed.sentence) : undefined), onError: (error) => setProblem({ at: at(place), message: error.message }) },
+    );
+  };
+  const onTitle = (place: Place, title: string) => {
+    const now = ruleAt(readRules(latest.current), place);
+    if (now) onChange(setTitle(latest.current, now, title));
   };
   const onText = (place: Place, typed: string, condition: boolean) => {
     const was = ruleAt(groups, place)?.text;
@@ -342,20 +407,20 @@ export function Blocks({ application, entity, yaml, onChange }: BlocksProps) {
     const group = groups[place.group];
     if (group) onChange(removeItem(yaml, group, place.index));
   };
-  const added = (group: number, rule: string) => {
+  const added = (group: number, rule: string, title: string | undefined) => {
     const now = readRules(latest.current)?.[group];
-    if (now) onChange(addItem(latest.current, now, rule));
+    if (now) onChange(addItem(latest.current, now, rule, title));
   };
   const onAdd = (group: number, tree: Tree) => {
     setProblem(undefined);
-    format.mutate({ tree, condition: false }, { onSuccess: (parsed) => added(group, parsed.rule), onError: (error) => setProblem({ at: `add:${group}`, message: error.message }) });
+    format.mutate({ tree, condition: false }, { onSuccess: (parsed) => added(group, parsed.rule, asTitle(parsed.sentence)), onError: (error) => setProblem({ at: `add:${group}`, message: error.message }) });
   };
   const onAddText = (group: number, typed: string) => {
     setProblem(undefined);
     check.mutate(
       { rule: typed, condition: false },
       {
-        onSuccess: (parsed) => (parsed.error ? setProblem({ at: `add:${group}`, message: parsed.error }) : added(group, typed)),
+        onSuccess: (parsed) => (parsed.error ? setProblem({ at: `add:${group}`, message: parsed.error }) : added(group, typed, asTitle(parsed.sentence))),
         onError: (error) => setProblem({ at: `add:${group}`, message: error.message }),
       },
     );
@@ -383,6 +448,7 @@ export function Blocks({ application, entity, yaml, onChange }: BlocksProps) {
               {...(group.items && !condition ? { moves: { first: place.index === 0, last: place.index === count - 1, only: count === 1 } } : {})}
               onTree={onTree}
               onText={onText}
+              onTitle={onTitle}
               onMove={onMove}
               onRemove={onRemove}
             />
