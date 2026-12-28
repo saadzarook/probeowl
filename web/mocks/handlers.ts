@@ -10,6 +10,8 @@ import { auditEvents } from "./fixtures/audit";
 import type { FieldError, FormatRule, HealthyAttempt, HealthyComparison, ParsedRule, ParseRules, ProbeSummary, Run, RunbookView, SaveCheck, StepInRun } from "../src/api/client";
 import draftRunTimeFilter from "./fixtures/backend/draft-run-time-filter.json";
 import ruleAnswers from "./fixtures/rules.json";
+import topupCompletedYaml from "../../examples/wallet/probes/topup_completed.yaml?raw";
+import visitorCardsYaml from "../../examples/card-access/probes/visitor_cards.yaml?raw";
 import entitySavePlanScan from "./fixtures/backend/entity-save-plan-scan.json";
 import entitySaveTimeFilter from "./fixtures/backend/entity-save-time-filter.json";
 import stepPlanNotRun from "./fixtures/backend/step-plan-not-run.json";
@@ -320,7 +322,9 @@ function checksOf(body: DraftBody, application = "") {
 const knownEnvironment = (application: string, environment: string | null | undefined) =>
   environment === undefined || environment === null || applications.find((a) => a.name === application)?.environments.some((e) => e.name === environment) === true;
 
-type KnownRule = ParsedRule & { condition: boolean };
+const EXAMPLE_PROBES: Record<string, string | undefined> = { topup_completed: topupCompletedYaml, visitor_cards: visitorCardsYaml };
+
+type KnownRule = ParsedRule & { condition: boolean; written: string };
 
 /** The example rules of an application's entity as the backend answers them; undefined for an entity the mocks don't have. */
 function knownRules(application: string, entity: string): KnownRule[] | undefined {
@@ -553,6 +557,9 @@ export const handlers = [
     const probes = application === "wallet" ? walletProbes : application === "card_access" ? cardAccessProbes : [];
     const found = probes.find((p) => p.name === params["probe"]);
     if (!found) return problem(404, "Not Found", "No such probe.");
+    // The example probes' own files, for blocks (#300): their rules are the ones rules.json answers.
+    const example = localStorage.getItem("mock-example-probes") ? EXAMPLE_PROBES[found.name] : undefined;
+    if (example !== undefined) return json({ path: `${application.replace(/_/g, "-")}/probes/${found.name}.yaml`, text: example });
     if (found.name === "visitor_cards" && FAILS_ONCE.delete(found.name)) return problem(500, "Internal Server Error", "The file could not be read.");
     const location = Object.keys(entitiesOf(application).find((e) => e.entity === found.entity)?.locations ?? {})[0] ?? "record";
     const body = found.kind === "validate" ? `steps:\n  - expect: count(${location}) >= 1\n` : `expect:\n  - count(${location}) >= 1\n`;
@@ -580,7 +587,8 @@ export const handlers = [
     const wanted = body.condition === true;
     return json(
       body.rules.map((rule): ParsedRule => {
-        const found = known.find((k) => k.rule === rule && k.condition === wanted) ?? known.find((k) => k.rule === rule);
+        // By the text as it was sent: a rule written another way than format writes it is still read.
+        const found = known.find((k) => k.written === rule && k.condition === wanted) ?? known.find((k) => k.written === rule) ?? known.find((k) => k.rule === rule);
         if (found === undefined) return { rule, tree: null, sentence: null, error: `the mocks read only the example probes' rules, not ${rule}` };
         // Worded as a condition only where the backend worded it so.
         return { rule: found.rule, tree: found.tree, sentence: found.condition === wanted ? found.sentence : null, error: null };

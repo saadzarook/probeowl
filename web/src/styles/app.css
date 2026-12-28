@@ -223,6 +223,12 @@ body {
 .key-graph { list-style: none; margin: 0; padding: 1rem; display: grid; gap: 0.5rem; font-family: var(--font-mono); }
 .key-graph .hint { color: var(--ui-sidebar-muted); }
 .editor-side { display: grid; gap: 1rem; }
+/* Blocks (#300): a light panel inside the dark editor, each expectation a card of choices. */
+.blocks-panel { background: var(--ui-background); color: var(--ui-foreground); padding: 1rem; min-width: 0; }
+.blocks { display: grid; gap: 1.5rem; min-width: 0; }
+.blocks-note { margin: 0; font-size: 0.875rem; color: var(--ui-muted); }
+.block-card { min-width: 0; border: 1px solid var(--ui-border); border-radius: 0.5rem; background: var(--ui-card); padding: 1rem; }
+.block-card-text { border-style: dashed; }
 .checks-header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
 .checks-header h2, .test-run h2 { margin: 0; font-size: 1.1rem; }
 .checks { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 0.75rem; }

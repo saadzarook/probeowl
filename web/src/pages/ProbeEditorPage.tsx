@@ -8,6 +8,7 @@ import { useEntities, useEntity, useEntityYaml } from "../api/useEntities";
 import { fetchProbeYaml } from "../api/client";
 import { useApplicationProbes } from "../api/useProbes";
 import { useSaveChecks } from "../api/useSaveChecks";
+import { Blocks } from "../components/Blocks";
 import { EmptyState, GuideLink } from "../components/EmptyState";
 import { NewProbeForm, type NewProbe } from "../components/NewProbeForm";
 import { SaveProbeDialog } from "../components/SaveProbeDialog";
@@ -19,9 +20,10 @@ import { keyGraph, probeName, probeTemplate, readFields, sameText, setField, typ
 import type { NavItem } from "../routes";
 import { useSelection } from "../selection";
 
-type Tab = "yaml" | "entity" | "graph";
+type Tab = "yaml" | "blocks" | "entity" | "graph";
 const TABS: { id: Tab; label: string }[] = [
   { id: "yaml", label: "YAML" },
+  { id: "blocks", label: "Blocks" },
   { id: "entity", label: "Entity YAML" },
   { id: "graph", label: "Key graph" },
 ];
@@ -314,9 +316,11 @@ export function ProbeEditorPage({ item }: { item: NavItem }) {
             </span>
           </div>
           {/* On a phone the YAML reads and scrolls; writing it is designed for a wider screen, and says so. */}
-          <p className="m-0 px-3 pb-2 text-sm text-sidebar-muted sm:hidden" role="note">
-            Editing is designed for a wider screen. Here you can read the YAML and scroll it sideways.
-          </p>
+          {(tab === "yaml" || tab === "entity") && (
+            <p className="m-0 px-3 pb-2 text-sm text-sidebar-muted sm:hidden" role="note">
+              Editing is designed for a wider screen. Here you can read the YAML and scroll it sideways.
+            </p>
+          )}
           {/* Both editors stay mounted while you switch tabs, so their undo history does too. */}
           <div hidden={tab !== "yaml"}>
             <YamlEditor
@@ -327,6 +331,12 @@ export function ProbeEditorPage({ item }: { item: NavItem }) {
               saved={opened !== undefined && isOpened ? opened.text : undefined}
             />
           </div>
+          {/* The same YAML as blocks: every change there is a change to this text (#300). */}
+          {tab === "blocks" && (
+            <div className="blocks-panel">
+              <Blocks application={name ?? ""} entity={entity.data} yaml={probeYaml} onChange={setProbeYaml} />
+            </div>
+          )}
           <div hidden={tab !== "entity"}>
             {entityFile.isPending && entityName ? (
               <p aria-busy="true">Loading entity…</p>
