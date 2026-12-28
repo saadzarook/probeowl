@@ -44,6 +44,10 @@ export type SetKillSwitch = components["schemas"]["SetKillSwitch"];
 export type KillTarget = Pick<SetKillSwitch, "scope" | "application" | "connector">;
 export type SaveProbe = components["schemas"]["SaveProbe"];
 export type FieldError = components["schemas"]["FieldError"];
+export type ParseRules = components["schemas"]["ParseRules"];
+export type FormatRule = components["schemas"]["FormatRule"];
+export type ParsedRule = components["schemas"]["ParsedRule"];
+export type RuleNode = NonNullable<ParsedRule["tree"]>;
 
 /** The only way the web app talks to the backend; typed from contracts/openapi.yaml. */
 export const api = createClient<paths>({ baseUrl: "", headers: { "X-ProbeOwl-Request": "1" } });

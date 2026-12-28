@@ -574,6 +574,145 @@ paths:
                 $ref: '#/components/schemas/Problem'
       security:
       - ProbeOwlRequest: []
+  /api/applications/{application}/rules/parse:
+    post:
+      tags:
+      - probes
+      summary: Parse Rules
+      description: 'Each rule''s tree and its sentence, for blocks. Nothing is looked
+        up, run or saved.
+
+
+        A rule is read by the one parser expectations are read by. One that doesn''t
+        parse answers
+
+        with its error and no tree, and the others are still read. The sentence is
+        worded from the
+
+        entity''s locations: null when no sentence covers the rule, which is then
+        shown as text.'
+      operationId: parse_rules
+      parameters:
+      - name: application
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Application
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParseRules'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ParsedRule'
+                title: Response Parse Rules
+        '500':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal Server Error
+        '501':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not Implemented
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not Found
+        '422':
+          description: Validation Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security:
+      - ProbeOwlRequest: []
+  /api/applications/{application}/rules/format:
+    post:
+      tags:
+      - probes
+      summary: Format A Rule
+      description: 'A tree as its rule''s text and its sentence. Nothing is looked
+        up, run or saved.
+
+
+        The text is the one way the rule is written: parsing it gives the same tree
+        back. 422 for
+
+        a tree the language cannot write, such as a field named after a keyword.'
+      operationId: format_a_rule
+      parameters:
+      - name: application
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Application
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FormatRule'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParsedRule'
+        '500':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal Server Error
+        '501':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not Implemented
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not Found
+        '422':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unprocessable Entity
+        '403':
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security:
+      - ProbeOwlRequest: []
   /api/plugins:
     get:
       tags:
@@ -3398,6 +3537,166 @@ components:
       - events
       title: AuditPage
       description: A page of audit events, newest first.
+    BinaryNode-Input:
+      properties:
+        node:
+          type: string
+          const: binary
+          title: Node
+        op:
+          type: string
+          enum:
+          - ==
+          - '!='
+          - <
+          - <=
+          - '>'
+          - '>='
+          - in
+          - and
+          - or
+          - +
+          - '-'
+          - '*'
+          - /
+          title: Op
+        left:
+          oneOf:
+          - $ref: '#/components/schemas/NumberNode'
+          - $ref: '#/components/schemas/StringNode'
+          - $ref: '#/components/schemas/BooleanNode'
+          - $ref: '#/components/schemas/NullNode'
+          - $ref: '#/components/schemas/ListNode-Input'
+          - $ref: '#/components/schemas/RefNode'
+          - $ref: '#/components/schemas/UnaryNode-Input'
+          - $ref: '#/components/schemas/BinaryNode-Input'
+          - $ref: '#/components/schemas/CallNode-Input'
+          title: Left
+          discriminator:
+            propertyName: node
+            mapping:
+              binary: '#/components/schemas/BinaryNode-Input'
+              boolean: '#/components/schemas/BooleanNode'
+              call: '#/components/schemas/CallNode-Input'
+              list: '#/components/schemas/ListNode-Input'
+              'null': '#/components/schemas/NullNode'
+              number: '#/components/schemas/NumberNode'
+              ref: '#/components/schemas/RefNode'
+              string: '#/components/schemas/StringNode'
+              unary: '#/components/schemas/UnaryNode-Input'
+        right:
+          oneOf:
+          - $ref: '#/components/schemas/NumberNode'
+          - $ref: '#/components/schemas/StringNode'
+          - $ref: '#/components/schemas/BooleanNode'
+          - $ref: '#/components/schemas/NullNode'
+          - $ref: '#/components/schemas/ListNode-Input'
+          - $ref: '#/components/schemas/RefNode'
+          - $ref: '#/components/schemas/UnaryNode-Input'
+          - $ref: '#/components/schemas/BinaryNode-Input'
+          - $ref: '#/components/schemas/CallNode-Input'
+          title: Right
+          discriminator:
+            propertyName: node
+            mapping:
+              binary: '#/components/schemas/BinaryNode-Input'
+              boolean: '#/components/schemas/BooleanNode'
+              call: '#/components/schemas/CallNode-Input'
+              list: '#/components/schemas/ListNode-Input'
+              'null': '#/components/schemas/NullNode'
+              number: '#/components/schemas/NumberNode'
+              ref: '#/components/schemas/RefNode'
+              string: '#/components/schemas/StringNode'
+              unary: '#/components/schemas/UnaryNode-Input'
+      additionalProperties: false
+      type: object
+      required:
+      - node
+      - op
+      - left
+      - right
+      title: BinaryNode
+      description: A comparison, `in`, `and`, `or` or arithmetic.
+    BinaryNode-Output:
+      properties:
+        node:
+          type: string
+          const: binary
+          title: Node
+        op:
+          type: string
+          enum:
+          - ==
+          - '!='
+          - <
+          - <=
+          - '>'
+          - '>='
+          - in
+          - and
+          - or
+          - +
+          - '-'
+          - '*'
+          - /
+          title: Op
+        left:
+          oneOf:
+          - $ref: '#/components/schemas/NumberNode'
+          - $ref: '#/components/schemas/StringNode'
+          - $ref: '#/components/schemas/BooleanNode'
+          - $ref: '#/components/schemas/NullNode'
+          - $ref: '#/components/schemas/ListNode-Output'
+          - $ref: '#/components/schemas/RefNode'
+          - $ref: '#/components/schemas/UnaryNode-Output'
+          - $ref: '#/components/schemas/BinaryNode-Output'
+          - $ref: '#/components/schemas/CallNode-Output'
+          title: Left
+          discriminator:
+            propertyName: node
+            mapping:
+              binary: '#/components/schemas/BinaryNode-Output'
+              boolean: '#/components/schemas/BooleanNode'
+              call: '#/components/schemas/CallNode-Output'
+              list: '#/components/schemas/ListNode-Output'
+              'null': '#/components/schemas/NullNode'
+              number: '#/components/schemas/NumberNode'
+              ref: '#/components/schemas/RefNode'
+              string: '#/components/schemas/StringNode'
+              unary: '#/components/schemas/UnaryNode-Output'
+        right:
+          oneOf:
+          - $ref: '#/components/schemas/NumberNode'
+          - $ref: '#/components/schemas/StringNode'
+          - $ref: '#/components/schemas/BooleanNode'
+          - $ref: '#/components/schemas/NullNode'
+          - $ref: '#/components/schemas/ListNode-Output'
+          - $ref: '#/components/schemas/RefNode'
+          - $ref: '#/components/schemas/UnaryNode-Output'
+          - $ref: '#/components/schemas/BinaryNode-Output'
+          - $ref: '#/components/schemas/CallNode-Output'
+          title: Right
+          discriminator:
+            propertyName: node
+            mapping:
+              binary: '#/components/schemas/BinaryNode-Output'
+              boolean: '#/components/schemas/BooleanNode'
+              call: '#/components/schemas/CallNode-Output'
+              list: '#/components/schemas/ListNode-Output'
+              'null': '#/components/schemas/NullNode'
+              number: '#/components/schemas/NumberNode'
+              ref: '#/components/schemas/RefNode'
+              string: '#/components/schemas/StringNode'
+              unary: '#/components/schemas/UnaryNode-Output'
+      additionalProperties: false
+      type: object
+      required:
+      - node
+      - op
+      - left
+      - right
+      title: BinaryNode
+      description: A comparison, `in`, `and`, `or` or arithmetic.
     BindingHealth:
       type: string
       enum:
@@ -3410,6 +3709,140 @@ components:
       - not_configured
       title: BindingHealth
       description: How a binding is doing right now.
+    BooleanNode:
+      properties:
+        node:
+          type: string
+          const: boolean
+          title: Node
+        value:
+          type: boolean
+          title: Value
+      additionalProperties: false
+      type: object
+      required:
+      - node
+      - value
+      title: BooleanNode
+      description: true or false.
+    CallNode-Input:
+      properties:
+        node:
+          type: string
+          const: call
+          title: Node
+        name:
+          type: string
+          enum:
+          - count
+          - exists
+          - sum
+          - min
+          - max
+          - unique
+          - all
+          - any
+          - none
+          - now
+          title: Name
+        rows:
+          anyOf:
+          - $ref: '#/components/schemas/RuleRows-Input'
+          - type: 'null'
+        predicate:
+          anyOf:
+          - oneOf:
+            - $ref: '#/components/schemas/NumberNode'
+            - $ref: '#/components/schemas/StringNode'
+            - $ref: '#/components/schemas/BooleanNode'
+            - $ref: '#/components/schemas/NullNode'
+            - $ref: '#/components/schemas/ListNode-Input'
+            - $ref: '#/components/schemas/RefNode'
+            - $ref: '#/components/schemas/UnaryNode-Input'
+            - $ref: '#/components/schemas/BinaryNode-Input'
+            - $ref: '#/components/schemas/CallNode-Input'
+            discriminator:
+              propertyName: node
+              mapping:
+                binary: '#/components/schemas/BinaryNode-Input'
+                boolean: '#/components/schemas/BooleanNode'
+                call: '#/components/schemas/CallNode-Input'
+                list: '#/components/schemas/ListNode-Input'
+                'null': '#/components/schemas/NullNode'
+                number: '#/components/schemas/NumberNode'
+                ref: '#/components/schemas/RefNode'
+                string: '#/components/schemas/StringNode'
+                unary: '#/components/schemas/UnaryNode-Input'
+          - type: 'null'
+          title: Predicate
+      additionalProperties: false
+      type: object
+      required:
+      - node
+      - name
+      - rows
+      - predicate
+      title: CallNode
+      description: count, exists, sum, min, max, unique, all, any, none or now.
+    CallNode-Output:
+      properties:
+        node:
+          type: string
+          const: call
+          title: Node
+        name:
+          type: string
+          enum:
+          - count
+          - exists
+          - sum
+          - min
+          - max
+          - unique
+          - all
+          - any
+          - none
+          - now
+          title: Name
+        rows:
+          anyOf:
+          - $ref: '#/components/schemas/RuleRows-Output'
+          - type: 'null'
+        predicate:
+          anyOf:
+          - oneOf:
+            - $ref: '#/components/schemas/NumberNode'
+            - $ref: '#/components/schemas/StringNode'
+            - $ref: '#/components/schemas/BooleanNode'
+            - $ref: '#/components/schemas/NullNode'
+            - $ref: '#/components/schemas/ListNode-Output'
+            - $ref: '#/components/schemas/RefNode'
+            - $ref: '#/components/schemas/UnaryNode-Output'
+            - $ref: '#/components/schemas/BinaryNode-Output'
+            - $ref: '#/components/schemas/CallNode-Output'
+            discriminator:
+              propertyName: node
+              mapping:
+                binary: '#/components/schemas/BinaryNode-Output'
+                boolean: '#/components/schemas/BooleanNode'
+                call: '#/components/schemas/CallNode-Output'
+                list: '#/components/schemas/ListNode-Output'
+                'null': '#/components/schemas/NullNode'
+                number: '#/components/schemas/NumberNode'
+                ref: '#/components/schemas/RefNode'
+                string: '#/components/schemas/StringNode'
+                unary: '#/components/schemas/UnaryNode-Output'
+          - type: 'null'
+          title: Predicate
+      additionalProperties: false
+      type: object
+      required:
+      - node
+      - name
+      - rows
+      - predicate
+      title: CallNode
+      description: count, exists, sum, min, max, unique, all, any, none or now.
     Capability:
       type: string
       enum:
@@ -4800,6 +5233,50 @@ components:
       - text
       title: FormatChoice
       description: 'What the person asked for: detected from the content, or overridden.'
+    FormatRule:
+      properties:
+        entity:
+          type: string
+          maxLength: 64
+          pattern: ^[a-z][a-z0-9_]*$
+          title: Entity
+          description: Whose locations and cardinalities word the sentence.
+        tree:
+          oneOf:
+          - $ref: '#/components/schemas/NumberNode'
+          - $ref: '#/components/schemas/StringNode'
+          - $ref: '#/components/schemas/BooleanNode'
+          - $ref: '#/components/schemas/NullNode'
+          - $ref: '#/components/schemas/ListNode-Input'
+          - $ref: '#/components/schemas/RefNode'
+          - $ref: '#/components/schemas/UnaryNode-Input'
+          - $ref: '#/components/schemas/BinaryNode-Input'
+          - $ref: '#/components/schemas/CallNode-Input'
+          title: Tree
+          discriminator:
+            propertyName: node
+            mapping:
+              binary: '#/components/schemas/BinaryNode-Input'
+              boolean: '#/components/schemas/BooleanNode'
+              call: '#/components/schemas/CallNode-Input'
+              list: '#/components/schemas/ListNode-Input'
+              'null': '#/components/schemas/NullNode'
+              number: '#/components/schemas/NumberNode'
+              ref: '#/components/schemas/RefNode'
+              string: '#/components/schemas/StringNode'
+              unary: '#/components/schemas/UnaryNode-Input'
+        condition:
+          type: boolean
+          title: Condition
+          description: True for a step's when:, worded "Only when …".
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - entity
+      - tree
+      title: FormatRule
+      description: A tree to write as a rule's text.
     HealthyAttempt:
       properties:
         status:
@@ -5246,6 +5723,84 @@ components:
       title: LinkTarget
       description: 'Where a link or external key column points: a table column, or
         another system''s key.'
+    ListNode-Input:
+      properties:
+        node:
+          type: string
+          const: list
+          title: Node
+        items:
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/NumberNode'
+            - $ref: '#/components/schemas/StringNode'
+            - $ref: '#/components/schemas/BooleanNode'
+            - $ref: '#/components/schemas/NullNode'
+            - $ref: '#/components/schemas/ListNode-Input'
+            - $ref: '#/components/schemas/RefNode'
+            - $ref: '#/components/schemas/UnaryNode-Input'
+            - $ref: '#/components/schemas/BinaryNode-Input'
+            - $ref: '#/components/schemas/CallNode-Input'
+            discriminator:
+              propertyName: node
+              mapping:
+                binary: '#/components/schemas/BinaryNode-Input'
+                boolean: '#/components/schemas/BooleanNode'
+                call: '#/components/schemas/CallNode-Input'
+                list: '#/components/schemas/ListNode-Input'
+                'null': '#/components/schemas/NullNode'
+                number: '#/components/schemas/NumberNode'
+                ref: '#/components/schemas/RefNode'
+                string: '#/components/schemas/StringNode'
+                unary: '#/components/schemas/UnaryNode-Input'
+          type: array
+          title: Items
+      additionalProperties: false
+      type: object
+      required:
+      - node
+      - items
+      title: ListNode
+      description: A list, for `in`.
+    ListNode-Output:
+      properties:
+        node:
+          type: string
+          const: list
+          title: Node
+        items:
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/NumberNode'
+            - $ref: '#/components/schemas/StringNode'
+            - $ref: '#/components/schemas/BooleanNode'
+            - $ref: '#/components/schemas/NullNode'
+            - $ref: '#/components/schemas/ListNode-Output'
+            - $ref: '#/components/schemas/RefNode'
+            - $ref: '#/components/schemas/UnaryNode-Output'
+            - $ref: '#/components/schemas/BinaryNode-Output'
+            - $ref: '#/components/schemas/CallNode-Output'
+            discriminator:
+              propertyName: node
+              mapping:
+                binary: '#/components/schemas/BinaryNode-Output'
+                boolean: '#/components/schemas/BooleanNode'
+                call: '#/components/schemas/CallNode-Output'
+                list: '#/components/schemas/ListNode-Output'
+                'null': '#/components/schemas/NullNode'
+                number: '#/components/schemas/NumberNode'
+                ref: '#/components/schemas/RefNode'
+                string: '#/components/schemas/StringNode'
+                unary: '#/components/schemas/UnaryNode-Output'
+          type: array
+          title: Items
+      additionalProperties: false
+      type: object
+      required:
+      - node
+      - items
+      title: ListNode
+      description: A list, for `in`.
     Location:
       properties:
         title:
@@ -5507,6 +6062,36 @@ components:
       title: NotApplicable
       description: A connector with no binding in the run's environment, and what
         that left unchecked.
+    NullNode:
+      properties:
+        node:
+          type: string
+          const: 'null'
+          title: Node
+      additionalProperties: false
+      type: object
+      required:
+      - node
+      title: NullNode
+      description: null.
+    NumberNode:
+      properties:
+        node:
+          type: string
+          const: number
+          title: Node
+        text:
+          type: string
+          maxLength: 64
+          pattern: ^\d+(\.\d+)?$
+          title: Text
+      additionalProperties: false
+      type: object
+      required:
+      - node
+      - text
+      title: NumberNode
+      description: 'A number, as written: 500.00 stays 500.00.'
     Outcome:
       type: string
       enum:
@@ -5520,6 +6105,91 @@ components:
       - not_configured
       title: Outcome
       description: What one location returned.
+    ParseRules:
+      properties:
+        entity:
+          type: string
+          maxLength: 64
+          pattern: ^[a-z][a-z0-9_]*$
+          title: Entity
+          description: Whose locations and cardinalities word the sentences.
+        rules:
+          items:
+            type: string
+            maxLength: 2000
+            minLength: 1
+          type: array
+          maxItems: 100
+          minItems: 1
+          title: Rules
+        condition:
+          type: boolean
+          title: Condition
+          description: True for a step's when:, worded "Only when …".
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - entity
+      - rules
+      title: ParseRules
+      description: Rules to read, each for its tree and its sentence.
+    ParsedRule:
+      properties:
+        rule:
+          type: string
+          title: Rule
+          description: The rule as format writes it. A rule written another way (its
+            spacing, quotes or spare brackets) differs from this, and stays as written
+            until a person changes it. The text as sent when it doesn't parse.
+        tree:
+          anyOf:
+          - oneOf:
+            - $ref: '#/components/schemas/NumberNode'
+            - $ref: '#/components/schemas/StringNode'
+            - $ref: '#/components/schemas/BooleanNode'
+            - $ref: '#/components/schemas/NullNode'
+            - $ref: '#/components/schemas/ListNode-Output'
+            - $ref: '#/components/schemas/RefNode'
+            - $ref: '#/components/schemas/UnaryNode-Output'
+            - $ref: '#/components/schemas/BinaryNode-Output'
+            - $ref: '#/components/schemas/CallNode-Output'
+            discriminator:
+              propertyName: node
+              mapping:
+                binary: '#/components/schemas/BinaryNode-Output'
+                boolean: '#/components/schemas/BooleanNode'
+                call: '#/components/schemas/CallNode-Output'
+                list: '#/components/schemas/ListNode-Output'
+                'null': '#/components/schemas/NullNode'
+                number: '#/components/schemas/NumberNode'
+                ref: '#/components/schemas/RefNode'
+                string: '#/components/schemas/StringNode'
+                unary: '#/components/schemas/UnaryNode-Output'
+          - type: 'null'
+          title: Tree
+          description: Null when the rule doesn't parse.
+        sentence:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sentence
+          description: Null when no sentence covers the rule.
+        error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+          description: Why it doesn't parse, as the save checks say it.
+      additionalProperties: false
+      type: object
+      required:
+      - rule
+      - tree
+      - sentence
+      - error
+      title: ParsedRule
+      description: 'One rule: its text as it is always written, its tree and its sentence.'
     PickMatches:
       properties:
         subjects:
@@ -5869,6 +6539,25 @@ components:
       - proactive_check
       title: Reason
       description: Why an investigation was run.
+    RefNode:
+      properties:
+        node:
+          type: string
+          const: ref
+          title: Node
+        parts:
+          items:
+            type: string
+          type: array
+          minItems: 1
+          title: Parts
+      additionalProperties: false
+      type: object
+      required:
+      - node
+      - parts
+      title: RefNode
+      description: 'A field: record.status, or a bare status inside a where or all/any/none.'
     RestBindingDraft:
       properties:
         base_url:
@@ -5912,6 +6601,96 @@ components:
       - sql_sha256
       title: Review
       description: Who reviewed a read query, when, and exactly what they read.
+    RuleRows-Input:
+      properties:
+        location:
+          type: string
+          title: Location
+        field:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Field
+        where:
+          anyOf:
+          - oneOf:
+            - $ref: '#/components/schemas/NumberNode'
+            - $ref: '#/components/schemas/StringNode'
+            - $ref: '#/components/schemas/BooleanNode'
+            - $ref: '#/components/schemas/NullNode'
+            - $ref: '#/components/schemas/ListNode-Input'
+            - $ref: '#/components/schemas/RefNode'
+            - $ref: '#/components/schemas/UnaryNode-Input'
+            - $ref: '#/components/schemas/BinaryNode-Input'
+            - $ref: '#/components/schemas/CallNode-Input'
+            discriminator:
+              propertyName: node
+              mapping:
+                binary: '#/components/schemas/BinaryNode-Input'
+                boolean: '#/components/schemas/BooleanNode'
+                call: '#/components/schemas/CallNode-Input'
+                list: '#/components/schemas/ListNode-Input'
+                'null': '#/components/schemas/NullNode'
+                number: '#/components/schemas/NumberNode'
+                ref: '#/components/schemas/RefNode'
+                string: '#/components/schemas/StringNode'
+                unary: '#/components/schemas/UnaryNode-Input'
+          - type: 'null'
+          title: Where
+      additionalProperties: false
+      type: object
+      required:
+      - location
+      - field
+      - where
+      title: RuleRows
+      description: The rows of a location, optionally one field of them, optionally
+        filtered.
+    RuleRows-Output:
+      properties:
+        location:
+          type: string
+          title: Location
+        field:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Field
+        where:
+          anyOf:
+          - oneOf:
+            - $ref: '#/components/schemas/NumberNode'
+            - $ref: '#/components/schemas/StringNode'
+            - $ref: '#/components/schemas/BooleanNode'
+            - $ref: '#/components/schemas/NullNode'
+            - $ref: '#/components/schemas/ListNode-Output'
+            - $ref: '#/components/schemas/RefNode'
+            - $ref: '#/components/schemas/UnaryNode-Output'
+            - $ref: '#/components/schemas/BinaryNode-Output'
+            - $ref: '#/components/schemas/CallNode-Output'
+            discriminator:
+              propertyName: node
+              mapping:
+                binary: '#/components/schemas/BinaryNode-Output'
+                boolean: '#/components/schemas/BooleanNode'
+                call: '#/components/schemas/CallNode-Output'
+                list: '#/components/schemas/ListNode-Output'
+                'null': '#/components/schemas/NullNode'
+                number: '#/components/schemas/NumberNode'
+                ref: '#/components/schemas/RefNode'
+                string: '#/components/schemas/StringNode'
+                unary: '#/components/schemas/UnaryNode-Output'
+          - type: 'null'
+          title: Where
+      additionalProperties: false
+      type: object
+      required:
+      - location
+      - field
+      - where
+      title: RuleRows
+      description: The rows of a location, optionally one field of them, optionally
+        filtered.
     Run:
       properties:
         id:
@@ -7130,6 +7909,23 @@ components:
       title: StoreInfo
       description: 'ProbeOwl''s own store, as first run reports it: never its URL
         or login.'
+    StringNode:
+      properties:
+        node:
+          type: string
+          const: string
+          title: Node
+        value:
+          type: string
+          maxLength: 2000
+          title: Value
+      additionalProperties: false
+      type: object
+      required:
+      - node
+      - value
+      title: StringNode
+      description: A string.
     SuggestedRunbook:
       properties:
         runbook:
@@ -7288,6 +8084,94 @@ components:
       - done
       title: TickRunbookStep
       description: A manual step's tick.
+    UnaryNode-Input:
+      properties:
+        node:
+          type: string
+          const: unary
+          title: Node
+        op:
+          type: string
+          enum:
+          - not
+          - '-'
+          title: Op
+        operand:
+          oneOf:
+          - $ref: '#/components/schemas/NumberNode'
+          - $ref: '#/components/schemas/StringNode'
+          - $ref: '#/components/schemas/BooleanNode'
+          - $ref: '#/components/schemas/NullNode'
+          - $ref: '#/components/schemas/ListNode-Input'
+          - $ref: '#/components/schemas/RefNode'
+          - $ref: '#/components/schemas/UnaryNode-Input'
+          - $ref: '#/components/schemas/BinaryNode-Input'
+          - $ref: '#/components/schemas/CallNode-Input'
+          title: Operand
+          discriminator:
+            propertyName: node
+            mapping:
+              binary: '#/components/schemas/BinaryNode-Input'
+              boolean: '#/components/schemas/BooleanNode'
+              call: '#/components/schemas/CallNode-Input'
+              list: '#/components/schemas/ListNode-Input'
+              'null': '#/components/schemas/NullNode'
+              number: '#/components/schemas/NumberNode'
+              ref: '#/components/schemas/RefNode'
+              string: '#/components/schemas/StringNode'
+              unary: '#/components/schemas/UnaryNode-Input'
+      additionalProperties: false
+      type: object
+      required:
+      - node
+      - op
+      - operand
+      title: UnaryNode
+      description: not x, or -x.
+    UnaryNode-Output:
+      properties:
+        node:
+          type: string
+          const: unary
+          title: Node
+        op:
+          type: string
+          enum:
+          - not
+          - '-'
+          title: Op
+        operand:
+          oneOf:
+          - $ref: '#/components/schemas/NumberNode'
+          - $ref: '#/components/schemas/StringNode'
+          - $ref: '#/components/schemas/BooleanNode'
+          - $ref: '#/components/schemas/NullNode'
+          - $ref: '#/components/schemas/ListNode-Output'
+          - $ref: '#/components/schemas/RefNode'
+          - $ref: '#/components/schemas/UnaryNode-Output'
+          - $ref: '#/components/schemas/BinaryNode-Output'
+          - $ref: '#/components/schemas/CallNode-Output'
+          title: Operand
+          discriminator:
+            propertyName: node
+            mapping:
+              binary: '#/components/schemas/BinaryNode-Output'
+              boolean: '#/components/schemas/BooleanNode'
+              call: '#/components/schemas/CallNode-Output'
+              list: '#/components/schemas/ListNode-Output'
+              'null': '#/components/schemas/NullNode'
+              number: '#/components/schemas/NumberNode'
+              ref: '#/components/schemas/RefNode'
+              string: '#/components/schemas/StringNode'
+              unary: '#/components/schemas/UnaryNode-Output'
+      additionalProperties: false
+      type: object
+      required:
+      - node
+      - op
+      - operand
+      title: UnaryNode
+      description: not x, or -x.
     UnfilledParameter:
       properties:
         parameter:

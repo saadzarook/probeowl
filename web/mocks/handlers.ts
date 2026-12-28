@@ -7,8 +7,9 @@ import type { ApplicationSummary, CatalogChange, CatalogReview, CatalogTable, Ta
 import type { CompareRequest } from "../../plugins/compare_files/web/types";
 import { compareFilesManifest, compareFilesResult } from "./fixtures/compareFiles";
 import { auditEvents } from "./fixtures/audit";
-import type { FieldError, HealthyAttempt, HealthyComparison, ProbeSummary, Run, RunbookView, SaveCheck, StepInRun } from "../src/api/client";
+import type { FieldError, FormatRule, HealthyAttempt, HealthyComparison, ParsedRule, ParseRules, ProbeSummary, Run, RunbookView, SaveCheck, StepInRun } from "../src/api/client";
 import draftRunTimeFilter from "./fixtures/backend/draft-run-time-filter.json";
+import ruleAnswers from "./fixtures/rules.json";
 import entitySavePlanScan from "./fixtures/backend/entity-save-plan-scan.json";
 import entitySaveTimeFilter from "./fixtures/backend/entity-save-time-filter.json";
 import stepPlanNotRun from "./fixtures/backend/step-plan-not-run.json";
@@ -319,6 +320,15 @@ function checksOf(body: DraftBody, application = "") {
 const knownEnvironment = (application: string, environment: string | null | undefined) =>
   environment === undefined || environment === null || applications.find((a) => a.name === application)?.environments.some((e) => e.name === environment) === true;
 
+type KnownRule = ParsedRule & { condition: boolean };
+
+/** The example rules of an application's entity as the backend answers them; undefined for an entity the mocks don't have. */
+function knownRules(application: string, entity: string): KnownRule[] | undefined {
+  const answers: Record<string, Record<string, unknown[]> | undefined> = ruleAnswers;
+  // JSON gives "node" as a string, not as the tree's own union: the file is the backend's output.
+  return answers[application]?.[entity] as KnownRule[] | undefined;
+}
+
 function entitiesOf(application: string) {
   if (application === "wallet") return [topUpEntity];
   return application === "card_access" ? [visitorEntity] : [];
@@ -558,6 +568,35 @@ export const handlers = [
     const missing = missingFor(application, body.environment ?? "");
     if (missing) return passwordMissingProblem(missing.connector, missing.environment);
     return json(checksOf(body, application));
+  }),
+
+  // A rule's tree and its sentence, for blocks. The mocks have no parser, as the web app has
+  // none: they answer what the backend answers for the example probes' rules (rules.json, which
+  // backend/tests/test_rules.py keeps in step), and say so for any other rule.
+  http.post("/api/applications/:application/rules/parse", async ({ params, request }) => {
+    const body = (await request.json()) as ParseRules;
+    const known = knownRules(String(params["application"]), body.entity);
+    if (known === undefined) return problem(404, "Not Found", `${String(params["application"])} has no entity named ${body.entity}`);
+    const wanted = body.condition === true;
+    return json(
+      body.rules.map((rule): ParsedRule => {
+        const found = known.find((k) => k.rule === rule && k.condition === wanted) ?? known.find((k) => k.rule === rule);
+        if (found === undefined) return { rule, tree: null, sentence: null, error: `the mocks read only the example probes' rules, not ${rule}` };
+        // Worded as a condition only where the backend worded it so.
+        return { rule: found.rule, tree: found.tree, sentence: found.condition === wanted ? found.sentence : null, error: null };
+      }),
+    );
+  }),
+
+  http.post("/api/applications/:application/rules/format", async ({ params, request }) => {
+    const body = (await request.json()) as FormatRule;
+    const known = knownRules(String(params["application"]), body.entity);
+    if (known === undefined) return problem(404, "Not Found", `${String(params["application"])} has no entity named ${body.entity}`);
+    const tree = JSON.stringify(body.tree);
+    const wanted = body.condition === true;
+    const found = known.find((k) => JSON.stringify(k.tree) === tree && k.condition === wanted) ?? known.find((k) => JSON.stringify(k.tree) === tree);
+    if (found === undefined) return problem(422, "Unprocessable Content", "the mocks write only the example probes' rules");
+    return json({ rule: found.rule, tree: found.tree, sentence: found.condition === wanted ? found.sentence : null, error: null } satisfies ParsedRule);
   }),
 
   http.post("/api/applications/:application/probes/test-runs", async ({ params, request }) => {

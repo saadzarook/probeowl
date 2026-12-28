@@ -25,6 +25,11 @@ scripts.
 
 ### Added
 
+- **A rule's tree and its sentence, from the backend** (#298), for blocks in 0.4. Two read-only
+  API routes: `POST /api/applications/{application}/rules/parse` reads rules' text as trees and
+  sentences ("At most 1 card is active"), and `…/rules/format` writes a tree back as the rule's
+  text. There is one grammar: the tree is the parser's own, and the web app has no parser.
+  Neither route looks anything up.
 - **Copy summary on a result** (#219): the result as plain text for a ticket, with each failed
   check, the rows it names and each location's outcome. It is built from the masked result, and
   holds no query or parameter.

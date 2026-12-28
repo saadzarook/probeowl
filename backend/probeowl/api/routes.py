@@ -42,8 +42,12 @@ from probeowl.checks.saving import ProbeWrites
 from probeowl.checks.service import check_draft, runnable
 from probeowl.checks.time_offsets import ColumnTypes, imported_types
 from probeowl.connector_status import ConnectorStatuses
+from probeowl.engine.expressions import parse as parse_rule
+from probeowl.engine.rule_text import format_rule
+from probeowl.engine.sentences import sentence
 from probeowl.errors import (
     TOO_MANY_ATTEMPTS,
+    ConfigError,
     NotFoundError,
     RequestError,
     TooManyAttempts,
@@ -57,6 +61,7 @@ from probeowl.model.healthy import HealthyComparison
 from probeowl.model.kill_switch import KillSwitch, KillTarget
 from probeowl.model.reload import ConfigReload
 from probeowl.model.review import CatalogReview
+from probeowl.model.rule import FormatRule, ParsedRule, ParseRules, from_engine, to_engine
 from probeowl.model.run import Actor
 from probeowl.model.runbook_step import CopiedWriteQuery, StepInRun, StepRan
 from probeowl.model.save_check import SaveCheckReport
@@ -246,6 +251,63 @@ def check_draft_probe(application: str, body: DraftProbe, http: Request) -> Save
     guarded = kill.guarded(application, plans) if kill is not None and plans is not None else None
     columns = _column_types(http, application)
     return check_draft(app, body.probe, body.entity, body.environment, guarded, columns)
+
+
+@router.post(
+    "/applications/{application}/rules/parse",
+    tags=["probes"],
+    responses=_problems(404),
+)
+def parse_rules(application: str, body: ParseRules, http: Request) -> list[ParsedRule]:
+    """Each rule's tree and its sentence, for blocks. Nothing is looked up, run or saved.
+
+    A rule is read by the one parser expectations are read by. One that doesn't parse answers
+    with its error and no tree, and the others are still read. The sentence is worded from the
+    entity's locations: null when no sentence covers the rule, which is then shown as text.
+    """
+    entity = _entity(_application(http, application), application, body.entity)
+    return [_parsed(rule, entity, body.condition) for rule in body.rules]
+
+
+@router.post(
+    "/applications/{application}/rules/format",
+    tags=["probes"],
+    responses=_problems(404, 422),
+)
+def format_a_rule(application: str, body: FormatRule, http: Request) -> ParsedRule:
+    """A tree as its rule's text and its sentence. Nothing is looked up, run or saved.
+
+    The text is the one way the rule is written: parsing it gives the same tree back. 422 for
+    a tree the language cannot write, such as a field named after a keyword.
+    """
+    entity = _entity(_application(http, application), application, body.entity)
+    node = to_engine(body.tree)
+    return ParsedRule(
+        rule=format_rule(node),
+        tree=from_engine(node),
+        sentence=sentence(node, entity, body.condition),
+        error=None,
+    )
+
+
+def _entity(app: LoadedApplication, application: str, name: str) -> Entity:
+    entity = app.entities.get(name)
+    if entity is None:
+        raise NotFoundError(f"{application} has no entity named {name}")
+    return entity
+
+
+def _parsed(rule: str, entity: Entity, condition: bool) -> ParsedRule:
+    try:
+        node = parse_rule(rule)
+    except ConfigError as err:
+        return ParsedRule(rule=rule, tree=None, sentence=None, error=str(err))
+    return ParsedRule(
+        rule=format_rule(node),
+        tree=from_engine(node),
+        sentence=sentence(node, entity, condition),
+        error=None,
+    )
 
 
 @router.get("/plugins", tags=["plugins"])
