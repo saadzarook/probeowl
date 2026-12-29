@@ -20,7 +20,7 @@ from probeowl.model.entity import Cardinality, Entity
 
 # Fields whose value describes the record by itself: a card whose status is active is "an
 # active card". Any other field is named: "a card with tier gold".
-_DESCRIBING = {"status", "state", "type", "kind", "direction"}
+DESCRIBING = {"status", "state", "type", "kind", "direction"}
 _COUNTS = {
     "==": "exactly",
     "<=": "at most",
@@ -192,9 +192,7 @@ class _Sentences:
             return None
         field, value = pair
         return (
-            (noun, f"{value} ", "")
-            if field in _DESCRIBING
-            else (noun, "", f" with {field} {value}")
+            (noun, f"{value} ", "") if field in DESCRIBING else (noun, "", f" with {field} {value}")
         )
 
     # --- Sentences ------------------------------------------------------------------------
@@ -226,7 +224,7 @@ class _Sentences:
         if pair is None:
             return None
         field, value = pair
-        if field in _DESCRIBING:
+        if field in DESCRIBING:
             verb = "is" if count == 1 else "are"
             return f"{_upper_first(how)} {shown} {named} {verb} {value}"
         verb = "has" if count == 1 else "have"

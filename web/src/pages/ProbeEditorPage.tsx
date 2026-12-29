@@ -10,6 +10,7 @@ import { useApplicationProbes } from "../api/useProbes";
 import { useRun } from "../api/useRun";
 import { useSaveChecks } from "../api/useSaveChecks";
 import { Blocks } from "../components/Blocks";
+import { ByExample } from "../components/ByExample";
 import { EmptyState, GuideLink } from "../components/EmptyState";
 import { NewProbeForm, type NewProbe } from "../components/NewProbeForm";
 import { SaveProbeDialog } from "../components/SaveProbeDialog";
@@ -21,10 +22,11 @@ import { keyGraph, probeName, probeTemplate, readFields, sameText, setField, typ
 import type { NavItem } from "../routes";
 import { useSelection } from "../selection";
 
-type Tab = "yaml" | "blocks" | "entity" | "graph";
+type Tab = "yaml" | "blocks" | "example" | "entity" | "graph";
 const TABS: { id: Tab; label: string }[] = [
   { id: "yaml", label: "YAML" },
   { id: "blocks", label: "Blocks" },
+  { id: "example", label: "By example" },
   { id: "entity", label: "Entity YAML" },
   { id: "graph", label: "Key graph" },
 ];
@@ -342,6 +344,10 @@ export function ProbeEditorPage({ item }: { item: NavItem }) {
               <Blocks application={name ?? ""} entity={entity.data} yaml={probeYaml} onChange={setProbeYaml} sample={sample.data} />
             </div>
           )}
+          {/* Checks proposed from healthy records (#307). Kept mounted, so the examples read stay while a person looks at the blocks. */}
+          <div className="blocks-panel" hidden={tab !== "example"}>
+            <ByExample application={name ?? ""} entity={entity.data} yaml={probeYaml} onChange={setProbeYaml} onShowBlocks={() => setTab("blocks")} />
+          </div>
           <div hidden={tab !== "entity"}>
             {entityFile.isPending && entityName ? (
               <p aria-busy="true">Loading entity…</p>

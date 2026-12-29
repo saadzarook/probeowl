@@ -7,8 +7,9 @@ import type { ApplicationSummary, CatalogChange, CatalogReview, CatalogTable, Ta
 import type { CompareRequest } from "../../plugins/compare_files/web/types";
 import { compareFilesManifest, compareFilesResult } from "./fixtures/compareFiles";
 import { auditEvents } from "./fixtures/audit";
-import type { FieldError, FormatRule, HealthyAttempt, HealthyComparison, ParsedRule, ParseRules, ProbeSummary, Run, RunbookView, SaveCheck, StepInRun } from "../src/api/client";
+import type { FieldError, FormatRule, HealthyAttempt, HealthyComparison, ParsedRule, ParseRules, ProbeSummary, Proposals, ProposeChecks, Run, RunbookView, SaveCheck, StepInRun } from "../src/api/client";
 import draftRunTimeFilter from "./fixtures/backend/draft-run-time-filter.json";
+import proposalAnswers from "./fixtures/proposals.json";
 import ruleAnswers from "./fixtures/rules.json";
 import topupCompletedYaml from "../../examples/wallet/probes/topup_completed.yaml?raw";
 import visitorCardsYaml from "../../examples/card-access/probes/visitor_cards.yaml?raw";
@@ -609,6 +610,32 @@ export const handlers = [
     const found = known.find((k) => JSON.stringify(k.tree) === tree && k.condition === wanted) ?? known.find((k) => JSON.stringify(k.tree) === tree);
     if (found === undefined) return problem(422, "Unprocessable Content", "the mocks write only the example probes' rules");
     return json({ rule: found.rule, tree: found.tree, sentence: found.condition === wanted ? found.sentence : null, error: null } satisfies ParsedRule);
+  }),
+
+  // Probe by example (#307). The mocks propose nothing themselves: they answer what the backend
+  // proposes for three healthy top-ups (proposals.json, which backend/tests/test_proposals.py keeps
+  // in step), under the run ids and the IDs they were asked about. tp_notdone stands for a run
+  // that cannot be an example.
+  http.post("/api/applications/:application/proposals", async ({ params, request }) => {
+    const application = String(params["application"]);
+    const body = (await request.json()) as ProposeChecks;
+    if (!applications.some((a) => a.name === application)) return problem(404, "Not Found", "No such application.");
+    const asked = body.runs.map((id) => ({ id, poll: polls.get(id) }));
+    const unknown = asked.find((run) => run.poll === undefined);
+    if (unknown) return problem(404, "Not Found", `No run ${unknown.id}`);
+    const unusable = asked.find((run) => run.poll?.request.value === "tp_notdone");
+    if (unusable) return problem(422, "Unprocessable Content", `run ${unusable.id} is skipped: an example is a run that finished`);
+    const answer = proposalAnswers as Proposals;
+    const ids = new Map(answer.examples.map((example, index) => [example.run, asked[index]?.id]));
+    const kept = <T extends { run: string }>(items: T[]) => items.flatMap((item) => (ids.get(item.run) ? [{ ...item, run: ids.get(item.run) ?? item.run }] : []));
+    return json({
+      examples: kept(answer.examples).map((example, index) => ({ ...example, subject: asked[index]?.poll?.request.value ?? example.subject })),
+      proposals: answer.proposals.map((proposal) => {
+        const held = proposal.held_for.flatMap((run) => ids.get(run) ?? []);
+        return { ...proposal, held_for: held, holds_for_all: held.length === asked.length, values: kept(proposal.values) };
+      }),
+      not_proposed: answer.not_proposed,
+    } satisfies Proposals);
   }),
 
   http.post("/api/applications/:application/probes/test-runs", async ({ params, request }) => {

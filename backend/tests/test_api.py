@@ -128,6 +128,9 @@ def test_no_route_can_execute_a_runbook_step(app: FastAPI) -> None:
         ("/api/applications/{application}/probes/test-runs", "post"),
         # Writes the probe's YAML in the loaded folder: config, never a probed database.
         ("/api/applications/{application}/probes/{probe}", "put"),
+        # Proposes checks from finished runs as stored: starts no run and asks no connector
+        # anything, which tests/test_proposals.py holds.
+        ("/api/applications/{application}/proposals", "post"),
         # Write a tree as a rule's text, and read rules' text as trees, for blocks. They take
         # a rule, never SQL, and look nothing up: tests/test_rules.py holds that.
         ("/api/applications/{application}/rules/format", "post"),

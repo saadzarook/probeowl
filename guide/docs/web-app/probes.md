@@ -47,6 +47,38 @@ too, worded "Only when …".
 
 Blocks add no way to reach a database. The save checks and Test run are the same ones.
 
+## By example
+
+The **By example** tab proposes checks from records you know are healthy, so you don't have to
+work the rules out by reading rows.
+
+1. Give 2 or 3 IDs of healthy records and press **Read the examples**. Each is read once by a test
+   run, with every guard, stored and audited like any run. In Production you choose the reason and
+   give a reference first; elsewhere the reason starts as Proactive check.
+2. ProbeOwl proposes the checks that hold for the examples, in this order: the same value in two
+   systems ("The provider payment's amount equals the top-up's amount"), how many records there
+   are ("There are exactly 2 ledger entries"), and a status or type that takes one of a few values.
+   Each says how many examples it held for and what it read in each.
+3. Tick the ones that mean something and press **Add checks**. Each becomes a check in the draft,
+   titled with its sentence, and so a block. Nothing is saved until you press **Save**.
+
+What it never proposes, and lists under **Not proposed** with the reason:
+
+- **A masked field.** It is never read, so nothing is proposed about its value: not that it is
+  equal in two systems, not as a count's filter, not as one of a few values. Only its name shows.
+  A count is still proposed for a location that has masked fields, since a count reads no value.
+- **One record's own value**, such as an ID, an amount or a time.
+- **A field expected to vary** between healthy records, unless a check compares it across systems.
+- **A location not Found in every example.**
+
+Only a proposal that held for every example starts ticked. One already in the probe is shown as
+such and isn't added twice. A probe whose only checks sit under a condition has nowhere to add to:
+add a check that always applies in the YAML first.
+
+A check that holds for healthy records is not yet a check that catches a fault. **Try on a failing
+record** takes you to **Test run**: run the draft on a record you know is wrong and see which
+checks fail.
+
 ## New entity
 
 A probe checks one entity, so the first probe of a new subject type starts with **New entity…**.
