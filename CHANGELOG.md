@@ -25,6 +25,14 @@ scripts.
 
 ### Added
 
+- **Pick a recent one** (#221). Beside Sample in the entity graph and beside the examples on By
+  example, it lists up to 10 of an entity's newest IDs to choose from, so a sample no longer has
+  to come from someone with a SQL client. It reads the ID and no other column, with one query
+  ProbeOwl writes itself, through every guard a lookup has; its plan is read first, and a plan
+  that shows no index lists nothing and says why. Nothing is read until it is pressed, in
+  Production only with a reason and a reference, and each listing is a `sample_listed` audit
+  event. It is not offered when the ID is PII. New route:
+  `POST /api/applications/{application}/entities/{entity}/recent-subjects`.
 - **Probe by example** (#307). The probe editor's By example tab reads 2 or 3 records you know are
   healthy, each by a test run with every guard, and proposes the checks that hold for them: the
   same value in two systems, how many records there are, and a status that takes one of a few

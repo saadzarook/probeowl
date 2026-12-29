@@ -68,8 +68,12 @@ def plan_checks(
     statements: Iterable[Statement],
     environment: str | None,
     opener: PlanOpener = open_for_plans,
+    parameters: Mapping[str, object] | None = None,
 ) -> list[SaveCheck]:
-    """One check per SQL lookup: its plan in the environment, index or scan."""
+    """One check per SQL lookup: its plan in the environment, index or scan.
+
+    parameters: the values the statements will run with, when they are known; None: placeholders.
+    """
     sql = [s for s in statements if s.rules is not None and refusal(s) is None]
     if not sql:
         return []
@@ -89,7 +93,9 @@ def plan_checks(
     found = []
     try:
         for statement in sql:
-            found.append(_plan_check(app, statement, environment, catalog, sources, opener))
+            found.append(
+                _plan_check(app, statement, environment, catalog, sources, opener, parameters)
+            )
     finally:
         for source in sources.values():
             if source is not None:
@@ -104,6 +110,7 @@ def _plan_check(
     catalog: dict[tuple[str, str], CatalogTable],
     sources: dict[str, PlanSource | None],
     opener: PlanOpener,
+    parameters: Mapping[str, object] | None = None,
 ) -> SaveCheck:
     connector = app.connectors[statement.connector]
     assert isinstance(connector, SqlConnector)  # only SQL statements have rules
@@ -126,13 +133,14 @@ def _plan_check(
                 f"index use not checked: {statement.connector} has no binding in {environment}",
                 not_run=True,
             )
-        steps = source.explain(statement.sql, Placeholders())
+        steps = source.explain(statement.sql, Placeholders() if parameters is None else parameters)
     except ProbeOwlError as err:
         return check(CheckStatus.WARN, f"index use not checked: {err}", not_run=True)
     assert statement.rules is not None  # filtered above
     aliases = shape(statement.sql, statement.rules.sqlglot_dialect).tables
     status, message = _verdict(statement, steps, aliases, catalog)
-    if connector.type in {"sqlserver", "mariadb"}:
+    # MariaDB plans with the values it is given: the note holds only when those are placeholders.
+    if connector.type == "sqlserver" or (connector.type == "mariadb" and parameters is None):
         message = f"{message} ({PLACEHOLDER_NOTE})"
     return check(status, message)
 

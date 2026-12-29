@@ -10,6 +10,7 @@ import { useEntities, useEntityYaml } from "../api/useEntities";
 import { useEntityCheck } from "../api/useEntityCheck";
 import { useProbes } from "../api/useProbes";
 import { useSampleRuns, type SampleRequest } from "../api/useSampleRuns";
+import { PickRecent } from "../components/PickRecent";
 import { boxFix, type BoxFix } from "../boxFixes";
 import { BoxFixPanel } from "../components/BoxFixPanel";
 import { BrokenProbes, brokenProbes } from "../components/BrokenProbes";
@@ -501,6 +502,21 @@ function EntityGraphScreen({ opening }: { opening?: string }) {
               </Field>
             )}
           </FormGrid>
+          {rootTable && !current.identifiers.some((i) => i.name === current.rootKey && i.pii) && (
+            // Not offered for a root key that is PII: a listing would show it, and the backend refuses it.
+            <PickRecent
+              application={application?.name ?? ""}
+              entity={current.entity}
+              title={current.title || current.entity || "record"}
+              environment={environment}
+              draft={unchanged ? undefined : yaml}
+              reason={production ? investigation.reason : "proactive_check"}
+              reference={production ? investigation.reference : ""}
+              notYet={current.entity === "" ? "An entity id first." : taken ? `${current.entity} already exists.` : undefined}
+              chosen={sample.trim() === "" ? [] : [sample.trim()]}
+              onPick={setSample}
+            />
+          )}
           {taken && (
             // The field says so as an alert; this says what to do about it.
             <p className="hint" id="entity-taken">

@@ -437,6 +437,21 @@ export async function proposeChecks(application: string, body: ProposeChecks): P
   throw problemError(error, "The checks could not be proposed.");
 }
 
+export type ListRecentSubjects = components["schemas"]["ListRecentSubjects"];
+export type RecentSubjects = components["schemas"]["RecentSubjects"];
+
+/** An entity's newest root keys, for the sample picker: one guarded, audited listing. */
+export async function listRecentSubjects(application: string, entity: string, body: ListRecentSubjects): Promise<RecentSubjects> {
+  const { data, error } = await api.POST("/api/applications/{application}/entities/{entity}/recent-subjects", {
+    params: { path: { application, entity } },
+    body,
+  });
+  if (data) return data;
+  const missing = passwordMissing(error);
+  if (missing) throw missing;
+  throw problemError(error, "Recent ones could not be listed.");
+}
+
 /** The error field that asks for the person's acknowledgement before saving without a plan check. */
 export const PLAN_CHECK_FIELD = "save_without_plan_check";
 

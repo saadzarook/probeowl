@@ -74,10 +74,13 @@ class SqlAdapter(ABC):
         parameters: Mapping[str, object],
         max_rows: int,
         parameter_types: Mapping[str, str] | None = None,
+        *,
+        count: bool = True,
     ) -> LookupResult:
         """Run one guarded lookup; ConnectorError if the database fails or is too slow.
 
         parameter_types: a column type per parameter, from the table catalog when known.
+        count: when more rows match than are returned, count them with a second query.
         """
         # Whatever a location asks for, including one owl check would have refused.
         max_rows = min(max_rows, self._limits.row_ceiling)
@@ -108,7 +111,7 @@ class SqlAdapter(ABC):
             raise self._error(err, _values(query)) from None
         guards = query.guards + self._session_guards() + [self.transport_of(self._binding)]
         total = None
-        if len(capped.rows) == max_rows and capped.truncated is not None:
+        if count and len(capped.rows) == max_rows and capped.truncated is not None:
             total, counted = self._count(sql, parameters)
             guards.append(counted)
         return LookupResult(
@@ -121,6 +124,14 @@ class SqlAdapter(ABC):
             duration_ms=round((time.monotonic() - start) * 1000),
             rows_total=total,
         )
+
+    def listing(self, sql: str, parameters: Mapping[str, object], max_rows: int) -> LookupResult:
+        """Run a guarded statement that has no key, such as the sample picker's newest keys.
+
+        As lookup, under the same guards and caps, except that what lies past the cap is never
+        counted: that count would read every row the cap was there to skip.
+        """
+        return self.lookup(sql, parameters, max_rows, count=False)
 
     def _count(self, sql: str, parameters: Mapping[str, object]) -> tuple[int | None, str]:
         """How many rows sql matches, and how it was counted, for evidence.
