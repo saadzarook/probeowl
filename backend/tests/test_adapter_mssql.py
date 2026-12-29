@@ -921,4 +921,9 @@ def test_mssql_the_sample_pickers_listing_is_capped_and_never_counted(server: Se
     adapter = server.adapter()
     keys, plan = list_newest(adapter, server.table, "id")
     adapter.close()
-    print("PLAN", [(s.operation, s.access.value, s.index, s.table_rows) for s in plan])
+    # Ordered by its key with no filter, the plan is a scan of the whole clustered index: the cap
+    # stops it after 11 rows, which the plan check cannot see, so over 1,000 rows it is refused.
+    [scan] = plan
+    assert (scan.operation, scan.access) == ("Clustered Index Scan", Access.SCAN)
+    assert scan.index is not None and scan.table_rows == ROWS
+    assert keys[0] == f"tp_{ROWS:06d}"

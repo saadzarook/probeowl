@@ -32,7 +32,7 @@ from probeowl.model.connector_status import PlanAccess
 from probeowl.model.run import Outcome
 from probeowl.model.save_check import CheckStatus
 from tests import native_safety as safety
-from tests.listing_checks import list_newest
+from tests.listing_checks import CAP, list_newest
 from tests.store_databases import check_test_database, store_database_url
 
 pytestmark = pytest.mark.database
@@ -584,4 +584,9 @@ def test_mariadb_the_sample_pickers_listing_is_capped_and_never_counted(database
     adapter = database.adapter()
     keys, plan = list_newest(adapter, database.table, "card_id")
     adapter.close()
-    print("PLAN", [(s.operation, s.access.value, s.index, s.table_rows) for s in plan])
+    # MariaDB plans the capped statement: a scan of the primary key, estimated at the cap's rows,
+    # which the plan check passes as small whatever the table's size.
+    [scan] = plan
+    assert (scan.access, scan.index) == (Access.SCAN, "PRIMARY")
+    assert scan.table_rows is not None and scan.table_rows <= CAP + 1
+    assert keys[0] == "C900029"

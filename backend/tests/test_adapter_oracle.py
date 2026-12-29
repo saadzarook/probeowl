@@ -765,4 +765,10 @@ def test_oracle_the_sample_pickers_listing_is_capped_and_never_counted(database:
     adapter = database.adapter(timeout_s=10)
     keys, plan = list_newest(adapter, database.table, "txn_id")
     adapter.close()
-    print("PLAN", [(s.operation, s.access.value, s.index, s.table_rows) for s in plan])
+    # The primary key's index read backwards under a stop key: a scan with no size given, so the
+    # plan check refuses it. The cap stops it after 11 rows, which the plan check cannot see.
+    [scan] = [s for s in plan if s.access is not Access.OTHER]
+    assert (scan.operation, scan.access) == ("INDEX FULL SCAN DESCENDING", Access.SCAN)
+    assert scan.table_rows is None
+    assert any(s.operation == "COUNT STOPKEY" for s in plan)
+    assert keys[0].startswith("lt_")
