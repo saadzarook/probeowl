@@ -8,6 +8,8 @@ import { expect, test } from "@playwright/test";
 test("two top-ups read in UAT propose what held for both, and leave the ledger out", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/probes");
+  await page.getByRole("button", { name: "Application" }).click();
+  await page.getByRole("button", { name: /Wallet/ }).last().click();
   await expect(page.getByRole("button", { name: "Application" })).toContainText("Wallet");
   await page.getByLabel("Environment").selectOption("uat");
   await page.getByLabel("Open probe").selectOption("topup_completed");
