@@ -754,6 +754,136 @@
         },
         "sentence": "Only when the top-up's status is pending",
         "error": null
+      },
+      {
+        "condition": false,
+        "written": "count(ledger where direction == 'credit') == 1",
+        "rule": "count(ledger where direction == 'credit') == 1",
+        "tree": {
+          "node": "binary",
+          "op": "==",
+          "left": {
+            "node": "call",
+            "name": "count",
+            "rows": {
+              "location": "ledger",
+              "field": null,
+              "where": {
+                "node": "binary",
+                "op": "==",
+                "left": {
+                  "node": "ref",
+                  "parts": [
+                    "direction"
+                  ]
+                },
+                "right": {
+                  "node": "string",
+                  "value": "credit"
+                }
+              }
+            },
+            "predicate": null
+          },
+          "right": {
+            "node": "number",
+            "text": "1"
+          }
+        },
+        "sentence": "Exactly 1 ledger entry is credit",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "count(ledger where direction == 'debit') == 1",
+        "rule": "count(ledger where direction == 'debit') == 1",
+        "tree": {
+          "node": "binary",
+          "op": "==",
+          "left": {
+            "node": "call",
+            "name": "count",
+            "rows": {
+              "location": "ledger",
+              "field": null,
+              "where": {
+                "node": "binary",
+                "op": "==",
+                "left": {
+                  "node": "ref",
+                  "parts": [
+                    "direction"
+                  ]
+                },
+                "right": {
+                  "node": "string",
+                  "value": "debit"
+                }
+              }
+            },
+            "predicate": null
+          },
+          "right": {
+            "node": "number",
+            "text": "1"
+          }
+        },
+        "sentence": "Exactly 1 ledger entry is debit",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "record.status in ['succeeded']",
+        "rule": "record.status in ['succeeded']",
+        "tree": {
+          "node": "binary",
+          "op": "in",
+          "left": {
+            "node": "ref",
+            "parts": [
+              "record",
+              "status"
+            ]
+          },
+          "right": {
+            "node": "list",
+            "items": [
+              {
+                "node": "string",
+                "value": "succeeded"
+              }
+            ]
+          }
+        },
+        "sentence": "The top-up's status is succeeded",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "payment.status in ['captured']",
+        "rule": "payment.status in ['captured']",
+        "tree": {
+          "node": "binary",
+          "op": "in",
+          "left": {
+            "node": "ref",
+            "parts": [
+              "payment",
+              "status"
+            ]
+          },
+          "right": {
+            "node": "list",
+            "items": [
+              {
+                "node": "string",
+                "value": "captured"
+              }
+            ]
+          }
+        },
+        "sentence": "The provider payment's status is captured",
+        "error": null
       }
     ]
   }

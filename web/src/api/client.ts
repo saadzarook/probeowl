@@ -48,6 +48,10 @@ export type ParseRules = components["schemas"]["ParseRules"];
 export type FormatRule = components["schemas"]["FormatRule"];
 export type ParsedRule = components["schemas"]["ParsedRule"];
 export type RuleNode = NonNullable<ParsedRule["tree"]>;
+export type ProposeChecks = components["schemas"]["ProposeChecks"];
+export type Proposals = components["schemas"]["Proposals"];
+export type Proposal = components["schemas"]["Proposal"];
+export type NotProposed = components["schemas"]["NotProposed"];
 
 /** The only way the web app talks to the backend; typed from contracts/openapi.yaml. */
 export const api = createClient<paths>({ baseUrl: "", headers: { "X-ProbeOwl-Request": "1" } });
@@ -421,6 +425,16 @@ export async function formatRule(application: string, body: FormatRule): Promise
   });
   if (data) return data;
   throw problemError(error, "The rule could not be written.");
+}
+
+/** The checks that hold for 2 or 3 finished example runs. Read from the stored runs: nothing is looked up. */
+export async function proposeChecks(application: string, body: ProposeChecks): Promise<Proposals> {
+  const { data, error } = await api.POST("/api/applications/{application}/proposals", {
+    params: { path: { application } },
+    body,
+  });
+  if (data) return data;
+  throw problemError(error, "The checks could not be proposed.");
 }
 
 /** The error field that asks for the person's acknowledgement before saving without a plan check. */

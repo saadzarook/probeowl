@@ -37,6 +37,12 @@ EXTRA = [
     ("card_access", "visitor", "count(profile) >= 3", False),
     ("card_access", "visitor", "exists(cards)", False),
     ("wallet", "topup", "record.status == 'pending'", True),
+    # What probe by example proposes for the healthy top-ups (web/e2e/by-example.spec.ts), so the
+    # blocks they become can be read.
+    ("wallet", "topup", "count(ledger where direction == 'credit') == 1", False),
+    ("wallet", "topup", "count(ledger where direction == 'debit') == 1", False),
+    ("wallet", "topup", "record.status in ['succeeded']", False),
+    ("wallet", "topup", "payment.status in ['captured']", False),
 ]
 
 

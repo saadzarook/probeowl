@@ -25,6 +25,13 @@ scripts.
 
 ### Added
 
+- **Probe by example** (#307). The probe editor's By example tab reads 2 or 3 records you know are
+  healthy, each by a test run with every guard, and proposes the checks that hold for them: the
+  same value in two systems, how many records there are, and a status that takes one of a few
+  values. A ticked proposal becomes a check titled with its sentence, and so a block. A masked
+  field is never read and makes no proposal; it is listed by name only. New read-only route
+  `POST /api/applications/{application}/proposals`, which starts no run and asks no connector
+  anything.
 - **Blocks in the probe editor** (#300). The Blocks tab shows each expectation as a sentence of
   choices, such as "At most 1 card is active": how many, which location, which field and which
   comparison are chosen, and only a number or a value is typed. A block is a view of the rule in

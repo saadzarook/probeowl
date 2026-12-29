@@ -21,7 +21,7 @@ from probeowl.engine.typed_values import restore
 from probeowl.errors import RequestError
 from probeowl.guards.dialects import RULES_BY_CONNECTOR_TYPE
 from probeowl.guards.statement import ParameterValue
-from probeowl.model.catalog import CatalogTable, ColumnRole
+from probeowl.model.catalog import ColumnRole
 from probeowl.model.check import LoadedApplication
 from probeowl.model.common import split_field_ref
 from probeowl.model.connector import SqlConnector
@@ -95,30 +95,45 @@ def _in_order(values: list[bytes | None]) -> list[bytes]:
 
 def compare_fields(app: LoadedApplication, location: LocationBase) -> CompareFields:
     """The catalog's marked columns for a SQL location, its compare list for a REST one."""
+    if not isinstance(app.connectors.get(location.using), SqlConnector):
+        return CompareFields(tuple(location.compare), frozenset(location.expected_to_vary))
+    found = {
+        shown: ColumnRole.EXPECTED_TO_VARY in roles
+        for shown, roles in _marked(app, location)
+        if ColumnRole.COMPARE in roles
+    }
+    return CompareFields(tuple(found), frozenset(f for f, varies in found.items() if varies))
+
+
+def fields_with_role(
+    app: LoadedApplication, location: LocationBase, role: ColumnRole
+) -> frozenset[str]:
+    """A SQL location's fields, as its rows name them, whose column the catalog marks so."""
+    return frozenset(shown for shown, roles in _marked(app, location) if role in roles)
+
+
+def _marked(
+    app: LoadedApplication, location: LocationBase
+) -> Iterator[tuple[str, list[ColumnRole]]]:
+    """Each marked column a SQL location selects: its name in the rows, and its roles."""
     connector = app.connectors.get(location.using)
     if not isinstance(connector, SqlConnector):
-        return CompareFields(tuple(location.compare), frozenset(location.expected_to_vary))
+        return
     dialect = RULES_BY_CONNECTOR_TYPE[connector.type].sqlglot_dialect
     try:
         read = shape(location.lookup, dialect)
     except ParseError:
-        return CompareFields((), frozenset())  # the read-only save check reports it
+        return  # the read-only save check reports it
     tables = {
         (t.connector, t.table.lower()): t for t in (app.catalog.tables if app.catalog else [])
     }
-    found: dict[str, bool] = {}
     for table, source, name in selected(read.projections, read.tables):
         entry = tables.get((location.using, table)) if table else None
-        if entry is not None:
-            found.update(_marked(entry, source, name))
-    return CompareFields(tuple(found), frozenset(f for f, varies in found.items() if varies))
-
-
-def _marked(entry: CatalogTable, source: str, name: str) -> Iterator[tuple[str, bool]]:
-    for column, spec in entry.columns.items():
-        if ColumnRole.COMPARE in spec.roles and source.lower() in ("*", column.lower()):
-            shown = column if source == "*" else name
-            yield shown, ColumnRole.EXPECTED_TO_VARY in spec.roles
+        if entry is None:
+            continue
+        for column, spec in entry.columns.items():
+            if source.lower() in ("*", column.lower()):
+                yield (column if source == "*" else name), spec.roles
 
 
 def masked_compare_fields(

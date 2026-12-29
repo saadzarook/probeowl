@@ -59,6 +59,7 @@ from probeowl.model.common import Name, humanized
 from probeowl.model.connector_status import ConnectionTest, ConnectorStatus
 from probeowl.model.healthy import HealthyComparison
 from probeowl.model.kill_switch import KillSwitch, KillTarget
+from probeowl.model.proposal import Proposals, ProposeChecks
 from probeowl.model.reload import ConfigReload
 from probeowl.model.review import CatalogReview
 from probeowl.model.rule import FormatRule, ParsedRule, ParseRules, from_engine, to_engine
@@ -75,6 +76,7 @@ from probeowl.model.setup import (
     SetupState,
 )
 from probeowl.plugins.api import PluginManifest
+from probeowl.proposals import propose
 from probeowl.reload import ConfigReloader
 from probeowl.runbook_steps import RunbookSteps
 from probeowl.runbooks import matching, runbook_view, suggested
@@ -288,6 +290,35 @@ def format_a_rule(application: str, body: FormatRule, http: Request) -> ParsedRu
         sentence=sentence(node, entity, body.condition),
         error=None,
     )
+
+
+@router.post(
+    "/applications/{application}/proposals",
+    tags=["probes"],
+    responses=_problems(404, 422),
+)
+def propose_checks(application: str, body: ProposeChecks, http: Request) -> Proposals:
+    """The checks that hold for 2 or 3 healthy examples, for probe by example.
+
+    Made from finished runs as they are stored. Nothing is looked up, run or saved: each example
+    is read first by a draft test run. In order of preference: the same value in two systems,
+    how many records there are, a field that takes one of a few values; never an exact value
+    of one record. Only a proposal that held for every example is meant to be pre-ticked.
+
+    A masked field makes no proposal of any kind and is never read: it is listed by name under
+    not_proposed, as is a field expected to vary and a location not Found in every example.
+    404 for an unknown application, entity or run. 422 when a run is of another entity, has not
+    finished, or ran in another environment than the first.
+    """
+    app = _application(http, application)
+    entity = _entity(app, application, body.entity)
+    runs = _runs(http)
+    redactor: Redactor = http.app.state.redactor
+    examples = [redactor.run(runs.get(run_id)) for run_id in body.runs]
+    for run in examples:
+        if run.application != application:
+            raise NotFoundError(f"{application} has no run {run.id}")
+    return propose(app, entity, examples)
 
 
 def _entity(app: LoadedApplication, application: str, name: str) -> Entity:
