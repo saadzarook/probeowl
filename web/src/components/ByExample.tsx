@@ -17,6 +17,8 @@ interface ByExampleProps {
   onChange: (yaml: string) => void;
   /** Show the checks just added, as blocks. */
   onShowBlocks: () => void;
+  /** Its tab is shown. Hidden, it renders nothing but keeps the examples read and what is ticked. */
+  active: boolean;
 }
 
 interface Started {
@@ -32,7 +34,7 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
  * run with every guard, and the checks the backend proposes from them. It proposes; a person
  * ticks, and nothing is saved until Save.
  */
-export function ByExample({ application, entity, yaml, onChange, onShowBlocks }: ByExampleProps) {
+export function ByExample({ application, entity, yaml, onChange, onShowBlocks, active }: ByExampleProps) {
   const { environment } = useSelection();
   const production = environment?.production === true;
   const [ids, setIds] = useState<string[]>(["", "", ""]);
@@ -82,8 +84,10 @@ export function ByExample({ application, entity, yaml, onChange, onShowBlocks }:
     (part): part is string => typeof part === "string",
   );
 
+  // One tree either way, so the proposals below keep their place and their ticks while hidden.
   return (
-    <div className="blocks">
+    <div className="blocks" hidden={!active}>
+      {active && (
       <form className="block-card flex flex-col gap-3" onSubmit={submit} aria-label="Examples">
         <div>
           <h2 className="m-0 text-base font-semibold text-foreground">Healthy examples</h2>
@@ -137,14 +141,17 @@ export function ByExample({ application, entity, yaml, onChange, onShowBlocks }:
           </p>
         )}
       </form>
+      )}
+      {active && (
       <RunNeedsPassword
         error={read.error}
         request={read.variables && { application: read.variables.application, environment: read.variables.environment }}
         onRerun={() => read.variables && read.mutate(read.variables)}
       />
+      )}
 
-      {here !== undefined && !finished && runError === undefined && <p aria-busy="true">Reading {plural(here.runs.length, "example")}…</p>}
-      {runError && (
+      {active && here !== undefined && !finished && runError === undefined && <p aria-busy="true">Reading {plural(here.runs.length, "example")}…</p>}
+      {active && runError && (
         <div className="error-state" role="alert">
           <p>{runError.message}</p>
           <Button type="button" onClick={() => runs.forEach((run) => run.isError && void run.refetch())}>
@@ -152,8 +159,8 @@ export function ByExample({ application, entity, yaml, onChange, onShowBlocks }:
           </Button>
         </div>
       )}
-      {finished && proposals.isPending && <p aria-busy="true">Working out what holds for every example…</p>}
-      {proposals.isError && (
+      {active && finished && proposals.isPending && <p aria-busy="true">Working out what holds for every example…</p>}
+      {active && proposals.isError && (
         <div className="error-state" role="alert">
           <p>{proposals.error.message}</p>
           <Button type="button" onClick={() => void proposals.refetch()}>
@@ -161,12 +168,12 @@ export function ByExample({ application, entity, yaml, onChange, onShowBlocks }:
           </Button>
         </div>
       )}
-      {proposals.data && <Proposed key={(here?.runs ?? []).join()} found={proposals.data} yaml={yaml} onChange={onChange} onShowBlocks={onShowBlocks} />}
+      {proposals.data && <Proposed key={(here?.runs ?? []).join()} active={active} found={proposals.data} yaml={yaml} onChange={onChange} onShowBlocks={onShowBlocks} />}
     </div>
   );
 }
 
-function Proposed({ found, yaml, onChange, onShowBlocks }: { found: Proposals; yaml: string; onChange: (yaml: string) => void; onShowBlocks: () => void }) {
+function Proposed({ active, found, yaml, onChange, onShowBlocks }: { active: boolean; found: Proposals; yaml: string; onChange: (yaml: string) => void; onShowBlocks: () => void }) {
   const total = found.examples.length;
   // Only what held for every example starts ticked: the rest is for a person to judge.
   const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set(found.proposals.filter((p) => p.holds_for_all).map((p) => p.rule)));
@@ -182,6 +189,7 @@ function Proposed({ found, yaml, onChange, onShowBlocks }: { found: Proposals; y
     onChange(next);
   }
 
+  if (!active) return null;
   return (
     <>
       <section className="block-card" aria-label="Examples read">

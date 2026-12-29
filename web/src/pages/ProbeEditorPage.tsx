@@ -346,7 +346,7 @@ export function ProbeEditorPage({ item }: { item: NavItem }) {
           )}
           {/* Checks proposed from healthy records (#307). Kept mounted, so the examples read stay while a person looks at the blocks. */}
           <div className="blocks-panel" hidden={tab !== "example"}>
-            <ByExample application={name ?? ""} entity={entity.data} yaml={probeYaml} onChange={setProbeYaml} onShowBlocks={() => setTab("blocks")} />
+            <ByExample application={name ?? ""} entity={entity.data} yaml={probeYaml} onChange={setProbeYaml} onShowBlocks={() => setTab("blocks")} active={tab === "example"} />
           </div>
           <div hidden={tab !== "entity"}>
             {entityFile.isPending && entityName ? (
