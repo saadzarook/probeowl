@@ -6,6 +6,7 @@ only, so it starts no run and asks no connector anything.
 """
 
 import json
+from dataclasses import replace
 from decimal import Decimal
 from typing import Any
 
@@ -13,6 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from probeowl.errors import RequestError
+from probeowl.model.catalog import Column, ColumnRole
 from probeowl.model.entity import Entity
 from probeowl.model.run import Run, RunStatus
 from probeowl.proposals import propose
@@ -161,6 +163,37 @@ def test_a_field_expected_to_vary_is_named_and_gets_no_value_proposal(
     found = proposed(api, [run_of(api, value) for value in healthy])
     assert ("payment", "status") in left_out(found, "expected_to_vary")
     assert not any(rule.startswith("payment.status") for rule in rules(found))
+
+
+def test_a_status_column_is_known_by_its_role_in_the_catalog_whatever_its_name(
+    setup: Setup, healthy: list[str]
+) -> None:
+    # Without the marks, neither field is proposed about: the first test's list holds that.
+    app = setup.applications["wallet"]
+    assert app.catalog is not None
+    marks = {"topups": "payment_method", "ledger_entries": "account"}
+    tables = [
+        table.model_copy(
+            update={
+                "columns": table.columns
+                | {marks[table.table]: Column(roles=[ColumnRole.STATUS], values=[])}
+            }
+        )
+        if table.table in marks
+        else table
+        for table in app.catalog.tables
+    ]
+    assert {t.table for t in tables} >= set(marks)
+    setup.applications["wallet"] = replace(
+        app, catalog=app.catalog.model_copy(update={"tables": tables})
+    )
+    api = setup.client()
+    found = proposed(api, [run_of(api, value) for value in healthy])
+    assert "record.payment_method in ['apple_pay']" in rules(found)
+    assert "count(ledger where account == 'wallet:u_1') == 2" in rules(found)
+    # A column nobody marked still goes by its name.
+    assert "record.status in ['succeeded']" in rules(found)
+    assert not any("app_version" in rule or "user_id" in rule for rule in rules(found))
 
 
 # --- Masked fields ----------------------------------------------------------------------------

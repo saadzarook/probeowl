@@ -32,7 +32,8 @@ from probeowl.engine.masking import MASKED, masked_fields
 from probeowl.engine.rule_text import format_rule
 from probeowl.engine.sentences import DESCRIBING, sentence
 from probeowl.errors import ConfigError, RequestError
-from probeowl.healthy import compare_fields
+from probeowl.healthy import compare_fields, fields_with_role
+from probeowl.model.catalog import ColumnRole
 from probeowl.model.check import LoadedApplication
 from probeowl.model.common import split_field_ref
 from probeowl.model.entity import Cardinality, Entity, Location
@@ -110,7 +111,7 @@ def propose(app: LoadedApplication, entity: Entity, runs: list[Run]) -> Proposal
     one_of, not_one_of = _one_of(app, entity, usable, examples)
     proposals = [
         *_same_across_systems(entity, usable, examples),
-        *_counts(entity, usable, examples),
+        *_counts(app, entity, usable, examples),
         *one_of,
     ][:MAX_PROPOSALS]
     return Proposals(
@@ -274,13 +275,16 @@ def _links(
 
 
 def _counts(
-    entity: Entity, usable: dict[str, Location], examples: list[_Example]
+    app: LoadedApplication,
+    entity: Entity,
+    usable: dict[str, Location],
+    examples: list[_Example],
 ) -> Iterator[Proposal]:
     for name, location in usable.items():
         if location.cardinality is not Cardinality.MANY:
             continue
         wheres: list[Node | None] = [None]
-        for field in _describing(examples, name):
+        for field in _describing(app, location, examples, name):
             seen = sorted({row[field] for example in examples for row in example.found[name]})
             wheres += [Binary("==", Ref((field,)), Literal(value)) for value in seen]
         for where in wheres:
@@ -299,17 +303,30 @@ def _counts(
                 yield proposal
 
 
-def _describing(examples: list[_Example], location: str) -> list[str]:
-    """Fields that say what kind of row it is, such as a status, with only a few values."""
+def _describes(app: LoadedApplication, location: Location) -> set[str]:
+    """The fields, lowercase, that say what kind of record it is: a status, a type.
+
+    The catalog's status role where a column has one, whatever the column is called; and the
+    names a status usually has, for a REST field or a column nobody has marked.
+    """
+    marked = fields_with_role(app, location, ColumnRole.STATUS)
+    return {field.lower() for field in marked} | DESCRIBING
+
+
+def _describing(
+    app: LoadedApplication, location: Location, examples: list[_Example], name: str
+) -> list[str]:
+    """A many location's describing fields that take only a few values among its rows."""
+    describes = _describes(app, location)
     fields: dict[str, set[Any]] = {}
     for example in examples:
-        for row in example.found[location]:
+        for row in example.found[name]:
             for field, value in row.items():
                 fields.setdefault(field, set()).add(value)
     return [
         field
         for field, values in fields.items()
-        if field.lower() in DESCRIBING
+        if field.lower() in describes
         and len(values) <= _FEW
         and all(isinstance(value, str) for value in values)
     ]
@@ -332,6 +349,7 @@ def _one_of(
         ):
             continue
         varying = {field.lower() for field in compare_fields(app, location).varying}
+        describes = _describes(app, location)
         fields: dict[str, None] = {}
         for example in examples:
             fields.update(dict.fromkeys(example.found[name][0]))
@@ -348,7 +366,7 @@ def _one_of(
             if exact or len(distinct) == len(examples) or any(map(_exact, values.values())):
                 left_out.append(_left_out(name, field, NotProposedReason.ONE_RECORD_ONLY))
                 continue
-            if field.lower() not in DESCRIBING:
+            if field.lower() not in describes:
                 # The same user or app version in three examples says nothing about the next.
                 continue
             node = Binary("in", Ref((name, field)), ListOf(tuple(map(Literal, distinct))))

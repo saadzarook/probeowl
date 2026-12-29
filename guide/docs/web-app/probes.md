@@ -57,7 +57,9 @@ work the rules out by reading rows.
    give a reference first; elsewhere the reason starts as Proactive check.
 2. ProbeOwl proposes the checks that hold for the examples, in this order: the same value in two
    systems ("The provider payment's amount equals the top-up's amount"), how many records there
-   are ("There are exactly 2 ledger entries"), and a status or type that takes one of a few values.
+   are ("There are exactly 2 ledger entries"), and a status that takes one of a few values. A
+   status is a column marked **Status** on Tables, whatever it is called, or a field named status,
+   state, type, kind or direction.
    Each says how many examples it held for and what it read in each.
 3. Tick the ones that mean something and press **Add checks**. Each becomes a check in the draft,
    titled with its sentence, and so a block. Nothing is saved until you press **Save**.
