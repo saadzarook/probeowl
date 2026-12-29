@@ -35,6 +35,9 @@ scripts.
   changed in Blocks gets its sentence as its title in the YAML, so a result leads with it with
   nothing typed. The title follows the block while it is still the sentence; a title a person
   wrote is kept. A rule nobody touches is not given one.
+- **A block's value field offers the values a test run returned** (#301). After Run draft, the
+  field for "status is …" offers the statuses that subject's rows held, from the run's masked
+  rows. Typing another value stays possible, and a masked value is never offered.
 - **A rule's tree and its sentence, from the backend** (#298), for blocks in 0.4. Two read-only
   API routes: `POST /api/applications/{application}/rules/parse` reads rules' text as trees and
   sentences ("At most 1 card is active"), and `…/rules/format` writes a tree back as the rule's

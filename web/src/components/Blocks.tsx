@@ -1,8 +1,9 @@
 // Author: @SaadZarook
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import type { Entity, ParsedRule } from "../api/client";
+import type { Entity, ParsedRule, Run } from "../api/client";
 import { useCheckRule, useFormatRule, useParsedRules } from "../api/useRules";
 import { MAX_TITLE, addItem, canTitle, moveItem, readRules, removeItem, replaceRule, setTitle, type RuleGroup, type RuleRef } from "../blocks/probeRules";
+import { seenValues } from "../blocks/seenValues";
 import { partsOf, starters, type Part, type Tree } from "../blocks/shapes";
 import { Button, Input, Select, cn } from "../ui";
 
@@ -25,7 +26,10 @@ function ruleAt(groups: RuleGroup[] | undefined, place: Place): RuleRef | undefi
 }
 
 /** A typed part of a sentence: it changes the rule when the person leaves it or presses Enter. */
-function TextPart({ part, disabled }: { part: Extract<Part, { kind: "text" }> & { commit: (tree: Tree) => void }; disabled: boolean }) {
+function TextPart({ part, disabled, sample }: { part: Extract<Part, { kind: "text" }> & { commit: (tree: Tree) => void }; disabled: boolean; sample: Run | undefined }) {
+  const id = useId();
+  // What this field took in the draft's last test run: offered, never required (#301).
+  const offered = part.seen ? seenValues(sample, part.seen.location, part.seen.field) : [];
   const [draft, setDraft] = useState(part.value);
   const [seen, setSeen] = useState(part.value);
   const [refused, setRefused] = useState(false);
@@ -41,10 +45,15 @@ function TextPart({ part, disabled }: { part: Extract<Part, { kind: "text" }> & 
     setRefused(tree === undefined);
     if (tree !== undefined) part.commit(tree);
   };
+  const listed = offered.length > 0 && part.seen?.many !== true;
+  const beside = offered.length > 0 && part.seen?.many === true;
   return (
+    <>
     <Input
       className={cn(INLINE, part.numeric ? "w-20" : "w-40")}
       aria-label={part.label}
+      list={listed ? `${id}-seen` : undefined}
+      aria-describedby={beside ? `${id}-seen` : undefined}
       aria-invalid={refused || undefined}
       title={refused ? "Not a value this takes: the rule is unchanged" : undefined}
       inputMode={part.numeric ? "numeric" : undefined}
@@ -59,6 +68,19 @@ function TextPart({ part, disabled }: { part: Extract<Part, { kind: "text" }> & 
         }
       }}
     />
+    {listed && (
+      <datalist id={`${id}-seen`}>
+        {offered.map((value) => (
+          <option key={value} value={value} />
+        ))}
+      </datalist>
+    )}
+    {beside && (
+      <span id={`${id}-seen`} className="text-xs text-muted">
+        In the test run: {offered.join(", ")}
+      </span>
+    )}
+    </>
   );
 }
 
@@ -170,6 +192,8 @@ interface BlockProps {
   condition: boolean;
   busy: boolean;
   error: string | undefined;
+  /** The draft's last test run on this page, whose rows offer values. */
+  sample: Run | undefined;
   /** Undefined where the YAML doesn't write this step's expectations as a list. */
   moves?: { first: boolean; last: boolean; only: boolean };
   onTree: (place: Place, tree: Tree, condition: boolean) => void;
@@ -179,7 +203,7 @@ interface BlockProps {
   onRemove: (place: Place) => void;
 }
 
-function Block({ entity, place, rule, parsed, loading, failed, condition, busy, error, moves, onTree, onText, onTitle, onMove, onRemove }: BlockProps) {
+function Block({ entity, place, rule, parsed, loading, failed, condition, busy, error, sample, moves, onTree, onText, onTitle, onMove, onRemove }: BlockProps) {
   const parts = parsed?.tree ? partsOf(parsed.tree, entity) : undefined;
   const sentence = parsed?.sentence ?? undefined;
   const name = sentence ?? rule.text;
@@ -221,7 +245,7 @@ function Block({ entity, place, rule, parsed, loading, failed, condition, busy, 
                   ))}
                 </Select>
               ) : (
-                <TextPart key={at} part={{ ...part, commit: (tree) => onTree(place, tree, condition) }} disabled={busy} />
+                <TextPart key={at} part={{ ...part, commit: (tree) => onTree(place, tree, condition) }} disabled={busy} sample={sample} />
               ),
             )}
           </div>
@@ -320,10 +344,12 @@ interface BlocksProps {
   entity: Entity | undefined;
   yaml: string;
   onChange: (yaml: string) => void;
+  /** The draft's last test run on this page: a block's value field offers what its field took there. */
+  sample?: Run | undefined;
 }
 
 /** A probe's expectations as blocks, step by step. Every change is a change to the YAML's text. */
-export function Blocks({ application, entity, yaml, onChange }: BlocksProps) {
+export function Blocks({ application, entity, yaml, onChange, sample }: BlocksProps) {
   const groups = readRules(yaml);
   const flat = (groups ?? []).flatMap((group, g) => [
     ...(group.when ? [{ place: { group: g, index: -1 }, rule: group.when, condition: true }] : []),
@@ -429,6 +455,11 @@ export function Blocks({ application, entity, yaml, onChange }: BlocksProps) {
   let next = 0;
   return (
     <div className="blocks" ref={list}>
+      <p className="blocks-note" role="note">
+        {sample && sample.status !== "running"
+          ? `Value fields offer what each field held in the test run on ${sample.identifier_value}. A masked value is never offered.`
+          : "Run the draft in Test run, and a value field offers what its field held there. You can always type a value."}
+      </p>
       {groups.map((group, g) => {
         const count = group.rules.length;
         const block = (place: Place, rule: RuleRef, condition: boolean) => {
@@ -445,6 +476,7 @@ export function Blocks({ application, entity, yaml, onChange }: BlocksProps) {
               condition={condition}
               busy={busy}
               error={problem?.at === at(place) ? problem.message : undefined}
+              sample={sample}
               {...(group.items && !condition ? { moves: { first: place.index === 0, last: place.index === count - 1, only: count === 1 } } : {})}
               onTree={onTree}
               onText={onText}

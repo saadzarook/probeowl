@@ -20,7 +20,15 @@ export interface Option {
 export type Part =
   | { kind: "word"; text: string }
   | { kind: "select"; label: string; value: string; options: Option[]; set: (value: string) => Tree }
-  | { kind: "text"; label: string; value: string; numeric?: boolean; set: (value: string) => Tree | undefined };
+  | { kind: "text"; label: string; value: string; numeric?: boolean; set: (value: string) => Tree | undefined; seen?: Seen };
+
+/** The field a typed value is compared with: its values in a test run are offered for it (#301). */
+export interface Seen {
+  location: string;
+  field: string;
+  /** A list of values, separated by commas: the values are shown beside it, not chosen as one. */
+  many?: boolean;
+}
 
 const word = (text: string): Part => ({ kind: "word", text });
 const ref = (...parts: string[]): Of<"ref"> => ({ node: "ref", parts });
@@ -124,7 +132,7 @@ function rowsParts(entity: Entity, rows: Rows, set: (rows: Rows) => Tree): Part[
     which,
     fieldPart(entity, rows.location, filter.field, (field) => set({ ...rows, where: whereOf(field, filter.value) }), "Field of the rows"),
     word("is"),
-    { kind: "text", label: "Value of the rows", value: filter.value, set: (value) => set({ ...rows, where: whereOf(filter.field, value) }) },
+    { kind: "text", label: "Value of the rows", value: filter.value, seen: { location: rows.location, field: filter.field }, set: (value) => set({ ...rows, where: whereOf(filter.field, value) }) },
   ];
 }
 
@@ -201,7 +209,8 @@ function compareParts(tree: Tree, entity: Entity): Part[] | undefined {
     },
   };
   if (empty) return [...left, comparison];
-  return [...left, comparison, { kind: "text", label: "Value", value, set: (typed) => ({ ...tree, right: literal(typed) }) }];
+  const [location = "", field = ""] = tree.left.parts;
+  return [...left, comparison, { kind: "text", label: "Value", value, seen: { location, field }, set: (typed) => ({ ...tree, right: literal(typed) }) }];
 }
 
 function inParts(tree: Tree, entity: Entity): Part[] | undefined {
@@ -235,7 +244,7 @@ function inParts(tree: Tree, entity: Entity): Part[] | undefined {
       ],
       set: (value) => wrap(inner, value === "not"),
     },
-    { kind: "text", label: "Values, separated by commas", value: values.join(", "), set: listed },
+    { kind: "text", label: "Values, separated by commas", value: values.join(", "), seen: { location: inner.left.parts[0] ?? "", field: inner.left.parts[1] ?? "", many: true }, set: listed },
   ];
 }
 
@@ -277,7 +286,7 @@ function eachParts(tree: Tree, entity: Entity): Part[] | undefined {
     word("has"),
     named,
     { kind: "select", label: "Comparison", value: predicate.op, options: VALUES.slice(0, 6), set: (op) => ({ ...tree, predicate: { ...predicate, op: op as Comparison } }) },
-    { kind: "text", label: "Value", value: right.node === "string" ? right.value : right.text, set: (typed) => ({ ...tree, predicate: { ...predicate, right: literal(typed) } }) },
+    { kind: "text", label: "Value", value: right.node === "string" ? right.value : right.text, seen: { location: rows.location, field }, set: (typed) => ({ ...tree, predicate: { ...predicate, right: literal(typed) } }) },
   ];
 }
 
@@ -315,9 +324,9 @@ function sumsParts(tree: Tree, entity: Entity): Part[] | undefined {
     word("of rows where"),
     fieldPart(entity, first.location, one.field, (name) => both(first.location, amount, name, one.value, two.value), "Field of the rows"),
     word("is"),
-    { kind: "text", label: "First value", value: one.value, set: (value) => both(first.location, amount, one.field, value, two.value) },
+    { kind: "text", label: "First value", value: one.value, seen: { location: first.location, field: one.field }, set: (value) => both(first.location, amount, one.field, value, two.value) },
     word("adds up to that of rows where it is"),
-    { kind: "text", label: "Second value", value: two.value, set: (value) => both(first.location, amount, one.field, one.value, value) },
+    { kind: "text", label: "Second value", value: two.value, seen: { location: first.location, field: one.field }, set: (value) => both(first.location, amount, one.field, one.value, value) },
   ];
 }
 

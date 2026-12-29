@@ -17,6 +17,8 @@ interface TestRunBoxProps {
   entity: string | undefined;
   /** The entity's root key, named in the empty ID field; never another entity's example ID. */
   rootKey?: string | undefined;
+  /** Told the run a test started, so the editor's blocks can offer its values (#301). */
+  onStarted?: (runId: string) => void;
 }
 
 function Finished({ runId }: { runId: string }) {
@@ -50,7 +52,7 @@ function Finished({ runId }: { runId: string }) {
 }
 
 /** Run the draft on one subject: an ID and the investigation record, then follow the run. */
-export function TestRunBox({ probe, entity, rootKey }: TestRunBoxProps) {
+export function TestRunBox({ probe, entity, rootKey, onStarted }: TestRunBoxProps) {
   const { application, environment } = useSelection();
   const [value, setValue] = useState("");
   const [reason, setReason] = useState<Reason | "">("");
@@ -59,7 +61,10 @@ export function TestRunBox({ probe, entity, rootKey }: TestRunBoxProps) {
   // The application travels with the request, so a run again goes where the first was sent.
   const start = useMutation({
     mutationFn: ({ application, body }: { application: string; body: Parameters<typeof startDraftRun>[1] }) => startDraftRun(application, body),
-    onSuccess: setStarted,
+    onSuccess: (id) => {
+      setStarted(id);
+      onStarted?.(id);
+    },
   });
 
   const production = environment?.production === true;
