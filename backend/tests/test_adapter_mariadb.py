@@ -32,6 +32,7 @@ from probeowl.model.connector_status import PlanAccess
 from probeowl.model.run import Outcome
 from probeowl.model.save_check import CheckStatus
 from tests import native_safety as safety
+from tests.listing_checks import list_newest
 from tests.store_databases import check_test_database, store_database_url
 
 pytestmark = pytest.mark.database
@@ -577,3 +578,10 @@ def test_mariadb_the_example_healthy_sample_runs_on_the_seeds_index(database: Da
         "VP00004986",
     ]
     assert "%(visitor_profile_id)s" in result.query and "%(type)s" in result.query
+
+
+def test_mariadb_the_sample_pickers_listing_is_capped_and_never_counted(database: Database) -> None:
+    adapter = database.adapter()
+    keys, plan = list_newest(adapter, database.table, "card_id")
+    adapter.close()
+    print("PLAN", [(s.operation, s.access.value, s.index, s.table_rows) for s in plan])

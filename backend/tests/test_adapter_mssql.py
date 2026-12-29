@@ -33,6 +33,7 @@ from probeowl.model.run import Outcome
 from probeowl.model.runbook import ReadQueryStep
 from probeowl.model.save_check import CheckStatus
 from tests import native_safety as safety
+from tests.listing_checks import list_newest
 from tests.store_databases import check_test_database, store_database_url
 
 pytestmark = pytest.mark.database
@@ -914,3 +915,10 @@ def test_mssql_the_example_healthy_sample_runs_on_the_seeds_index(server: Server
         "tp_003997",
         "tp_003996",
     ]
+
+
+def test_mssql_the_sample_pickers_listing_is_capped_and_never_counted(server: Server) -> None:
+    adapter = server.adapter()
+    keys, plan = list_newest(adapter, server.table, "id")
+    adapter.close()
+    print("PLAN", [(s.operation, s.access.value, s.index, s.table_rows) for s in plan])

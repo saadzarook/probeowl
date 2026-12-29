@@ -248,7 +248,7 @@ def test_a_plan_that_cannot_be_read_lists_nothing_in_any_environment(setup: Setu
 
 def test_production_needs_a_reference(setup: Setup) -> None:
     api = setup.client()
-    body = {"environment": "prod", "investigation": {"reason": "incident"}}
+    body: dict[str, Any] = {"environment": "prod", "investigation": {"reason": "incident"}}
     response = api.post(VISITORS, json=body)
     assert response.status_code == 422
     assert response.json()["detail"] == "a Production investigation needs a reason and a reference"

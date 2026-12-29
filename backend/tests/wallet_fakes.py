@@ -5,10 +5,11 @@ from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from probeowl.connectors.lookup import LookupResult
 from probeowl.engine.locations import Connector
+from probeowl.guards.statement import ParameterValue
 from probeowl.model import Entity, Probe
 from probeowl.model.load import load_file
 
@@ -80,7 +81,7 @@ class Fake:
         rows = self.answer(sql, parameters)
         return LookupResult(
             query=sql,
-            parameters=dict(parameters),
+            parameters=cast(dict[str, ParameterValue], dict(parameters)),
             guards=[f"row cap {max_rows} (fake)"],
             rows=rows[:max_rows],
             truncated=None,
