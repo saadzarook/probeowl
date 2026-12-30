@@ -2,7 +2,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import type { Run } from "../src/api/client";
-import { seenValues } from "../src/blocks/seenValues";
+import { commonValues, seenValues } from "../src/blocks/seenValues";
 import { expectNoOverflow } from "./overflow";
 
 // Blocks (#300): an expectation as a sentence of choices. A block is a view of the rule's text in
@@ -380,6 +380,33 @@ test("a masked value, an empty one and a long one are never offered; a number is
   expect(seenValues(undefined, "cards", "status")).toEqual([]);
   const many = { locations: [rows("cards", Array.from({ length: 30 }, (_, i) => ({ status: `s${i}` })))] } as unknown as Run;
   expect(seenValues(many, "cards", "status")).toHaveLength(20);
+  // For the buttons: the values most rows held first, and the order first seen between equals.
+  const mixed = { locations: [rows("cards", ["lost", "active", "revoked", "active", "revoked", "revoked", "[masked]"].map((status) => ({ status })))] } as unknown as Run;
+  expect(seenValues(mixed, "cards", "status")).toEqual(["lost", "active", "revoked"]);
+  expect(commonValues(mixed, "cards", "status")).toEqual(["revoked", "active", "lost"]);
+  expect(commonValues(many, "cards", "status")).toHaveLength(20);
+  expect(commonValues(undefined, "cards", "status")).toEqual([]);
+});
+
+test("a field with many values shows the 8 most common as buttons, and the rest behind More (#319)", async ({ page }) => {
+  await openProbe(page, "Card access", "visitor_cards");
+  const run = page.getByRole("form", { name: "Test run" });
+  await run.getByLabel("ID", { exact: true }).fill("VP00090000");
+  await run.getByLabel("Reason").selectOption("incident");
+  await run.getByLabel(/^Reference/).fill("SUP-20931");
+  await run.getByRole("button", { name: "Run draft" }).click();
+  const seen = block(page, FIRST).getByRole("group", { name: "Seen in the test run" });
+  const values = seen.locator("button[aria-pressed]");
+  // Ten statuses on thirteen cards: revoked on three and active on two lead, then the order they came in.
+  await expect(values).toHaveText(["revoked", "active", "lost", "expired", "pending", "suspended", "stolen", "damaged"], { timeout: 15_000 });
+  const more = seen.getByRole("button", { name: "More…" });
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await more.click();
+  await expect(values).toHaveText(["revoked", "active", "lost", "expired", "pending", "suspended", "stolen", "damaged", "returned", "printing"]);
+  await expect(seen.getByRole("button", { name: "Fewer" })).toHaveAttribute("aria-expanded", "true");
+  await expectNoOverflow(page, "many values seen");
+  await values.filter({ hasText: "revoked" }).click();
+  await expect(block(page, "At most 1 card is revoked").locator("code")).toHaveText("count(cards where status == 'revoked') <= 1");
 });
 
 for (const theme of ["light", "dark"] as const) {

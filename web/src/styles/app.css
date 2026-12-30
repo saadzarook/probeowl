@@ -234,6 +234,7 @@ body {
 .block-seen:hover:not(:disabled) { border-color: var(--color-action-blue); }
 .block-seen[aria-pressed="true"] { border-color: var(--color-action-blue); }
 .block-seen:disabled { opacity: 0.6; cursor: default; }
+.block-seen-more { font-family: inherit; border-style: dashed; }
 .checks-header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
 .checks-header h2, .test-run h2 { margin: 0; font-size: 1.1rem; }
 .checks { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 0.75rem; }

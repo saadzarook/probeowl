@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { Entity, ParsedRule, Run } from "../api/client";
 import { useCheckRule, useFormatRule, useParsedRules } from "../api/useRules";
 import { MAX_TITLE, addItem, canTitle, moveItem, readRules, removeItem, replaceRule, setTitle, type RuleGroup, type RuleRef } from "../blocks/probeRules";
-import { seenValues } from "../blocks/seenValues";
+import { commonValues, seenValues } from "../blocks/seenValues";
 import { partsOf, starters, type Part, type Tree } from "../blocks/shapes";
 import { Button, Input, Select, cn } from "../ui";
 
@@ -28,8 +28,8 @@ function ruleAt(groups: RuleGroup[] | undefined, place: Place): RuleRef | undefi
 /** Where the values a field offers were read: the draft's test run, or the entity graph's lookup of the sample. */
 export type SeenIn = "test run" | "sample's lookup";
 
-/** The most values shown as buttons beside a field; its list offers the rest as it is typed in. */
-const MOST_CHOSEN = 6;
+/** The most values shown as buttons beside a field, the most common first; More shows the rest. */
+const MOST_CHOSEN = 8;
 
 /** A typed part of a sentence: it changes the rule when the person leaves it or presses Enter. */
 function TextPart({ part, disabled, sample, seenIn }: { part: Extract<Part, { kind: "text" }> & { commit: (tree: Tree) => void }; disabled: boolean; sample: Run | undefined; seenIn: SeenIn }) {
@@ -39,6 +39,9 @@ function TextPart({ part, disabled, sample, seenIn }: { part: Extract<Part, { ki
   const [draft, setDraft] = useState(part.value);
   const [seen, setSeen] = useState(part.value);
   const [refused, setRefused] = useState(false);
+  // The buttons beside the field: the values most rows held, and the rest behind More.
+  const common = part.seen ? commonValues(sample, part.seen.location, part.seen.field) : [];
+  const [all, setAll] = useState(false);
   // The rule changed elsewhere: the field follows it (adjusted while rendering, as React advises).
   if (seen !== part.value) {
     setSeen(part.value);
@@ -90,11 +93,16 @@ function TextPart({ part, disabled, sample, seenIn }: { part: Extract<Part, { ki
     {listed && (
       <span role="group" aria-label={`Seen in the ${seenIn}`} className="inline-flex min-w-0 flex-wrap items-center gap-1 text-xs text-muted">
         In the {seenIn}:
-        {offered.slice(0, MOST_CHOSEN).map((value) => (
+        {(all ? common : common.slice(0, MOST_CHOSEN)).map((value) => (
           <button key={value} type="button" className="block-seen" disabled={disabled} aria-pressed={value === part.value} onClick={() => choose(value)}>
             {value}
           </button>
         ))}
+        {common.length > MOST_CHOSEN && (
+          <button type="button" className="block-seen block-seen-more" aria-expanded={all} onClick={() => setAll(!all)}>
+            {all ? "Fewer" : "More…"}
+          </button>
+        )}
       </span>
     )}
     {beside && (

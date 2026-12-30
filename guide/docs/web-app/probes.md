@@ -32,8 +32,8 @@ too, worded "Only when …".
 - **Choose, don't type.** How many, which location, which field and which comparison are selects.
   Only a number or a value is typed.
 - **Values from a test run.** After **Run draft**, a value field offers what its field held in
-  that run: for "status is …", the statuses the subject's rows had. Press one to choose it, or
-  type another. A masked value is never offered.
+  that run: for "status is …", the statuses the subject's rows had. The 8 most common show as
+  buttons, with the rest behind **More…**: press one to choose it, or type another. A masked value is never offered.
 - **Values before any test run.** A probe written straight after its entity was built or opened
   in the entity graph offers what the graph's last lookup of the sample read, in the same
   environment, until the draft has a test run of its own. Nothing is looked up to fill the list,
