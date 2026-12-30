@@ -95,6 +95,13 @@ export function ByExample({ application, entity, yaml, onChange, onShowBlocks, a
     read.mutate({ application, environment: environment.name, entity, values, reason: chosenReason, reference: reference.trim() });
   }
 
+  /** The same IDs once more: what was read is cleared first, as a new read does. */
+  function readAgain() {
+    if (read.variables === undefined) return;
+    setStarted(undefined);
+    read.mutate(read.variables);
+  }
+
   const runs = useExampleRuns(here?.runs ?? []);
   const finished = here !== undefined && runs.length > 0 && runs.every((run) => run.data !== undefined && run.data.status !== "running");
   const runError = runs.find((run) => run.isError)?.error;
@@ -224,7 +231,7 @@ export function ByExample({ application, entity, yaml, onChange, onShowBlocks, a
             A lookup that failed says nothing about the record, so it is not counted as not Found.
           </p>
           <div className="mt-2">
-            <Button type="button" disabled={read.isPending} onClick={() => read.variables && read.mutate(read.variables)}>
+            <Button type="button" disabled={read.isPending} onClick={readAgain}>
               Read the examples again
             </Button>
           </div>
