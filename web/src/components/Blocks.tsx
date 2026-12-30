@@ -25,8 +25,14 @@ function ruleAt(groups: RuleGroup[] | undefined, place: Place): RuleRef | undefi
   return place.index < 0 ? group?.when : group?.rules[place.index];
 }
 
+/** Where the values a field offers were read: the draft's test run, or the entity graph's lookup of the sample. */
+export type SeenIn = "test run" | "sample's lookup";
+
+/** The most values shown as buttons beside a field; its list offers the rest as it is typed in. */
+const MOST_CHOSEN = 6;
+
 /** A typed part of a sentence: it changes the rule when the person leaves it or presses Enter. */
-function TextPart({ part, disabled, sample }: { part: Extract<Part, { kind: "text" }> & { commit: (tree: Tree) => void }; disabled: boolean; sample: Run | undefined }) {
+function TextPart({ part, disabled, sample, seenIn }: { part: Extract<Part, { kind: "text" }> & { commit: (tree: Tree) => void }; disabled: boolean; sample: Run | undefined; seenIn: SeenIn }) {
   const id = useId();
   // What this field took in the draft's last test run: offered, never required (#301).
   const offered = part.seen ? seenValues(sample, part.seen.location, part.seen.field) : [];
@@ -39,11 +45,17 @@ function TextPart({ part, disabled, sample }: { part: Extract<Part, { kind: "tex
     setDraft(part.value);
     setRefused(false);
   }
-  const commit = () => {
-    if (draft === part.value) return setRefused(false);
-    const tree = part.set(draft);
+  const commitValue = (value: string) => {
+    if (value === part.value) return setRefused(false);
+    const tree = part.set(value);
     setRefused(tree === undefined);
     if (tree !== undefined) part.commit(tree);
+  };
+  const commit = () => commitValue(draft);
+  // A value seen is chosen by one press: it fills the field and changes the rule (#319).
+  const choose = (value: string) => {
+    setDraft(value);
+    commitValue(value);
   };
   const listed = offered.length > 0 && part.seen?.many !== true;
   const beside = offered.length > 0 && part.seen?.many === true;
@@ -75,9 +87,19 @@ function TextPart({ part, disabled, sample }: { part: Extract<Part, { kind: "tex
         ))}
       </datalist>
     )}
+    {listed && (
+      <span role="group" aria-label={`Seen in the ${seenIn}`} className="inline-flex min-w-0 flex-wrap items-center gap-1 text-xs text-muted">
+        In the {seenIn}:
+        {offered.slice(0, MOST_CHOSEN).map((value) => (
+          <button key={value} type="button" className="block-seen" disabled={disabled} aria-pressed={value === part.value} onClick={() => choose(value)}>
+            {value}
+          </button>
+        ))}
+      </span>
+    )}
     {beside && (
       <span id={`${id}-seen`} className="text-xs text-muted">
-        In the test run: {offered.join(", ")}
+        In the {seenIn}: {offered.join(", ")}
       </span>
     )}
     </>
@@ -194,6 +216,7 @@ interface BlockProps {
   error: string | undefined;
   /** The draft's last test run on this page, whose rows offer values. */
   sample: Run | undefined;
+  seenIn: SeenIn;
   /** Undefined where the YAML doesn't write this step's expectations as a list. */
   moves?: { first: boolean; last: boolean; only: boolean };
   onTree: (place: Place, tree: Tree, condition: boolean) => void;
@@ -203,7 +226,7 @@ interface BlockProps {
   onRemove: (place: Place) => void;
 }
 
-function Block({ entity, place, rule, parsed, loading, failed, condition, busy, error, sample, moves, onTree, onText, onTitle, onMove, onRemove }: BlockProps) {
+function Block({ entity, place, rule, parsed, loading, failed, condition, busy, error, sample, seenIn, moves, onTree, onText, onTitle, onMove, onRemove }: BlockProps) {
   const parts = parsed?.tree ? partsOf(parsed.tree, entity) : undefined;
   const sentence = parsed?.sentence ?? undefined;
   const name = sentence ?? rule.text;
@@ -245,7 +268,7 @@ function Block({ entity, place, rule, parsed, loading, failed, condition, busy, 
                   ))}
                 </Select>
               ) : (
-                <TextPart key={at} part={{ ...part, commit: (tree) => onTree(place, tree, condition) }} disabled={busy} sample={sample} />
+                <TextPart key={at} part={{ ...part, commit: (tree) => onTree(place, tree, condition) }} disabled={busy} sample={sample} seenIn={seenIn} />
               ),
             )}
           </div>
@@ -346,10 +369,12 @@ interface BlocksProps {
   onChange: (yaml: string) => void;
   /** The draft's last test run on this page: a block's value field offers what its field took there. */
   sample?: Run | undefined;
+  /** Where that run came from. Default: the test run. */
+  seenIn?: SeenIn;
 }
 
 /** A probe's expectations as blocks, step by step. Every change is a change to the YAML's text. */
-export function Blocks({ application, entity, yaml, onChange, sample }: BlocksProps) {
+export function Blocks({ application, entity, yaml, onChange, sample, seenIn = "test run" }: BlocksProps) {
   const groups = readRules(yaml);
   const flat = (groups ?? []).flatMap((group, g) => [
     ...(group.when ? [{ place: { group: g, index: -1 }, rule: group.when, condition: true }] : []),
@@ -457,7 +482,7 @@ export function Blocks({ application, entity, yaml, onChange, sample }: BlocksPr
     <div className="blocks" ref={list}>
       <p className="blocks-note" role="note">
         {sample && sample.status !== "running"
-          ? `Value fields offer what each field held in the test run on ${sample.identifier_value}. A masked value is never offered.`
+          ? `Value fields offer what each field held in the ${seenIn} on ${sample.identifier_value}. A masked value is never offered.`
           : "Run the draft in Test run, and a value field offers what its field held there. You can always type a value."}
       </p>
       {groups.map((group, g) => {
@@ -477,6 +502,7 @@ export function Blocks({ application, entity, yaml, onChange, sample }: BlocksPr
               busy={busy}
               error={problem?.at === at(place) ? problem.message : undefined}
               sample={sample}
+              seenIn={seenIn}
               {...(group.items && !condition ? { moves: { first: place.index === 0, last: place.index === count - 1, only: count === 1 } } : {})}
               onTree={onTree}
               onText={onText}

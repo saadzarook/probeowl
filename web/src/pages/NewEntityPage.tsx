@@ -26,6 +26,7 @@ import { editedYaml, openEntity } from "../openEntity";
 import { sampleValue } from "../patterns";
 import { REASON_LABELS, REFERENCE_PLACEHOLDER } from "../reasons";
 import { restLookups, withFieldsSeen } from "../restLookup";
+import { rememberLookup } from "../blocks/lastLookup";
 import { boxOutcome, graphOf, lastCheck, sampleProbeYaml } from "../sampleRun";
 import { rememberSample, sampleOf } from "../samples";
 import { useSelection } from "../selection";
@@ -257,6 +258,11 @@ function EntityGraphScreen({ opening }: { opening?: string }) {
   // A REST path is sent the first time only when the person presses Check sample; then it is live.
   const unsent = restLookups(current.locations).filter((l) => !sent.has(l));
   const lookups = useSampleRuns(application?.name ?? "", request, !production && unsent.length === 0);
+  // A finished lookup is what a new probe's blocks offer values from, until it has a test run (#319).
+  const lookedUp = lookups.state.kind === "done" ? lookups.state.run : undefined;
+  useEffect(() => {
+    if (lookedUp !== undefined) rememberLookup(lookedUp.application, lookedUp.entity, lookedUp.environment, lookedUp.id);
+  }, [lookedUp]);
   const sendFirst = () => {
     setSent(new Set([...sent, ...unsent]));
     lookups.check();
