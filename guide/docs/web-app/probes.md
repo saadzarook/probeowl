@@ -47,6 +47,28 @@ too, worded "Only when …".
 
 Blocks add no way to reach a database. The save checks and Test run are the same ones.
 
+## Pick a recent one
+
+No ID to hand? **Pick a recent one**, beside **Sample** in the entity graph and beside the examples
+on **By example**, lists up to 10 of the entity's newest IDs. Press one to use it.
+
+- **Nothing is read until you press it.** In Production it needs the reason and a reference first.
+- **It reads the ID and no other column**, with one query ProbeOwl writes itself: newest first by
+  the root table's time column when Tables marks one, else by the key, and from the last 7 days on
+  a Transaction, Log or Audit table. **How these were found** shows the query, its row cap and
+  the index it used.
+- **It goes through every guard a lookup does**: the statement guard, the row cap, the kill
+  switches, the circuit breaker and the run limit. Its plan is read first. If the plan shows no
+  index, or cannot be read, it lists nothing and says why; type or paste an ID instead.
+- **It is audited**: one `sample_listed` event per listing, with your name, the environment, the
+  reason and reference, and the IDs returned.
+- **It is not offered when the ID is PII**, such as an entity keyed by an email address.
+- **Recent is not healthy.** The list is where to look, not a result: the sample's lookup, or the
+  example's test run, is what checks a record.
+
+A large table with no time column marked on Tables is usually refused: read newest first by its
+key, its plan reads as a scan of the whole index. Mark its time column on Tables, or type an ID.
+
 ## By example
 
 The **By example** tab proposes checks from records you know are healthy, so you don't have to

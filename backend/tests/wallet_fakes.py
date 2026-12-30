@@ -5,10 +5,11 @@ from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from probeowl.connectors.lookup import LookupResult
 from probeowl.engine.locations import Connector
+from probeowl.guards.statement import ParameterValue
 from probeowl.model import Entity, Probe
 from probeowl.model.load import load_file
 
@@ -55,6 +56,7 @@ class Fake:
     def __init__(self, answer: Callable[[str, Mapping[str, object]], list[dict[str, Any]]]):
         self.answer = answer
         self.calls: list[tuple[str, dict[str, object]]] = []
+        self.listed: list[tuple[str, dict[str, object], int]] = []
         self.closed = False
 
     def lookup(
@@ -69,6 +71,20 @@ class Fake:
             guards=["fake guard"],
             rows=rows[:max_rows],
             truncated=truncated,
+            started_at=datetime(2026, 10, 31, 9, 0, tzinfo=UTC),
+            duration_ms=3,
+        )
+
+    def listing(self, sql: str, parameters: Mapping[str, object], max_rows: int) -> LookupResult:
+        """As a SQL adapter's: a statement with no key, recorded apart from the lookups."""
+        self.listed.append((sql, dict(parameters), max_rows))
+        rows = self.answer(sql, parameters)
+        return LookupResult(
+            query=sql,
+            parameters=cast(dict[str, ParameterValue], dict(parameters)),
+            guards=[f"row cap {max_rows} (fake)"],
+            rows=rows[:max_rows],
+            truncated=None,
             started_at=datetime(2026, 10, 31, 9, 0, tzinfo=UTC),
             duration_ms=3,
         )

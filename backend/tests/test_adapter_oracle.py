@@ -33,6 +33,7 @@ from probeowl.model.run import Outcome
 from probeowl.model.runbook import ReadQueryStep
 from probeowl.model.save_check import CheckStatus
 from tests import native_safety as safety
+from tests.listing_checks import list_newest
 from tests.store_databases import check_test_database, store_database_url
 
 pytestmark = pytest.mark.database
@@ -758,3 +759,16 @@ def test_oracle_the_example_v_session_read_step_runs_as_written(database: Databa
     assert str(refused.value) == (
         "missing SELECT on SYS.V_$SESSION: a DBA grants it to the binding's login"
     )
+
+
+def test_oracle_the_sample_pickers_listing_is_capped_and_never_counted(database: Database) -> None:
+    adapter = database.adapter(timeout_s=10)
+    keys, plan = list_newest(adapter, database.table, "txn_id")
+    adapter.close()
+    # The primary key's index read backwards under a stop key: a scan with no size given, so the
+    # plan check refuses it. The cap stops it after 11 rows, which the plan check cannot see.
+    [scan] = [s for s in plan if s.access is not Access.OTHER]
+    assert (scan.operation, scan.access) == ("INDEX FULL SCAN DESCENDING", Access.SCAN)
+    assert scan.table_rows is None
+    assert any(s.operation == "COUNT STOPKEY" for s in plan)
+    assert keys[0].startswith("lt_")

@@ -253,6 +253,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/applications/{application}/entities/{entity}/recent-subjects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List Recent Subjects
+         * @description An entity's newest root keys, to choose a sample from: at most 10, and no other column.
+         *
+         *     The one statement ProbeOwl writes itself: the root key from the root location's table,
+         *     newest first by the table's time column when the catalog marks one, else by the key, and
+         *     within 7 days on a Transaction, Log or Audit table. It goes through the statement guard
+         *     and the connector's row cap like any lookup, its plan is read first, and it counts toward
+         *     the run limit and the circuit breaker. One sample_listed audit event per listing, with the
+         *     actor, the environment, the investigation's reason and reference, and the keys returned.
+         *     They are candidates: nothing here says a record is healthy.
+         *
+         *     draft: the entity as edited and not yet saved; it must pass the save checks that need no
+         *     database. 403 if a kill switch covers the root location's connector. 404 for an unknown
+         *     application, entity or environment. 422 when it is not offered or refused: the root key is
+         *     PII, the root location is not one table of a SQL connector, the plan shows no index or
+         *     cannot be read, Production with no reference, or a draft failing a save check. 429 when
+         *     the maximum number of runs is already running. 502 when the database fails. 503 when the
+         *     store is down, so no kill switch can be shown to be off.
+         */
+        post: operations["list_recent_subjects"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plugins": {
         parameters: {
             query?: never;
@@ -2566,6 +2602,21 @@ export interface components {
             items: (components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Output"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Output"] | components["schemas"]["BinaryNode-Output"] | components["schemas"]["CallNode-Output"])[];
         };
         /**
+         * ListRecentSubjects
+         * @description Ask for an entity's newest root keys in one environment.
+         */
+        ListRecentSubjects: {
+            /** Environment */
+            environment: string;
+            /** @description Reason always; reference too when the environment is Production. */
+            investigation: components["schemas"]["InvestigationRecord"];
+            /**
+             * Draft
+             * @description The entity's YAML as edited in the graph, when it is not saved yet.
+             */
+            draft?: string | null;
+        };
+        /**
          * Location
          * @description One place a subject's data lives, with its own key and lookup.
          */
@@ -3144,6 +3195,29 @@ export interface components {
          * @enum {string}
          */
         Reason: "incident" | "customer_complaint" | "deploy_verification" | "audit_or_compliance" | "proactive_check";
+        /**
+         * RecentSubjects
+         * @description Recent root keys: candidates to choose from, never shown to be healthy.
+         */
+        RecentSubjects: {
+            /**
+             * Subjects
+             * @description At most 10 root keys, newest first. No other column is read.
+             */
+            subjects: string[];
+            /**
+             * Ordered By
+             * @description The column it ordered by: the root table's time column, else the root key.
+             */
+            ordered_by: string;
+            /**
+             * Window
+             * @description How far back it looked, such as 7d, when the root table is a Transaction, Log or Audit table. None: the whole table, by its index.
+             */
+            window?: string | null;
+            /** @description The exact query sent, its parameters, its guards and its row cap. */
+            evidence: components["schemas"]["Evidence"];
+        };
         /**
          * RefNode
          * @description A field: record.status, or a bare status inside a where or all/any/none.
@@ -5015,6 +5089,105 @@ export interface operations {
             };
             /** @description Not Implemented */
             501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_recent_subjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application: string;
+                entity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListRecentSubjects"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentSubjects"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

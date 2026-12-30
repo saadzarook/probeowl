@@ -7,6 +7,7 @@ import { addProposals, exampleProbeYaml, hasRule, leftOut, MAX_EXAMPLES, MIN_EXA
 import { REASON_LABELS, REFERENCE_PLACEHOLDER } from "../reasons";
 import { useSelection } from "../selection";
 import { Button, Field, Input, Select } from "../ui";
+import { PickRecent } from "./PickRecent";
 import { RunNeedsPassword } from "./RunNeedsPassword";
 
 interface ByExampleProps {
@@ -118,6 +119,23 @@ export function ByExample({ application, entity, yaml, onChange, onShowBlocks, a
             <Input value={reference} onChange={(e) => setReference(e.target.value)} placeholder={REFERENCE_PLACEHOLDER} />
           </Field>
         </div>
+        {entity !== undefined && entity.identifiers?.[entity.root_key]?.pii !== true && (
+          // Not offered for a root key that is PII: a listing would show it, and the backend refuses it.
+          <PickRecent
+            application={application}
+            entity={entity.entity}
+            title={entity.title || entity.entity}
+            environment={environment}
+            reason={chosenReason}
+            reference={reference}
+            notYet={ids.every((id) => id.trim() !== "") ? "Every example is filled in: clear one to pick another." : undefined}
+            chosen={values}
+            onPick={(subject) => {
+              const empty = ids.findIndex((id) => id.trim() === "");
+              if (empty >= 0) setIds(ids.map((old, i) => (i === empty ? subject : old)));
+            }}
+          />
+        )}
         <div>
           <Button type="submit" disabled={!ready || read.isPending} disabledReason={read.isPending || missing.length === 0 ? undefined : `To read the examples: ${missing.join(", ")}.`}>
             {read.isPending ? "Starting…" : `Read the examples${environment ? ` in ${environment.title}` : ""}`}

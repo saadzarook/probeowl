@@ -65,6 +65,7 @@ from probeowl.model.review import CatalogReview
 from probeowl.model.rule import FormatRule, ParsedRule, ParseRules, from_engine, to_engine
 from probeowl.model.run import Actor
 from probeowl.model.runbook_step import CopiedWriteQuery, StepInRun, StepRan
+from probeowl.model.sample import ListRecentSubjects, RecentSubjects
 from probeowl.model.save_check import SaveCheckReport
 from probeowl.model.schema import SchemaSnapshot
 from probeowl.model.search import SearchResults
@@ -81,6 +82,7 @@ from probeowl.reload import ConfigReloader
 from probeowl.runbook_steps import RunbookSteps
 from probeowl.runbooks import matching, runbook_view, suggested
 from probeowl.runs import RunService
+from probeowl.samples import recent_subjects
 from probeowl.search import MAX_QUERY, search
 from probeowl.secret_writes import SecretWrites
 from probeowl.setup_writes import SetupWrites
@@ -319,6 +321,38 @@ def propose_checks(application: str, body: ProposeChecks, http: Request) -> Prop
         if run.application != application:
             raise NotFoundError(f"{application} has no run {run.id}")
     return propose(app, entity, examples)
+
+
+@router.post(
+    "/applications/{application}/entities/{entity}/recent-subjects",
+    tags=["entities"],
+    responses=_problems(403, 404, 422, 429, 502, 503),
+)
+def list_recent_subjects(
+    application: str, entity: str, body: ListRecentSubjects, http: Request
+) -> RecentSubjects:
+    """An entity's newest root keys, to choose a sample from: at most 10, and no other column.
+
+    The one statement ProbeOwl writes itself: the root key from the root location's table,
+    newest first by the table's time column when the catalog marks one, else by the key, and
+    within 7 days on a Transaction, Log or Audit table. It goes through the statement guard
+    and the connector's row cap like any lookup, its plan is read first, and it counts toward
+    the run limit and the circuit breaker. One sample_listed audit event per listing, with the
+    actor, the environment, the investigation's reason and reference, and the keys returned.
+    They are candidates: nothing here says a record is healthy.
+
+    draft: the entity as edited and not yet saved; it must pass the save checks that need no
+    database. 403 if a kill switch covers the root location's connector. 404 for an unknown
+    application, entity or environment. 422 when it is not offered or refused: the root key is
+    PII, the root location is not one table of a SQL connector, the plan shows no index or
+    cannot be read, Production with no reference, or a draft failing a save check. 429 when
+    the maximum number of runs is already running. 502 when the database fails. 503 when the
+    store is down, so no kill switch can be shown to be off.
+    """
+    plans = getattr(http.app.state, "plans", None)
+    if plans is None:
+        raise ConfigError("reading a plan needs owl serve: start the API with owl serve")
+    return recent_subjects(_runs(http), plans, _application(http, application), entity, body)
 
 
 def _entity(app: LoadedApplication, application: str, name: str) -> Entity:

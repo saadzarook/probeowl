@@ -33,6 +33,7 @@ from probeowl.model.run import Outcome
 from probeowl.model.runbook import ReadQueryStep
 from probeowl.model.save_check import CheckStatus
 from tests import native_safety as safety
+from tests.listing_checks import list_newest
 from tests.store_databases import check_test_database, store_database_url
 
 pytestmark = pytest.mark.database
@@ -914,3 +915,15 @@ def test_mssql_the_example_healthy_sample_runs_on_the_seeds_index(server: Server
         "tp_003997",
         "tp_003996",
     ]
+
+
+def test_mssql_the_sample_pickers_listing_is_capped_and_never_counted(server: Server) -> None:
+    adapter = server.adapter()
+    keys, plan = list_newest(adapter, server.table, "id")
+    adapter.close()
+    # Ordered by its key with no filter, the plan is a scan of the whole clustered index: the cap
+    # stops it after 11 rows, which the plan check cannot see, so over 1,000 rows it is refused.
+    [scan] = plan
+    assert (scan.operation, scan.access) == ("Clustered Index Scan", Access.SCAN)
+    assert scan.index is not None and scan.table_rows == ROWS
+    assert keys[0] == f"tp_{ROWS:06d}"

@@ -7,6 +7,7 @@ import type { ApplicationSummary, CatalogChange, CatalogReview, CatalogTable, Ta
 import type { CompareRequest } from "../../plugins/compare_files/web/types";
 import { compareFilesManifest, compareFilesResult } from "./fixtures/compareFiles";
 import { auditEvents } from "./fixtures/audit";
+import type { ListRecentSubjects, RecentSubjects } from "../src/api/client";
 import type { FieldError, FormatRule, HealthyAttempt, HealthyComparison, ParsedRule, ParseRules, ProbeSummary, Proposals, ProposeChecks, Run, RunbookView, SaveCheck, StepInRun } from "../src/api/client";
 import draftRunTimeFilter from "./fixtures/backend/draft-run-time-filter.json";
 import proposalAnswers from "./fixtures/proposals.json";
@@ -444,6 +445,16 @@ function prodOnly(): ApplicationSummary[] {
   return [{ name: "settlements", title: "Settlements", owner: "payments-team", environments: [{ name: "prod", title: "Production", production: true }] }];
 }
 
+// "mock-recent": what the sample picker meets (#221). "pii": every entity's root key is PII, so it
+// is not offered and the listing is refused. "refused": the plan shows no index. "empty": nothing
+// in the window.
+const pickerCase = () => localStorage.getItem("mock-recent");
+function withPickerCase<T extends { root_key: string; identifiers?: Record<string, { pii?: boolean; unique: boolean }> }>(entity: T): T {
+  if (pickerCase() !== "pii") return entity;
+  const root = entity.identifiers?.[entity.root_key] ?? { unique: true };
+  return { ...entity, identifiers: { ...entity.identifiers, [entity.root_key]: { ...root, pii: true } } };
+}
+
 // "mock-pii-key": the entity's key is PII (#66): subjects and matches show [masked], and what needs
 // the real value later asks for it to be pasted.
 const PII_KEY_REASON = "topup's key is PII and stored masked: paste its topup_id";
@@ -535,12 +546,12 @@ export const handlers = [
   }),
 
   http.get("/api/applications/:application/entities", ({ params }) =>
-    json(entitiesOf(String(params["application"]))),
+    json(entitiesOf(String(params["application"])).map(withPickerCase)),
   ),
 
   http.get("/api/applications/:application/entities/:entity", ({ params }) => {
     const found = entitiesOf(String(params["application"])).find((e) => e.entity === params["entity"]);
-    return found ? json(found) : problem(404, "Not Found", "No such entity.");
+    return found ? json(withPickerCase(found)) : problem(404, "Not Found", "No such entity.");
   }),
 
   http.get("/api/applications/:application/entities/:entity/yaml", ({ params }) => {
@@ -636,6 +647,61 @@ export const handlers = [
       }),
       not_proposed: answer.not_proposed,
     } satisfies Proposals);
+  }),
+
+  // The sample picker (#221). The mocks send no query: they answer as owl serve does for the two
+  // example entities and for a draft in the entity graph, with the statement it would have sent.
+  // A root key marked PII is refused, as is a listing in Production with no reference.
+  http.post("/api/applications/:application/entities/:entity/recent-subjects", async ({ params, request }) => {
+    const application = String(params["application"]);
+    const entity = String(params["entity"]);
+    const body = (await request.json()) as ListRecentSubjects;
+    if (!applications.some((a) => a.name === application)) return problem(404, "Not Found", "No such application.");
+    if (!knownEnvironment(application, body.environment)) return problem(404, "Not Found", "No such environment.");
+    const production = applications.find((a) => a.name === application)?.environments.find((e) => e.name === body.environment)?.production;
+    if (production && !body.investigation.reference) return problem(422, "Unprocessable Content", "a Production investigation needs a reason and a reference");
+    const drafted = body.draft ? (parse(body.draft) as { root_key?: string; identifiers?: Record<string, { pii?: boolean }>; locations?: Record<string, { using?: string; lookup?: string }> }) : undefined;
+    const rootKey = drafted?.root_key ?? (application === "wallet" ? "topup_id" : "visitor_profile_id");
+    if (drafted?.identifiers?.[rootKey]?.pii || pickerCase() === "pii") {
+      return problem(422, "Unprocessable Content", `recent ones cannot be listed: ${rootKey} is PII, and a listing would show it; type or paste an ID instead`);
+    }
+    const root = Object.values(drafted?.locations ?? {})[0];
+    const connector = root?.using ?? (application === "wallet" ? "wallet_db" : "access_db");
+    const stopped = stoppedBy(application, connector);
+    if (stopped) return problem(403, "Forbidden", stopped);
+    const missing = missingFor(application, body.environment);
+    if (missing) return passwordMissingProblem(missing.connector, missing.environment);
+    if (pickerCase() === "refused") {
+      const why = "recent ones cannot be listed: Table Scan of topups: the lookup would read all of topups. Index the column it filters on, or look rows up by a key; type or paste an ID instead";
+      return problem(422, "Unprocessable Content", why);
+    }
+    const from = / FROM\s+(\S+)/i.exec(root?.lookup ?? "")?.[1];
+    const growing = (from ?? (application === "wallet" ? "topups" : "visitor_profile")) === "topups";
+    const table = from ?? (growing ? "topups" : "visitor_profile");
+    // Newest first. The first three top-ups are the healthy ones probe by example is answered for.
+    const subjects = pickerCase() === "empty"
+      ? []
+      : growing
+      ? ["tp_91f2b9", "tp_aa0001", "tp_aa0002", "tp_91f2c7", "tp_91f2d1", "tp_91f2a4", "tp_91f29e", "tp_91f28b", "tp_91f277", "tp_91f260"]
+      : entity === "nobody"
+        ? []
+        : ["VP00012931", "VP00012904", "VP00012877", "VP00012850", "VP00012811", "VP00012790", "VP00012764", "VP00012733"];
+    const order = growing ? "created_at" : "id";
+    const cap = connector === "wallet_db" ? { top: " TOP (11)", end: " OPTION (MAXDOP 1)" } : { top: "", end: " LIMIT 11" };
+    return json({
+      subjects,
+      ordered_by: order,
+      window: growing ? "7d" : null,
+      evidence: {
+        connector,
+        query: `SELECT${cap.top} id AS ${rootKey} FROM ${table}${growing ? " WHERE created_at >= ?" : ""} ORDER BY ${order} DESC${cap.end}`,
+        parameters: growing ? { since: "2026-12-22T09:00:00" } : {},
+        guards: ["single SELECT", "row cap 10 (one extra row is read to tell if there are more)", `${growing ? 1 : 0} parameters bound, none interpolated`, `index use: Index Seek on ${growing ? "ix_topups_created_at" : "PRIMARY"}`],
+        rows: subjects.map((subject) => ({ [rootKey]: subject })),
+        started_at: "2026-12-29T09:00:00Z",
+        duration_ms: 12,
+      },
+    } satisfies RecentSubjects);
   }),
 
   http.post("/api/applications/:application/probes/test-runs", async ({ params, request }) => {

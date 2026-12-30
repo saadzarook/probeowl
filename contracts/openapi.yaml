@@ -798,6 +798,132 @@ paths:
                 $ref: '#/components/schemas/Problem'
       security:
       - ProbeOwlRequest: []
+  /api/applications/{application}/entities/{entity}/recent-subjects:
+    post:
+      tags:
+      - entities
+      summary: List Recent Subjects
+      description: 'An entity''s newest root keys, to choose a sample from: at most
+        10, and no other column.
+
+
+        The one statement ProbeOwl writes itself: the root key from the root location''s
+        table,
+
+        newest first by the table''s time column when the catalog marks one, else
+        by the key, and
+
+        within 7 days on a Transaction, Log or Audit table. It goes through the statement
+        guard
+
+        and the connector''s row cap like any lookup, its plan is read first, and
+        it counts toward
+
+        the run limit and the circuit breaker. One sample_listed audit event per listing,
+        with the
+
+        actor, the environment, the investigation''s reason and reference, and the
+        keys returned.
+
+        They are candidates: nothing here says a record is healthy.
+
+
+        draft: the entity as edited and not yet saved; it must pass the save checks
+        that need no
+
+        database. 403 if a kill switch covers the root location''s connector. 404
+        for an unknown
+
+        application, entity or environment. 422 when it is not offered or refused:
+        the root key is
+
+        PII, the root location is not one table of a SQL connector, the plan shows
+        no index or
+
+        cannot be read, Production with no reference, or a draft failing a save check.
+        429 when
+
+        the maximum number of runs is already running. 502 when the database fails.
+        503 when the
+
+        store is down, so no kill switch can be shown to be off.'
+      operationId: list_recent_subjects
+      parameters:
+      - name: application
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Application
+      - name: entity
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Entity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListRecentSubjects'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecentSubjects'
+        '500':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Internal Server Error
+        '501':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not Implemented
+        '403':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Forbidden
+        '404':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Not Found
+        '422':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Unprocessable Entity
+        '429':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Too Many Requests
+        '502':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Bad Gateway
+        '503':
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          description: Service Unavailable
+      security:
+      - ProbeOwlRequest: []
   /api/plugins:
     get:
       tags:
@@ -5916,6 +6042,31 @@ components:
       - items
       title: ListNode
       description: A list, for `in`.
+    ListRecentSubjects:
+      properties:
+        environment:
+          type: string
+          maxLength: 64
+          pattern: ^[a-z][a-z0-9_]*$
+          title: Environment
+        investigation:
+          $ref: '#/components/schemas/InvestigationRecord'
+          description: Reason always; reference too when the environment is Production.
+        draft:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Draft
+          description: The entity's YAML as edited in the graph, when it is not saved
+            yet.
+      additionalProperties: false
+      type: object
+      required:
+      - environment
+      - investigation
+      title: ListRecentSubjects
+      description: Ask for an entity's newest root keys in one environment.
     Location:
       properties:
         title:
@@ -6826,6 +6977,42 @@ components:
       - proactive_check
       title: Reason
       description: Why an investigation was run.
+    RecentSubjects:
+      properties:
+        subjects:
+          items:
+            type: string
+          type: array
+          maxItems: 10
+          title: Subjects
+          description: At most 10 root keys, newest first. No other column is read.
+        ordered_by:
+          type: string
+          maxLength: 128
+          pattern: ^[A-Za-z_][A-Za-z0-9_]*$
+          title: Ordered By
+          description: 'The column it ordered by: the root table''s time column, else
+            the root key.'
+        window:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Window
+          description: 'How far back it looked, such as 7d, when the root table is
+            a Transaction, Log or Audit table. None: the whole table, by its index.'
+        evidence:
+          $ref: '#/components/schemas/Evidence'
+          description: The exact query sent, its parameters, its guards and its row
+            cap.
+      additionalProperties: false
+      type: object
+      required:
+      - subjects
+      - ordered_by
+      - evidence
+      title: RecentSubjects
+      description: 'Recent root keys: candidates to choose from, never shown to be
+        healthy.'
     RefNode:
       properties:
         node:

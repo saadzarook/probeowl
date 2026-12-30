@@ -186,9 +186,21 @@ class RunService:
             max_workers=self._limits.max_concurrent, thread_name_prefix="probeowl-run"
         )
 
-    def audit(self, action: str, details: dict[str, JsonValue]) -> None:
-        """Record an action that is not a run, with the actor."""
-        event = AuditEvent(action=action, actor=self._actor, details=details)
+    def audit(
+        self,
+        action: str,
+        details: dict[str, JsonValue],
+        application: str | None = None,
+        environment: str | None = None,
+    ) -> None:
+        """Record an action that is not a run, with the actor, and where it read if it did."""
+        event = AuditEvent(
+            action=action,
+            actor=self._actor,
+            application=application,
+            environment=environment,
+            details=details,
+        )
         with self._store.begin() as conn:
             append_event(conn, self._workspace, event)
 
@@ -241,15 +253,22 @@ class RunService:
         sql: str,
         parameters: Mapping[str, ParameterValue],
         max_rows: int,
+        *,
+        listing: bool = False,
     ) -> LookupResult:
-        """One guarded lookup that is not part of a run. It counts toward the run limit."""
+        """One guarded lookup that is not part of a run. It counts toward the run limit.
+
+        listing: a statement with no key, whose rows beyond the cap are never counted.
+        """
         if not self._slots.acquire(blocking=False):
             raise CapacityError(
                 f"{self._limits.max_concurrent} runs are already running; "
-                "run this step when one has finished"
+                "try again when one has finished"
             )
         try:
-            return self._guarded_lookup(app, connector, environment, sql, parameters, max_rows)
+            return self._guarded_lookup(
+                app, connector, environment, sql, parameters, max_rows, listing
+            )
         finally:
             self._slots.release()
 
@@ -261,6 +280,7 @@ class RunService:
         sql: str,
         parameters: Mapping[str, ParameterValue],
         max_rows: int,
+        listing: bool = False,
     ) -> LookupResult:
         application = app.application.application
         key = (application, connector, environment)
@@ -273,6 +293,8 @@ class RunService:
             raise ConfigError(f"{connector} has no binding in {environment}")
         watched = _Watched(opened, self._breaker, key, self.kill)
         try:
+            if listing:
+                return watched.listing(sql, parameters, max_rows)
             return watched.lookup(sql, parameters, max_rows)
         finally:
             watched.close()
@@ -520,7 +542,7 @@ class RunService:
         used = sorted({using for _, using in all_connectors(entity)})
         stopped = [r for name in used if (r := self.kill.reason(application_name, name))]
         if not stopped:  # a stopped run is skipped before any lookup: no password is needed
-            _refuse_missing_passwords(app, used, request.environment, environment.title)
+            refuse_missing_passwords(app, used, request.environment, environment.title)
         connectors = self._open(app, entity, request.environment, stopped=bool(stopped))
         unbound = tuple(sorted(name for name, c in connectors.items() if c is None))
         try:
@@ -1403,6 +1425,13 @@ class _LagSource(Protocol):
         ...
 
 
+@runtime_checkable
+class _Lists(Protocol):
+    def listing(self, sql: str, parameters: Mapping[str, object], max_rows: int) -> LookupResult:
+        """A guarded statement with no key: a SQL adapter's alone."""
+        ...
+
+
 class _NotOpened:
     """A connector in a run that a kill switch stopped. Such a run is Skipped and never reads."""
 
@@ -1440,17 +1469,28 @@ class _Watched:
         self, lookup: str, parameters: Mapping[str, object], max_rows: int, /
     ) -> LookupResult:
         """The connector's lookup, if it may still read; timed for the circuit breaker."""
+        result = self._timed(lambda: self._inner.lookup(lookup, parameters, max_rows))
+        # The last place the rows are not masked: the engine masks them next.
+        if self._remember is not None:
+            self._remember(lookup, result.rows)
+        return result
+
+    def listing(self, sql: str, parameters: Mapping[str, object], max_rows: int) -> LookupResult:
+        """A statement with no key, on a SQL connector: as lookup, and nothing past the cap."""
+        inner = self._inner
+        if not isinstance(inner, _Lists):
+            raise ConfigError("a listing needs a SQL connector")
+        return self._timed(lambda: inner.listing(sql, parameters, max_rows))
+
+    def _timed(self, read: Callable[[], LookupResult]) -> LookupResult:
         self._check()
         start = time.monotonic()
         try:
-            result = self._inner.lookup(lookup, parameters, max_rows)
+            result = read()
         except ConnectorError:
             self._breaker.lookup(self.key, time.monotonic() - start, failed=True)
             raise
         self._breaker.lookup(self.key, time.monotonic() - start, failed=False)
-        # The last place the rows are not masked: the engine masks them next.
-        if self._remember is not None:
-            self._remember(lookup, result.rows)
         return result
 
     def replica_lag(self) -> ReplicaLag | None:
@@ -1490,7 +1530,7 @@ def _close(connectors: Iterable[OpenConnector]) -> None:
         connector.close()
 
 
-def _refuse_missing_passwords(
+def refuse_missing_passwords(
     app: LoadedApplication, used: list[str], environment: str, title: str
 ) -> None:
     """PasswordMissing for the first binding whose keychain entry this machine lacks.
