@@ -130,8 +130,11 @@ export async function entityProbeAndValidate(page: Page, count: Counter, connect
   const form = page.getByRole("form", { name: "New probe" });
   if (await offered.isVisible()) {
     await count.click(offered);
-    await count.fill(form.getByLabel("Probe id"), "visitor_cards");
-    await count.fill(form.getByLabel("Title"), "A visitor's cards");
+    // From 0.4 the id and title are suggested from the entity (#316): a newcomer starts with them.
+    if ((await form.getByLabel("Probe id").inputValue()) === "") {
+      await count.fill(form.getByLabel("Probe id"), "visitor_cards");
+      await count.fill(form.getByLabel("Title"), "A visitor's cards");
+    }
     await expect(form.getByLabel("Kind")).toHaveValue("validate");
   } else {
     await count.click(page.getByRole("link", { name: "Probes" }));
@@ -177,7 +180,7 @@ export async function entityProbeAndValidate(page: Page, count: Counter, connect
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("button", { name: "Confirm" })).toBeEnabled({ timeout: 60_000 });
   await count.click(dialog.getByRole("button", { name: "Confirm" }));
-  await expect(dialog.getByRole("status")).toContainText("probes/visitor_cards.yaml", { timeout: 60_000 });
+  await expect(dialog.getByRole("status")).toContainText(/probes\/visitor_(cards|profile_validate)\.yaml/, { timeout: 60_000 });
   // From 0.3 the saved probe offers to run on the entity's sample (#168); before, Validate's form.
   const onSample = dialog.getByRole("link", { name: "Validate on the sample" });
   const sampleOffered = await onSample.isVisible();

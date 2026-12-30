@@ -21,12 +21,34 @@ interface NewProbeFormProps {
   onCancel: () => void;
 }
 
-/** Name a new probe before its draft starts: its id names the file and every run, its title is what people read. */
+/** A free id for an entity's probe of one kind: topup_validate, then topup_validate_2. */
+export function suggestedProbeId(entity: string, kind: ProbeKindChoice, taken: string[]): string {
+  const base = `${entity}_${kind}`;
+  if (entity === "" || probeIdProblem(base, []) !== undefined) return "";
+  for (let n = 1; ; n += 1) {
+    const id = n === 1 ? base : `${base}_${n}`;
+    if (!taken.includes(id)) return id;
+  }
+}
+
+/** What people read for it until someone writes better: "Validate Top-up". */
+export function suggestedProbeTitle(entity: Entity | undefined, kind: ProbeKindChoice): string {
+  if (entity === undefined) return "";
+  return `${kind === "validate" ? "Validate" : "Inspect"} ${entity.title || entity.entity}`;
+}
+
+/**
+ * Name a new probe before its draft starts: its id names the file and every run, its title is what
+ * people read. Both are suggested from the entity and the kind (#316), and follow them until a
+ * person types their own.
+ */
 export function NewProbeForm({ entities, taken, initial, onStart, onCancel }: NewProbeFormProps) {
-  const [probe, setProbe] = useState("");
-  const [title, setTitle] = useState("");
+  const [typedProbe, setProbe] = useState<string>();
+  const [typedTitle, setTitle] = useState<string>();
   const [entity, setEntity] = useState(initial.entity);
   const [kind, setKind] = useState<ProbeKindChoice>(initial.kind);
+  const probe = typedProbe ?? suggestedProbeId(entity, kind, taken);
+  const title = typedTitle ?? suggestedProbeTitle(entities.find((e) => e.entity === entity), kind);
   const problem = probe === "" ? undefined : probeIdProblem(probe, taken);
   const ready = probe !== "" && problem === undefined && title.trim() !== "";
 
@@ -40,7 +62,9 @@ export function NewProbeForm({ entities, taken, initial, onStart, onCancel }: Ne
       }}
     >
       <h2 id="new-probe">New probe</h2>
-      <p className="hint">Name it for what it checks, such as visitor_cards or topup_completed: the id names its file and every run of it.</p>
+      <p className="hint">
+        Name it for what it checks, such as visitor_cards or topup_completed: the id names its file and every run of it. The id and title here are suggestions from the entity; type over them, or start with them.
+      </p>
       <Field id="new-probe-id" label="Probe id" error={problem}>
         <Input value={probe} placeholder="such as visitor_cards" spellCheck={false} onChange={(e) => setProbe(e.target.value.trim())} />
       </Field>

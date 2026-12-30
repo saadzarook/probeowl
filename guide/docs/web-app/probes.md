@@ -4,7 +4,8 @@ The Probe editor is where probes are written, checked and tested.
 
 ![Probe editor: a probe's YAML, its settings and its save checks](../assets/screens/probes.png){ .screen }
 
-- **Open probe** opens a saved probe; **New probe** starts a draft; **New entity…** builds an
+- **Open probe** opens a saved probe; **New probe** starts a draft, with an id and a title
+  suggested from its entity that you can type over; **New entity…** builds an
   entity from the imported tables (below). On the left are its entity,
   kind, owner and the environments it's enabled in. In the middle, the editor opens on **Blocks**:
   the probe's checks as sentences of choices (below). **YAML** is the same probe as text, one tab

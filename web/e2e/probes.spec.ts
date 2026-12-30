@@ -242,7 +242,18 @@ test("a new probe is named before its draft starts: never new_probe, never an ex
   await page.getByRole("button", { name: "New probe" }).click();
   const form = page.getByRole("form", { name: "New probe" });
   const start = form.getByRole("button", { name: "Start the draft" });
-  await expect(start).toBeDisabled();
+  // Suggested from the entity and the kind (#316): a free id and a title, ready to start with.
+  await expect(form.getByLabel("Probe id")).toHaveValue("topup_inspect");
+  await expect(form.getByLabel("Title")).toHaveValue("Inspect Top-up");
+  await expect(start).toBeEnabled();
+  // They follow the kind until a person types their own.
+  await form.getByLabel("Kind").selectOption("validate");
+  await expect(form.getByLabel("Probe id")).toHaveValue("topup_validate");
+  await expect(form.getByLabel("Title")).toHaveValue("Validate Top-up");
+  await form.getByLabel("Title").fill("");
+  await expect(start).toBeDisabled(); // a title is still needed
+  await form.getByLabel("Kind").selectOption("inspect");
+  await expect(form.getByLabel("Title")).toHaveValue("");
   await form.getByLabel("Probe id").fill("Topup Check");
   await expect(form.getByRole("alert")).toContainText("use a-z, 0-9 and _");
   await form.getByLabel("Probe id").fill("topup_completed");
@@ -250,6 +261,7 @@ test("a new probe is named before its draft starts: never new_probe, never an ex
   await expect(start).toBeDisabled();
   await form.getByLabel("Probe id").fill("topup_ledger_posted");
   await expect(start).toBeDisabled(); // a title too
+  await form.getByLabel("Kind").selectOption("validate");
   await form.getByLabel("Title").fill("Top-up posted to the ledger");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await start.click();
