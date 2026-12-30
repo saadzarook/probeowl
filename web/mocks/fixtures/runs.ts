@@ -165,6 +165,24 @@ export function unreadableValidateRun(id: string): Run {
   };
 }
 
+/**
+ * A draft run on tp_busy: the root lookup met a lock, so SQL Server refused it at once and every
+ * other location is Blocked (#318). Nothing was read, which is not the same as nothing Found.
+ */
+export function lockedDraftRun(id: string): Run {
+  const failed = failedValidateRun(id);
+  const reason = "a lock was not granted in time: another session holds it";
+  return {
+    ...failed,
+    status: "not_checked",
+    subject: "tp_busy",
+    locations: (failed.locations ?? []).map((l) =>
+      l.location === "record" ? { location: l.location, title: l.title, outcome: "error", reason } : { location: l.location, title: l.title, outcome: "blocked", reason: "needs record, which is Error" },
+    ),
+    expectations: [],
+  };
+}
+
 /** topup_completed on tp_paused: the circuit breaker for ledger_db is open, so the run is skipped. */
 export function skippedValidateRun(id: string): Run {
   return {
