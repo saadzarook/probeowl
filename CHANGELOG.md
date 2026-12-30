@@ -10,6 +10,9 @@ scripts.
 
 ### Changed
 
+- **The probe editor opens on Blocks** (#316). A probe's checks are read and built as sentences
+  first; the YAML is the same text, one tab away, and Blocks is now the first tab. A probe whose
+  YAML can't be read opens on YAML, where the fault is.
 - **The web app opens where the probes are** (#219). ProbeOwl's address opens Inspect or Validate:
   the kind last run in the application, or the kind it has probes for. It no longer opens Inspect
   on an application with only Validate probes.

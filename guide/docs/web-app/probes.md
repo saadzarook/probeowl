@@ -6,8 +6,11 @@ The Probe editor is where probes are written, checked and tested.
 
 - **Open probe** opens a saved probe; **New probe** starts a draft; **New entity…** builds an
   entity from the imported tables (below). On the left are its entity,
-  kind, owner and the environments it's enabled in. In the middle, the **YAML** tab is the probe
-  itself, **Blocks** is the same probe as sentences of choices (below), **Entity YAML** is its entity, and **Key graph** shows how each location gets its key.
+  kind, owner and the environments it's enabled in. In the middle, the editor opens on **Blocks**:
+  the probe's checks as sentences of choices (below). **YAML** is the same probe as text, one tab
+  away; **By example** proposes checks from healthy records; **Entity YAML** is its entity, and
+  **Key graph** shows how each location gets its key. A probe whose YAML can't be read opens on
+  **YAML**, where the fault is.
 - **Check** runs the save checks: expectations, environments, identifiers, read-only SQL, time
   filter and PII masking, and the index check against the database. Each says what passed, why
   something failed, and what would pass. See [Writing probes](../writing-probes.md#4-save-checks).
@@ -21,7 +24,7 @@ comments.
 
 ## Blocks
 
-The **Blocks** tab shows the same probe as blocks: each expectation as a sentence of choices, such
+The **Blocks** tab, where the editor opens, shows the probe as blocks: each expectation as a sentence of choices, such
 as "At most 1 card is active", with its title and its rule beneath. A step's condition is a block
 too, worded "Only when …".
 

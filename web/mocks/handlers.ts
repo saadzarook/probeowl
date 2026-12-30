@@ -573,6 +573,8 @@ export const handlers = [
     const probes = application === "wallet" ? walletProbes : application === "card_access" ? cardAccessProbes : [];
     const found = probes.find((p) => p.name === params["probe"]);
     if (!found) return problem(404, "Not Found", "No such probe.");
+    // "mock-broken-probe": a file a person left unreadable, which the editor opens on its YAML (#316).
+    if (localStorage.getItem("mock-broken-probe")) return json({ path: `${application.replace(/_/g, "-")}/probes/${found.name}.yaml`, text: `probe: ${found.name}\nkind: [\n` });
     // The example probes' own files, for blocks (#300): their rules are the ones rules.json answers.
     const example = localStorage.getItem("mock-example-probes") ? EXAMPLE_PROBES[found.name] : undefined;
     if (example !== undefined) return json({ path: `${application.replace(/_/g, "-")}/probes/${found.name}.yaml`, text: example });

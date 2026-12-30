@@ -78,7 +78,15 @@ export class Counter {
 /** The entity graph (#163): the id comes from the root table; the sample is looked up as it is built. */
 async function buildInGraph(page: Page, count: Counter, connector: string) {
   await count.select(page.getByRole("combobox", { name: "Root table" }), { label: `${connector} · visitor_profile` });
-  await count.fill(page.getByLabel("Sample", { exact: true }), "VP00012931");
+  // From 0.4 the sample is picked, not typed (#221): the newest visitors, one press each.
+  const pick = page.getByRole("button", { name: /^Pick a recent one/ });
+  if (await pick.isVisible()) {
+    await count.click(pick);
+    await count.click(page.getByRole("region", { name: /^Recent .* records$/ }).getByRole("button", { name: "VP00012931" }));
+    await expect(page.getByLabel("Sample", { exact: true })).toHaveValue("VP00012931");
+  } else {
+    await count.fill(page.getByLabel("Sample", { exact: true }), "VP00012931");
+  }
   await count.click(page.getByRole("region", { name: "Follow a key" }).getByRole("button", { name: "Add cards" }));
   await expect(page.getByText("Every location passes its save checks.")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole("status", { name: "Last check" })).toHaveText("Last check: 2 locations: 2 Found.", { timeout: 60_000 });
@@ -134,11 +142,34 @@ export async function entityProbeAndValidate(page: Page, count: Counter, connect
   }
   await count.click(form.getByRole("button", { name: "Start the draft" }));
   const yaml = page.getByLabel("Probe YAML");
-  await count.click(yaml.getByText("count(visitor_profile) >= 1"));
-  await count.press("End");
-  await count.press("Shift+Home");
-  await count.type("- expect: count(cards where status == 'active') <= 1");
-  await expect(yaml).toContainText("- expect: count(cards where status == 'active') <= 1");
+  await expect(page.getByRole("tab", { name: "YAML", exact: true })).toBeVisible();
+  // From 0.4 the editor opens on Blocks (#316): the draft's one check is changed by choices, and
+  // no expression is typed. Before, the rule is typed over the draft's in the YAML.
+  if ((await page.getByRole("tab", { name: "Blocks" }).getAttribute("aria-selected")) === "true") {
+    const block = page.locator(".block-card").first();
+    const rule = block.locator("code");
+    await expect(rule).toHaveText("count(visitor_profile) >= 1", { timeout: 60_000 });
+    await count.select(block.getByLabel("Location"), "cards");
+    await expect(rule).toHaveText("count(cards) >= 1", { timeout: 60_000 });
+    await count.select(block.getByLabel("Which rows"), "where");
+    await expect(block.getByLabel("Field of the rows")).toBeVisible({ timeout: 60_000 });
+    await count.select(block.getByLabel("Field of the rows"), "status");
+    await expect(rule).toHaveText("count(cards where status == '') >= 1", { timeout: 60_000 });
+    await count.fill(block.getByLabel("Value of the rows"), "active");
+    await count.press("Enter");
+    await expect(rule).toHaveText("count(cards where status == 'active') >= 1", { timeout: 60_000 });
+    await count.select(block.getByLabel("How many", { exact: true }), { label: "At most" });
+    await expect(rule).toHaveText("count(cards where status == 'active') <= 1", { timeout: 60_000 });
+    // Its sentence is its title, so the result leads with words nobody typed (#303).
+    await expect(yaml).toContainText("title: At most 1 card is active");
+  } else {
+    await count.click(yaml.getByText("count(visitor_profile) >= 1"));
+    await count.press("End");
+    await count.press("Shift+Home");
+    await count.type("- expect: count(cards where status == 'active') <= 1");
+    await expect(yaml).toContainText("- expect: count(cards where status == 'active') <= 1");
+  }
+  await expect(yaml).toContainText("count(cards where status == 'active') <= 1");
   await expect(yaml).not.toContainText("count(visitor_profile)");
   const save = page.getByRole("button", { name: "Save", exact: true });
   await expect(save).toBeEnabled({ timeout: 60_000 });

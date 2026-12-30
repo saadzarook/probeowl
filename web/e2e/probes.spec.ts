@@ -11,6 +11,8 @@ async function openProbe(page: Page) {
   await expect(page.getByText("Pick a probe or start a new one")).toBeVisible();
   await page.getByLabel("Open probe").selectOption("topup_completed");
   await expect(page.getByRole("heading", { name: "topup_completed" })).toBeVisible();
+  // The editor opens on Blocks (#316); these tests are about the YAML, one tab away.
+  await page.getByRole("tab", { name: "YAML", exact: true }).click();
 }
 
 test("the editor suggests the entity's locations as an expectation is typed", async ({ page }) => {
@@ -435,6 +437,7 @@ test("Enter after a list item keeps its indent, so the next item is a sibling (#
   await form.getByLabel("Probe id").fill("topup_indent");
   await form.getByLabel("Title").fill("Indent");
   await form.getByRole("button", { name: "Start the draft" }).click();
+  await page.getByRole("tab", { name: "YAML", exact: true }).click();
   const yaml = page.getByLabel("Probe YAML");
   await expect(yaml).toContainText("  - expect: count(record) >= 1");
   await yaml.getByText("- expect: count(record) >= 1").click();
