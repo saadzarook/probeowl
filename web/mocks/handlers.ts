@@ -42,6 +42,7 @@ import {
   inactiveVisitorRun,
   notConfiguredCardRun,
   plantedCardRun,
+  manyStatusesRun,
   withTitles,
   runningCardRun,
   runningValidateRun,
@@ -359,6 +360,7 @@ function cardRun(id: string, request: StartRun, running: boolean): Run {
 function runFor(id: string, request: StartRun, running: boolean): Run {
   // A draft of Card access's probe on a planted visitor answers with that visitor's rows, so a
   // block's value field has values to offer (#301). Any other draft run is the wallet's.
+  if (request.probe.startsWith(DRAFT_PREFIX) && request.application === "card_access" && request.value === "VP00090000" && !running) return manyStatusesRun(id, "visitor_profile_id", request.value);
   const cards = request.application === "card_access" && ["VP00012931", "C204518"].includes(request.value);
   if (request.probe.startsWith(DRAFT_PREFIX) && cards && !running) return cardRun(id, request, false);
   if (request.probe.startsWith(DRAFT_PREFIX)) return running ? runningValidateRun(id) : draftRun(id);

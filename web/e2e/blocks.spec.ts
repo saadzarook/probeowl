@@ -2,7 +2,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import type { Run } from "../src/api/client";
-import { seenValues } from "../src/blocks/seenValues";
+import { commonValues, seenValues } from "../src/blocks/seenValues";
 import { expectNoOverflow } from "./overflow";
 
 // Blocks (#300): an expectation as a sentence of choices. A block is a view of the rule's text in
@@ -302,9 +302,60 @@ test("after a test run, a value field offers what its field held there, and typi
   // The number is not a value compared with a field: it offers nothing.
   await expect(block(page, FIRST).getByLabel("Number")).not.toHaveAttribute("list");
 
-  await value.fill("revoked");
-  await value.press("Enter");
-  await expect(block(page, "At most 1 card is revoked").locator("code")).toHaveText("count(cards where status == 'revoked') <= 1");
+  // One press chooses a value seen: it fills the field and changes the rule (#319).
+  const seen = block(page, FIRST).getByRole("group", { name: "Seen in the test run" });
+  await expect(seen.getByRole("button")).toHaveText(["active", "revoked"]);
+  await expect(seen.getByRole("button", { name: "active" })).toHaveAttribute("aria-pressed", "true");
+  await seen.getByRole("button", { name: "revoked" }).click();
+  const revoked = block(page, "At most 1 card is revoked");
+  await expect(revoked.locator("code")).toHaveText("count(cards where status == 'revoked') <= 1");
+  await expect(revoked.getByLabel("Value of the rows")).toHaveValue("revoked");
+
+  // And a value can still be typed.
+  await revoked.getByLabel("Value of the rows").fill("active");
+  await revoked.getByLabel("Value of the rows").press("Enter");
+  await expect(block(page, FIRST).locator("code")).toHaveText("count(cards where status == 'active') <= 1");
+});
+
+test("with no test run yet, a value field offers what the entity graph's lookup of the sample read (#319)", async ({ page }) => {
+  const runs: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/probes/test-runs")) runs.push(request.url());
+  });
+  // The entity graph looks the sample up, in UAT.
+  await page.goto("/probes/entities/topup");
+  await page.getByRole("banner").getByLabel("Environment").selectOption("uat");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("topup in the entity graph");
+  await page.getByLabel("Sample", { exact: true }).fill("tp_91f2c7");
+  await expect(page.getByText(/^Last check: 4 locations/)).toBeVisible({ timeout: 15_000 });
+  expect(runs).toHaveLength(1);
+
+  // On to the probe without a reload: the lookup is kept only while the page is.
+  await page.getByRole("navigation").getByRole("link", { name: "Probes" }).click();
+  await page.getByLabel("Open probe").selectOption("topup_completed");
+  await expect(page.getByRole("heading", { name: "topup_completed" })).toBeVisible();
+  await expect(page.getByRole("note").filter({ hasText: "Value fields offer what each field held in the sample's lookup on tp_91f2c7. A masked value is never offered." })).toBeVisible();
+  // The ledger entries' direction, as the mocks' lookup of the sample read it in its two rows.
+  const seen = block(page, "The ledger entries' credit amounts add up to their debit amounts").getByRole("group", { name: "Seen in the sample's lookup" }).first();
+  await expect(seen.getByRole("button")).toHaveText(["direction-1", "direction-2"]);
+  await expect(page.getByRole("group", { name: "Seen in the sample's lookup" }).filter({ hasText: "[masked]" })).toHaveCount(0);
+  // Nothing was looked up to fill the list.
+  expect(runs).toHaveLength(1);
+
+  // Another environment's blocks are offered nothing from it.
+  await page.getByRole("banner").getByLabel("Environment").selectOption("prod");
+  await expect(page.getByRole("note").filter({ hasText: "Run the draft in Test run" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Seen in the sample's lookup" })).toHaveCount(0);
+  await page.getByRole("banner").getByLabel("Environment").selectOption("uat");
+  await expect(seen.getByRole("button")).toHaveText(["direction-1", "direction-2"]);
+
+  // A test run of the draft, once made, takes its place.
+  const run = page.getByRole("form", { name: "Test run" });
+  await run.getByLabel("ID", { exact: true }).fill("tp_91f2c7");
+  await run.getByLabel("Reason").selectOption("incident");
+  await run.getByRole("button", { name: "Run draft" }).click();
+  await expect(page.getByRole("note").filter({ hasText: "held in the test run on" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("group", { name: "Seen in the sample's lookup" })).toHaveCount(0);
 });
 
 test("a masked value, an empty one and a long one are never offered; a number is, and a column's case doesn't matter", () => {
@@ -329,6 +380,33 @@ test("a masked value, an empty one and a long one are never offered; a number is
   expect(seenValues(undefined, "cards", "status")).toEqual([]);
   const many = { locations: [rows("cards", Array.from({ length: 30 }, (_, i) => ({ status: `s${i}` })))] } as unknown as Run;
   expect(seenValues(many, "cards", "status")).toHaveLength(20);
+  // For the buttons: the values most rows held first, and the order first seen between equals.
+  const mixed = { locations: [rows("cards", ["lost", "active", "revoked", "active", "revoked", "revoked", "[masked]"].map((status) => ({ status })))] } as unknown as Run;
+  expect(seenValues(mixed, "cards", "status")).toEqual(["lost", "active", "revoked"]);
+  expect(commonValues(mixed, "cards", "status")).toEqual(["revoked", "active", "lost"]);
+  expect(commonValues(many, "cards", "status")).toHaveLength(20);
+  expect(commonValues(undefined, "cards", "status")).toEqual([]);
+});
+
+test("a field with many values shows the 8 most common as buttons, and the rest behind More (#319)", async ({ page }) => {
+  await openProbe(page, "Card access", "visitor_cards");
+  const run = page.getByRole("form", { name: "Test run" });
+  await run.getByLabel("ID", { exact: true }).fill("VP00090000");
+  await run.getByLabel("Reason").selectOption("incident");
+  await run.getByLabel(/^Reference/).fill("SUP-20931");
+  await run.getByRole("button", { name: "Run draft" }).click();
+  const seen = block(page, FIRST).getByRole("group", { name: "Seen in the test run" });
+  const values = seen.locator("button[aria-pressed]");
+  // Ten statuses on thirteen cards: revoked on three and active on two lead, then the order they came in.
+  await expect(values).toHaveText(["revoked", "active", "lost", "expired", "pending", "suspended", "stolen", "damaged"], { timeout: 15_000 });
+  const more = seen.getByRole("button", { name: "More…" });
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await more.click();
+  await expect(values).toHaveText(["revoked", "active", "lost", "expired", "pending", "suspended", "stolen", "damaged", "returned", "printing"]);
+  await expect(seen.getByRole("button", { name: "Fewer" })).toHaveAttribute("aria-expanded", "true");
+  await expectNoOverflow(page, "many values seen");
+  await values.filter({ hasText: "revoked" }).click();
+  await expect(block(page, "At most 1 card is revoked").locator("code")).toHaveText("count(cards where status == 'revoked') <= 1");
 });
 
 for (const theme of ["light", "dark"] as const) {
@@ -342,6 +420,25 @@ for (const theme of ["light", "dark"] as const) {
       await expectNoOverflow(page, `blocks at ${width}`);
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
       if (process.env["SHOTS"]) await page.screenshot({ path: `${process.env["SHOTS"]}/blocks-${theme}-${width}.png`, fullPage: true });
+    });
+  }
+}
+
+for (const theme of ["light", "dark"] as const) {
+  for (const width of [1440, 390]) {
+    test(`values seen beside a field, ${theme} at ${width}: no sideways scroll, axe clean (#319)`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width, height: 900 });
+      await openProbe(page, "Card access", "visitor_cards");
+      const run = page.getByRole("form", { name: "Test run" });
+      await run.getByLabel("ID", { exact: true }).fill("C204518");
+      await run.getByLabel("Reason").selectOption("incident");
+      await run.getByLabel(/^Reference/).fill("SUP-20931");
+      await run.getByRole("button", { name: "Run draft" }).click();
+      await expect(block(page, FIRST).getByRole("group", { name: "Seen in the test run" }).getByRole("button")).toHaveText(["active", "revoked"], { timeout: 15_000 });
+      await expectNoOverflow(page, `values seen at ${width}`);
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      if (process.env["SHOTS"]) await page.screenshot({ path: `${process.env["SHOTS"]}/seen-${theme}-${width}.png`, fullPage: true });
     });
   }
 }

@@ -15,6 +15,7 @@ import {
   inactiveVisitorRun,
   notConfiguredCardRun,
   plantedCardRun,
+  manyStatusesRun,
   skippedCardRun,
   stoppedCardRun,
   runningCardRun,
@@ -37,6 +38,7 @@ export {
   cardAccessProbes,
   runningCardRun,
   plantedCardRun,
+  manyStatusesRun,
   inactiveVisitorRun,
   notConfiguredCardRun,
   ambiguousEmailRun,
@@ -76,6 +78,7 @@ const cardRuns = ["visitor_profile_id:VP00012931", "card_id:C204518", "email:a.r
   return [
     card("runningCardRun", runningCardRun("run_c", identifier, value)),
     card("plantedCardRun", plantedCardRun("run_d", identifier, value)),
+    card("manyStatusesRun", manyStatusesRun("run_many", identifier, value)),
     card("inactiveVisitorRun", inactiveVisitorRun("run_e", identifier, value)),
     card("notConfiguredCardRun", notConfiguredCardRun("run_q", identifier, value)),
     card("unknownVisitorRun", unknownVisitorRun("run_g", identifier, value)),

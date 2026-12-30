@@ -8,6 +8,7 @@ import { useEntities, useEntity, useEntityYaml } from "../api/useEntities";
 import { fetchProbeYaml } from "../api/client";
 import { useApplicationProbes } from "../api/useProbes";
 import { useRun } from "../api/useRun";
+import { lastLookup } from "../blocks/lastLookup";
 import { useSaveChecks } from "../api/useSaveChecks";
 import { Blocks } from "../components/Blocks";
 import { ByExample } from "../components/ByExample";
@@ -145,6 +146,8 @@ export function ProbeEditorPage({ item }: { item: NavItem }) {
   // The draft's last test run, for its entity in this application: its rows offer values to blocks (#301).
   const [tested, setTested] = useState<{ scope: string; id: string }>();
   const sample = useRun(tested !== undefined && tested.scope === `${name ?? ""}/${entityName ?? ""}` ? tested.id : undefined);
+  // Until the draft has a test run, the entity graph's last lookup of the sample stands in (#319).
+  const lookedUp = useRun(sample.data === undefined && tested === undefined ? lastLookup(name, entityName, environment?.name) : undefined);
 
   const checks = useSaveChecks(name ?? "", probeYaml ?? "", entityChanged ? entityText : undefined, environment?.name);
   // A new draft is enabled where all its entity's connectors are bound: once its first checks say
@@ -347,7 +350,7 @@ export function ProbeEditorPage({ item }: { item: NavItem }) {
           {/* The same YAML as blocks: every change there is a change to this text (#300). */}
           {tab === "blocks" && (
             <div className="blocks-panel">
-              <Blocks application={name ?? ""} entity={entity.data} yaml={probeYaml} onChange={setProbeYaml} sample={sample.data} />
+              <Blocks application={name ?? ""} entity={entity.data} yaml={probeYaml} onChange={setProbeYaml} sample={sample.data ?? lookedUp.data} seenIn={sample.data === undefined && lookedUp.data !== undefined ? "sample's lookup" : "test run"} />
             </div>
           )}
           {/* Checks proposed from healthy records (#307). Kept mounted, so the examples read stay while a person looks at the blocks. */}

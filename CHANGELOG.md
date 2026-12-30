@@ -58,6 +58,10 @@ scripts.
 - **A block's value field offers the values a test run returned** (#301). After Run draft, the
   field for "status is …" offers the statuses that subject's rows held, from the run's masked
   rows. Typing another value stays possible, and a masked value is never offered.
+- **A value seen is chosen by one press, and is offered before any test run** (#319). The values
+  a field held are shown beside it as buttons: the 8 most common, and the rest behind More. A probe with no test run yet offers what the entity
+  graph's last lookup of the sample read, for the same entity and environment; nothing new is
+  looked up, and the lookup is kept only until the page is reloaded.
 - **A rule's tree and its sentence, from the backend** (#298), for blocks in 0.4. Two read-only
   API routes: `POST /api/applications/{application}/rules/parse` reads rules' text as trees and
   sentences ("At most 1 card is active"), and `…/rules/format` writes a tree back as the rule's

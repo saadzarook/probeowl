@@ -158,8 +158,15 @@ export async function entityProbeAndValidate(page: Page, count: Counter, connect
     await expect(block.getByLabel("Field of the rows")).toBeVisible({ timeout: 60_000 });
     await count.select(block.getByLabel("Field of the rows"), "status");
     await expect(rule).toHaveText("count(cards where status == '') >= 1", { timeout: 60_000 });
-    await count.fill(block.getByLabel("Value of the rows"), "active");
-    await count.press("Enter");
+    // From 0.4 the value is one the entity graph's lookup of the sample read, chosen by a press
+    // (#319): no test run has been made yet. Where it is not offered, it is typed.
+    const seen = block.getByRole("group", { name: "Seen in the sample's lookup" }).getByRole("button", { name: "active", exact: true });
+    if (await seen.waitFor({ timeout: 5_000 }).then(() => true, () => false)) {
+      await count.click(seen);
+    } else {
+      await count.fill(block.getByLabel("Value of the rows"), "active");
+      await count.press("Enter");
+    }
     await expect(rule).toHaveText("count(cards where status == 'active') >= 1", { timeout: 60_000 });
     await count.select(block.getByLabel("How many", { exact: true }), { label: "At most" });
     await expect(rule).toHaveText("count(cards where status == 'active') <= 1", { timeout: 60_000 });
