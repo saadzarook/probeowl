@@ -5,6 +5,14 @@ completed when the provider captured the payment, sent its webhook, and the ledg
 balanced double entry. The data lives in three systems: the wallet database (SQL Server), the
 payment provider's API, and the ledger (Oracle).
 
+!!! tip "Without typing it"
+    In the web app the same probe can be built with almost nothing typed. **New entity** builds the
+    entity from the imported tables, with a sample chosen by **Pick a recent one**. The probe
+    editor opens on **Blocks**, where each check is a sentence of choices, and **By example**
+    proposes checks from records you know are healthy. See [Probe editor](web-app/probes.md).
+    This page writes the YAML those screens write, so you can read it, review it in git, and
+    write what a block doesn't cover.
+
 ## 1. The entity: what a top-up is
 
 An entity names the subject's **root key** and the **identifiers** that can find it:

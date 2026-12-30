@@ -259,6 +259,7 @@ test("a step's condition is a block worded Only when, and a step written without
 
 test("YAML that can't be read shows no blocks, and says where to correct it", async ({ page }) => {
   await openProbe(page, "Card access", "visitor_cards");
+  await page.getByRole("tab", { name: "YAML", exact: true }).click();
   await page.getByLabel("Probe YAML").fill("probe: [");
   await page.getByRole("tab", { name: "Blocks" }).click();
   await expect(page.getByText("The YAML can't be read as a probe's expectations yet.")).toBeVisible();
@@ -344,3 +345,33 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+test("the editor opens on Blocks, for a probe opened and for a new draft; the YAML is one tab away (#316)", async ({ page }) => {
+  await openProbe(page, "Card access", "visitor_cards");
+  await expect(page.getByRole("tab", { name: "Blocks" })).toHaveAttribute("aria-selected", "true");
+  await expect(block(page, FIRST)).toBeVisible();
+  // Blocks is the first tab, and the YAML keeps the same text.
+  await expect(page.getByRole("tablist", { name: "Editor" }).getByRole("tab")).toHaveText(["Blocks", "YAML", "By example", "Entity YAML", "Key graph"]);
+  await page.getByRole("tab", { name: "YAML", exact: true }).click();
+  await expect(page.getByLabel("Probe YAML")).toContainText("count(cards where status == 'active') <= 1");
+
+  await page.goto("/probes?new=validate&entity=visitor");
+  const form = page.getByRole("form", { name: "New probe" });
+  await form.getByLabel("Probe id").fill("visitor_first");
+  await form.getByLabel("Title").fill("First");
+  await form.getByRole("button", { name: "Start the draft" }).click();
+  await expect(page.getByRole("tab", { name: "Blocks" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".block-card")).toHaveCount(1);
+});
+
+test("a probe whose YAML can't be read opens on the YAML, where the fault is, and stays there once mended (#316)", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("mock-broken-probe", "1"));
+  // The file has no name the editor can read, so it is opened without waiting for its heading.
+  await page.goto("/probes");
+  await page.getByLabel("Open probe").selectOption("topup_completed");
+  await expect(page.getByRole("tab", { name: "YAML", exact: true })).toHaveAttribute("aria-selected", "true");
+  const yaml = page.getByLabel("Probe YAML");
+  await yaml.fill("probe: topup_completed\nkind: validate\nentity: topup\nsteps:\n  - expect:\n      - count(record) >= 1\n");
+  await expect(page.getByRole("heading", { name: "topup_completed" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "YAML", exact: true })).toHaveAttribute("aria-selected", "true");
+});

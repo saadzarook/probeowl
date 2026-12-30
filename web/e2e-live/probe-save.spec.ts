@@ -19,6 +19,7 @@ test("a new probe in UAT: the diff, then confirm; confirming again from that pre
   await form.getByLabel("Title").fill("A live save");
   await form.getByRole("button", { name: "Start the draft" }).click();
 
+  await page.getByRole("tab", { name: "YAML", exact: true }).click();
   const yaml = page.getByLabel("Probe YAML");
   const save = page.getByRole("button", { name: "Save", exact: true });
   await expect(save).toBeEnabled({ timeout: 60_000 });
@@ -58,6 +59,7 @@ test("an existing probe opens its real file: an edit changes only that line and 
   await page.getByLabel("Environment").first().selectOption("uat");
   await page.getByLabel("Open probe").selectOption("topup_completed");
 
+  await page.getByRole("tab", { name: "YAML", exact: true }).click();
   const yaml = page.getByLabel("Probe YAML");
   await expect(yaml).toContainText("Did a top-up complete everywhere?");
   await expect(page.getByText("Nothing to save")).toBeVisible();

@@ -190,6 +190,7 @@ test("at 390 px the YAML editor says it's for a wider screen, scrolls inside its
   await form.getByLabel("Probe id").fill("topup_narrow");
   await form.getByLabel("Title").fill("Narrow");
   await form.getByRole("button", { name: "Start the draft" }).click();
+  await page.getByRole("tab", { name: "YAML", exact: true }).click();
   await expect(page.getByRole("note").filter({ hasText: "Editing is designed for a wider screen" })).toBeVisible();
   const yaml = page.getByLabel("Probe YAML");
   await yaml.getByText("- expect: count(record) >= 1").click();

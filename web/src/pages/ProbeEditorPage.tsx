@@ -24,8 +24,8 @@ import { useSelection } from "../selection";
 
 type Tab = "yaml" | "blocks" | "example" | "entity" | "graph";
 const TABS: { id: Tab; label: string }[] = [
-  { id: "yaml", label: "YAML" },
   { id: "blocks", label: "Blocks" },
+  { id: "yaml", label: "YAML" },
   { id: "example", label: "By example" },
   { id: "entity", label: "Entity YAML" },
   { id: "graph", label: "Key graph" },
@@ -112,7 +112,9 @@ export function ProbeEditorPage({ item }: { item: NavItem }) {
   const probeYaml = draft !== undefined && draft.scope === name ? draft.yaml : undefined;
   const setProbeYaml = (yaml: string) => setDraft({ scope: name, yaml });
   const [entityEdit, setEntityEdit] = useState<{ entity: string; text: string }>();
-  const [tab, setTab] = useState<Tab>("yaml");
+  // Blocks first (#316): a check is read and built as a sentence, with the YAML one tab away.
+  // undefined: no tab chosen yet, so it is Blocks.
+  const [chosenTab, setTab] = useState<Tab>();
   const [saving, setSaving] = useState(false);
   // The file the draft came from, which is what saving replaces. New drafts have none.
   const [opened, setOpened] = useState<{ application: string; name: string; text: string }>();
@@ -121,6 +123,10 @@ export function ProbeEditorPage({ item }: { item: NavItem }) {
   // The draft's settings, read from its YAML. While the YAML can't be read, the settings stay as
   // they last were, read-only, so a slip in the editor never looks like a lost probe (#213).
   const readable = probeYaml === undefined ? undefined : readFields(probeYaml);
+  // A probe whose YAML can't be read opens on the YAML, where the fault is, and stays there: mending
+  // it mid-line must not move the person to another tab.
+  if (chosenTab === undefined && probeYaml !== undefined && readable === undefined) setTab("yaml");
+  const tab: Tab = chosenTab ?? "blocks";
   const [lastReadable, setLastReadable] = useState<{ scope: string; text: string }>();
   const keptHere = lastReadable !== undefined && lastReadable.scope === name ? lastReadable : undefined;
   if (probeYaml !== undefined && readable !== undefined && keptHere?.text !== probeYaml) {

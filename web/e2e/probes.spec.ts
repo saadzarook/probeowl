@@ -11,6 +11,8 @@ async function openProbe(page: Page) {
   await expect(page.getByText("Pick a probe or start a new one")).toBeVisible();
   await page.getByLabel("Open probe").selectOption("topup_completed");
   await expect(page.getByRole("heading", { name: "topup_completed" })).toBeVisible();
+  // The editor opens on Blocks (#316); these tests are about the YAML, one tab away.
+  await page.getByRole("tab", { name: "YAML", exact: true }).click();
 }
 
 test("the editor suggests the entity's locations as an expectation is typed", async ({ page }) => {
@@ -240,7 +242,18 @@ test("a new probe is named before its draft starts: never new_probe, never an ex
   await page.getByRole("button", { name: "New probe" }).click();
   const form = page.getByRole("form", { name: "New probe" });
   const start = form.getByRole("button", { name: "Start the draft" });
-  await expect(start).toBeDisabled();
+  // Suggested from the entity and the kind (#316): a free id and a title, ready to start with.
+  await expect(form.getByLabel("Probe id")).toHaveValue("topup_inspect");
+  await expect(form.getByLabel("Title")).toHaveValue("Top-up overview");
+  await expect(start).toBeEnabled();
+  // They follow the kind until a person types their own.
+  await form.getByLabel("Kind").selectOption("validate");
+  await expect(form.getByLabel("Probe id")).toHaveValue("topup_validate");
+  await expect(form.getByLabel("Title")).toHaveValue("Top-up checks");
+  await form.getByLabel("Title").fill("");
+  await expect(start).toBeDisabled(); // a title is still needed
+  await form.getByLabel("Kind").selectOption("inspect");
+  await expect(form.getByLabel("Title")).toHaveValue("");
   await form.getByLabel("Probe id").fill("Topup Check");
   await expect(form.getByRole("alert")).toContainText("use a-z, 0-9 and _");
   await form.getByLabel("Probe id").fill("topup_completed");
@@ -248,6 +261,7 @@ test("a new probe is named before its draft starts: never new_probe, never an ex
   await expect(start).toBeDisabled();
   await form.getByLabel("Probe id").fill("topup_ledger_posted");
   await expect(start).toBeDisabled(); // a title too
+  await form.getByLabel("Kind").selectOption("validate");
   await form.getByLabel("Title").fill("Top-up posted to the ledger");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await start.click();
@@ -435,6 +449,7 @@ test("Enter after a list item keeps its indent, so the next item is a sibling (#
   await form.getByLabel("Probe id").fill("topup_indent");
   await form.getByLabel("Title").fill("Indent");
   await form.getByRole("button", { name: "Start the draft" }).click();
+  await page.getByRole("tab", { name: "YAML", exact: true }).click();
   const yaml = page.getByLabel("Probe YAML");
   await expect(yaml).toContainText("  - expect: count(record) >= 1");
   await yaml.getByText("- expect: count(record) >= 1").click();
