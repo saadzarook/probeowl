@@ -244,12 +244,12 @@ test("a new probe is named before its draft starts: never new_probe, never an ex
   const start = form.getByRole("button", { name: "Start the draft" });
   // Suggested from the entity and the kind (#316): a free id and a title, ready to start with.
   await expect(form.getByLabel("Probe id")).toHaveValue("topup_inspect");
-  await expect(form.getByLabel("Title")).toHaveValue("Inspect Top-up");
+  await expect(form.getByLabel("Title")).toHaveValue("Top-up overview");
   await expect(start).toBeEnabled();
   // They follow the kind until a person types their own.
   await form.getByLabel("Kind").selectOption("validate");
   await expect(form.getByLabel("Probe id")).toHaveValue("topup_validate");
-  await expect(form.getByLabel("Title")).toHaveValue("Validate Top-up");
+  await expect(form.getByLabel("Title")).toHaveValue("Top-up checks");
   await form.getByLabel("Title").fill("");
   await expect(start).toBeDisabled(); // a title is still needed
   await form.getByLabel("Kind").selectOption("inspect");

@@ -31,10 +31,10 @@ export function suggestedProbeId(entity: string, kind: ProbeKindChoice, taken: s
   }
 }
 
-/** What people read for it until someone writes better: "Validate Top-up". */
+/** What people read for it until someone writes better: "Top-up checks", or "Top-up overview" for Inspect. */
 export function suggestedProbeTitle(entity: Entity | undefined, kind: ProbeKindChoice): string {
   if (entity === undefined) return "";
-  return `${kind === "validate" ? "Validate" : "Inspect"} ${entity.title || entity.entity}`;
+  return `${entity.title || entity.entity} ${kind === "validate" ? "checks" : "overview"}`;
 }
 
 /**
