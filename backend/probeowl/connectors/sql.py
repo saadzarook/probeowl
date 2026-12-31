@@ -188,12 +188,14 @@ class SqlAdapter(ABC):
         sql: str,
         parameters: Mapping[str, object],
         parameter_types: Mapping[str, str] | None = None,
+        max_rows: int = 1,
     ) -> list[PlanStep]:
         """The database's plan for a lookup, without running it; ConnectorError if refused.
 
-        The lookup passes the statement guard first, exactly as a run would send it.
+        The lookup passes the statement guard first, exactly as a run would send it. max_rows:
+        the row cap it is planned with; a capped listing is planned with its own (#310).
         """
-        query = prepare(sql, parameters, self.rules, 1, self._binding.databases_allowed())
+        query = prepare(sql, parameters, self.rules, max_rows, self._binding.databases_allowed())
         try:
             if self._connection is None:
                 self._connection = self._connect()

@@ -470,9 +470,10 @@ class _Noted:
         sql: str,
         parameters: Mapping[str, object],
         parameter_types: Mapping[str, str] | None = None,
+        max_rows: int = 1,
     ) -> list[PlanStep]:
         try:
-            return self._source.explain(sql, parameters, parameter_types)
+            return self._source.explain(sql, parameters, parameter_types, max_rows)
         except MissingGrant as err:
             self._missing.append(err)
             raise

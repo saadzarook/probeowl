@@ -10,6 +10,9 @@ the plan reader itself.
 from collections.abc import Callable, Iterable, Mapping
 from typing import Protocol
 
+import sqlglot
+from sqlglot import exp
+
 from probeowl.checks.rules import Placeholders, Statement, refusal
 from probeowl.checks.sql_shape import shape
 from probeowl.connectors.factory import open_sql
@@ -23,6 +26,9 @@ from probeowl.model.save_check import CheckStatus, SaveCheck
 
 # A table this small may be read whole; past it, a lookup needs an index.
 SMALL_TABLE_ROWS = 1000
+# A scan under a row-cap stop reads no more rows than the cap. Only for a cap this small: the
+# sample picker's 10 and the one extra row. Fixed here, not a setting.
+STOPPED_SCAN_ROWS = 11
 # Plans answer quickly, but Oracle's EXPLAIN PLAN takes longer than a keyed lookup.
 PLAN_LIMITS = SqlLimits(statement_timeout_s=10)
 IDENTIFIER_INDEX = "Identifier index"
@@ -46,8 +52,9 @@ class PlanSource(Protocol):
         sql: str,
         parameters: Mapping[str, object],
         parameter_types: Mapping[str, str] | None = None,
+        max_rows: int = 1,
     ) -> list[PlanStep]:
-        """The plan, without running the lookup."""
+        """The plan, without running the lookup, planned with a row cap of max_rows."""
         ...
 
     def close(self) -> None:
@@ -133,7 +140,14 @@ def _plan_check(
                 f"index use not checked: {statement.connector} has no binding in {environment}",
                 not_run=True,
             )
-        steps = source.explain(statement.sql, Placeholders() if parameters is None else parameters)
+        values = Placeholders() if parameters is None else parameters
+        # A capped listing is planned with the cap it is sent with: its plan is the stop.
+        cap = _capped_listing(statement)
+        steps = (
+            source.explain(statement.sql, values)
+            if cap is None
+            else source.explain(statement.sql, values, None, cap)
+        )
     except ProbeOwlError as err:
         return check(CheckStatus.WARN, f"index use not checked: {err}", not_run=True)
     assert statement.rules is not None  # filtered above
@@ -153,6 +167,22 @@ def _verdict(
 ) -> tuple[CheckStatus, str]:
     """What a plan that could be read says about the lookup."""
     scans = [s for s in steps if s.access is Access.SCAN]
+    cap = _capped_listing(statement)
+    # Read in index order under a row-cap stop, the scan ends after the cap's rows, whatever
+    # the table's size. Where the plan states the cap, it is the plan's number that counts.
+    stopped = (
+        cap is not None
+        and bool(scans)
+        and all(
+            s.stops_at_cap and (s.cap_in_plan is None or s.cap_in_plan <= STOPPED_SCAN_ROWS)
+            for s in scans
+        )
+    )
+    if stopped:
+        return (
+            CheckStatus.PASS,
+            f"{scans[0].describe()}: read in order and stopped after {cap} rows",
+        )
     large = [s for s in scans if not _small(s, aliases, statement.connector, catalog)]
     if large:
         return CheckStatus.FAIL, _scan_message(statement, large[0], aliases)
@@ -167,6 +197,40 @@ def _verdict(
     # A plan with no scan and no index step named, such as a lookup the database answers from
     # a constant: say what was checked, not "reads no table", which a person reads as a fault.
     return CheckStatus.PASS, "; ".join(used) if used else "the plan reads no table in full"
+
+
+def _capped_listing(statement: Statement) -> int | None:
+    """The rows a plain capped listing reads, or None when the statement is not one (#310).
+
+    One table read with no filter, join, grouping or subquery, in an order, and at most
+    STOPPED_SCAN_ROWS rows of it. A filter under a stop could read the whole table looking for
+    its rows, so any WHERE rules it out. The count is what a lookup sends: one more than it
+    returns, to tell if there are more.
+    """
+    assert statement.rules is not None  # only SQL statements have plans
+    cap = statement.max_rows + 1
+    if cap > STOPPED_SCAN_ROWS:
+        return None
+    try:
+        tree = sqlglot.parse_one(statement.sql, read=statement.rules.sqlglot_dialect)
+    except sqlglot.errors.SqlglotError:
+        return None  # the classifier reports it; here it is just not a listing
+    if not isinstance(tree, exp.Select) or not tree.args.get("order"):
+        return None
+    if any(tree.args.get(part) for part in _NOT_A_LISTING):
+        return None
+    source = tree.args.get("from") or tree.args.get("from_")
+    if source is None or not isinstance(source.this, exp.Table) or source.this.args.get("joins"):
+        return None
+    if len(list(tree.find_all(exp.Table))) != 1 or len(list(tree.find_all(exp.Select))) != 1:
+        return None
+    if any(True for _ in tree.find_all(exp.AggFunc, exp.Window)):
+        return None
+    return cap
+
+
+# What makes a SELECT more than a listing: each needs rows the stop would not have read.
+_NOT_A_LISTING = ("where", "joins", "group", "having", "distinct", "limit", "with", "with_")
 
 
 def _rows(count: int | None) -> str:

@@ -38,6 +38,13 @@ scripts.
   Production only with a reason and a reference, and each listing is a `sample_listed` audit
   event. It is not offered when the ID is PII. New route:
   `POST /api/applications/{application}/entities/{entity}/recent-subjects`.
+- **The plan check accepts an index read in order under a row cap of at most 11** (#310). A
+  listing of one table with no filter, in an order, is planned with its own cap; when the plan
+  is that table's index read in order straight into the stop (SQL Server's Top, Oracle's COUNT
+  STOPKEY, SQLite's LIMIT), it passes whatever the table's size, since the stop ends the read.
+  On SQL Server and Oracle the cap is read from the plan itself. A sort, a filter, a second
+  table or a larger cap is refused as before. So Pick a recent one now lists a table with no
+  time column on every database.
 - **Probe by example** (#307). The probe editor's By example tab reads 2 or 3 records you know are
   healthy, each by a test run with every guard, and proposes the checks that hold for them: the
   same value in two systems, how many records there are, and a status that takes one of a few

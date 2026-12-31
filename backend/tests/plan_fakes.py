@@ -23,6 +23,7 @@ class Plans:
         self.unbound = unbound
         self.asked: list[tuple[str, str, str]] = []
         self.opened: list[tuple[str, str]] = []
+        self.caps: list[int] = []  # the row cap each plan was asked for with
         self.closed = 0
 
     def __call__(self, connector: SqlConnector, environment: str) -> PlanSource | None:
@@ -37,7 +38,9 @@ class Plans:
                 sql: str,
                 parameters: Mapping[str, object],
                 parameter_types: Mapping[str, str] | None = None,
+                max_rows: int = 1,
             ) -> list[PlanStep]:
+                plans.caps.append(max_rows)
                 plans.asked.append((connector.connector, environment, sql))
                 return plans.planner(sql)
 

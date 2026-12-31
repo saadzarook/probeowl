@@ -4,7 +4,8 @@
 import logging
 import re
 import uuid
-from collections.abc import Generator, Mapping
+from collections.abc import Generator, Mapping, Sequence
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
@@ -48,7 +49,7 @@ _CONNECTION = (
     "ORA-12545",
 )
 _PLAN_ROWS = (
-    "SELECT operation, options, object_name FROM plan_table "
+    "SELECT operation, options, object_name, filter_predicates FROM plan_table "
     "WHERE statement_id = :statement ORDER BY id"
 )
 # Thin mode reads a TIMESTAMP WITH TIME ZONE as its clock time with no offset, and refuses a named
@@ -198,7 +199,7 @@ class OracleAdapter(SqlAdapter):
         finally:
             self._connection.rollback()
             cursor.close()
-        return [plan_table_step(*row) for row in rows]
+        return plan_table_steps(rows)
 
     def _read_schema(self) -> tuple[list[TableSchema], str | None]:
         # The binding's schema, else the login's own.
@@ -264,6 +265,43 @@ class OracleAdapter(SqlAdapter):
         if any(code in message for code in _CONNECTION):
             return Failure.CONNECTION
         return Failure.REFUSED if "ORA-" in message else Failure.UNKNOWN
+
+
+# What may stand between a stop key and the index it stops: neither reads past the stop.
+_UNDER_A_STOP = {("SELECT STATEMENT", None), ("VIEW", None), ("TABLE ACCESS", "BY INDEX ROWID")}
+_IN_ORDER = ("FULL SCAN", "FULL SCAN DESCENDING")  # never FAST FULL SCAN, which has no order
+_STOP_AT = re.compile(r"^ROWNUM<=(\d+)$")
+
+
+def plan_table_steps(
+    rows: Sequence[tuple[str, str | None, str | None, str | None]],
+) -> list[PlanStep]:
+    """PLAN_TABLE's rows as plan steps: operation, options, object name and filter of each."""
+    steps = [plan_table_step(operation, options, name) for operation, options, name, _ in rows]
+    cap = _ordered_stop(rows)
+    if cap is None:
+        return steps
+    return [
+        replace(step, stops_at_cap=True, cap_in_plan=cap) if step.access is Access.SCAN else step
+        for step in steps
+    ]
+
+
+def _ordered_stop(rows: Sequence[tuple[str, str | None, str | None, str | None]]) -> int | None:
+    """The stop key's row count, when the plan is one index read in order under COUNT STOPKEY.
+
+    Then the scan ends after that many rows (#310). None for any other plan: a SORT, a full
+    table read, a fast full scan, a second table, or a stop key that is not ROWNUM<=n.
+    """
+    scans = [row for row in rows if row[0] == "INDEX" and row[1] in _IN_ORDER]
+    stops = [row for row in rows if (row[0], row[1]) == ("COUNT", "STOPKEY")]
+    others = [
+        row for row in rows if row not in scans + stops and (row[0], row[1]) not in _UNDER_A_STOP
+    ]
+    if len(scans) != 1 or len(stops) != 1 or others:
+        return None
+    found = _STOP_AT.match((stops[0][3] or "").replace(" ", ""))
+    return int(found.group(1)) if found else None
 
 
 def plan_table_step(operation: str, options: str | None, name: str | None) -> PlanStep:

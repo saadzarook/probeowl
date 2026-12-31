@@ -32,7 +32,7 @@ from probeowl.model.connector_status import PlanAccess
 from probeowl.model.run import Outcome
 from probeowl.model.save_check import CheckStatus
 from tests import native_safety as safety
-from tests.listing_checks import CAP, list_newest
+from tests.listing_checks import CAP, list_newest, listing_sql, plan_verdict
 from tests.store_databases import check_test_database, store_database_url
 
 pytestmark = pytest.mark.database
@@ -583,10 +583,14 @@ def test_mariadb_the_example_healthy_sample_runs_on_the_seeds_index(database: Da
 def test_mariadb_the_sample_pickers_listing_is_capped_and_never_counted(database: Database) -> None:
     adapter = database.adapter()
     keys, plan = list_newest(adapter, database.table, "card_id")
-    adapter.close()
     # MariaDB plans the capped statement: a scan of the primary key, estimated at the cap's rows,
-    # which the plan check passes as small whatever the table's size.
+    # which the plan check passes as small whatever the table's size. Unchanged by #310: its
+    # reader marks no ordered stop, and needs none.
     [scan] = plan
     assert (scan.access, scan.index) == (Access.SCAN, "PRIMARY")
     assert scan.table_rows is not None and scan.table_rows <= CAP + 1
+    assert (scan.stops_at_cap, scan.cap_in_plan) == (False, None)
     assert keys[0] == "C900029"
+    status, message, _ = plan_verdict(adapter, listing_sql(database.table, "card_id"))
+    assert status is CheckStatus.WARN and "fine while" in message
+    adapter.close()
