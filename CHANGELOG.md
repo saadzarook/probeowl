@@ -95,8 +95,8 @@ See docs/implementation-plan.md, Releases. -->
 - **The demo's records are recent** (#315). At each start `owl demo` writes a fresh copy of its
   bundled data into its own folder, with every date moved by the same amount so the newest
   record is minutes old, and its connector reads only that copy, read-only. Pick a recent one
-  now lists the demo's top-ups. The bundled file is checked against its checksum first and
-  never changes.
+  now lists the demo's top-ups, and its visitors by their key (#310). The bundled file is
+  checked against its checksum first and never changes.
 - **A run is never left running by a fault outside its lookups** (#320). A fault while closing a
   connection or storing the result was dropped without a word, and the run stayed "running". It
   is now stored as Not checked, "stopped by an unexpected error" with the exception's type, and
