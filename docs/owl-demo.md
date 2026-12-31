@@ -56,8 +56,12 @@ can be carried in a wheel.
 **Decided: A, a demo-only SQLite connector.** B fails the moment a person changes a check, which
 is what 0.4 invites them to do. Its rules:
 
-- **It opens only the bundled demo file, read-only** (`mode=ro`), and never another path. The
-  path is not a setting: the connector has no host, database or file field to give it one.
+- **It opens only the demo's own copy of the bundled data, read-only** (`mode=ro`), at a fixed
+  path, and never another file (#315). Only `owl demo`'s own setup writes, and only that one
+  file: at each start it makes a fresh copy of the bundled demo data in the demo's own folder,
+  from the bundled file after checking its checksum, with every date moved by the same amount so
+  that the newest record is minutes old. Nothing a person configures can point the connector
+  elsewhere: it has no host, database or file field. The bundled file never changes.
 - **The same guards, masking and audit** as every connector, as the next section lists.
 - **Never offered in Add connection, and never accepted in a person's config.** It is not a
   `type` in the connector schema, so a connector file that names it is refused like any unknown
@@ -169,8 +173,9 @@ baseline is recorded: not possible on 0.3.0 or 0.3.1.
 
 Taken by the maintainer on 23 Dec 2026, and recorded in [decisions.md](decisions.md):
 
-1. **The data is a demo-only SQLite connector.** It opens only the bundled demo file, read-only,
-   never another path; the same guards, masking and audit; never offered in Add connection or
+1. **The data is a demo-only SQLite connector.** It opens only the demo's own copy of the
+   bundled data, read-only, at a fixed path (as decided again on 31 Dec 2026, #315: before, the
+   bundled file itself); the same guards, masking and audit; never offered in Add connection or
    accepted in a person's config.
 2. **UAT and Production,** the Production one labelled "Production (demo)", with the reason,
    reference and banner as usual.

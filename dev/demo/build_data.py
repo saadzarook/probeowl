@@ -18,6 +18,7 @@ column with decimal places is kept as text with exactly those places ('500.00'),
 a real system's amount does and compares exactly; one with none is an integer.
 """
 
+import hashlib
 import logging
 import re
 import sqlite3
@@ -32,6 +33,7 @@ from sqlglot import exp
 REPO = Path(__file__).resolve().parents[2]
 SEED = REPO / "dev" / "seed"
 OUT = REPO / "backend" / "probeowl" / "demo" / "demo.db"
+# The moment its times count from. owl demo moves them to now from the same moment (#315).
 ANCHOR = datetime(2026, 12, 1, 12, 0, 0, tzinfo=UTC)
 STAYS_AHEAD = timedelta(days=3653)  # ten years
 
@@ -157,3 +159,5 @@ if __name__ == "__main__":
     target = Path(sys.argv[1]) if len(sys.argv) > 1 else OUT
     build(target)
     print(f"Built the demo's data in {target}", file=sys.stderr)
+    # owl demo copies the file only when it has this checksum (probeowl/demo/data.py).
+    print(f'BUNDLED_SHA256 = "{hashlib.sha256(target.read_bytes()).hexdigest()}"', file=sys.stderr)

@@ -20,6 +20,7 @@ import typer
 import uvicorn
 
 from probeowl import demo
+from probeowl.demo.data import fresh_copy
 from probeowl.errors import ConfigError
 from probeowl.store import migrate
 from probeowl.store.engine import create_store_engine
@@ -72,6 +73,8 @@ def ready(reset: bool) -> DemoHome:
             shutil.copytree(bundled, home.config)
         else:
             home.config.mkdir(parents=True)
+    # A fresh copy of the bundled data at each start, its newest record minutes old (#315).
+    fresh_copy()
     engine = create_store_engine(home.store_url)
     try:
         # Its own store is the demo's to upgrade: no one else's runs are in it.

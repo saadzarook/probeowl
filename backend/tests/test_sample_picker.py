@@ -4,7 +4,9 @@
 Each refusal is held before anything is sent, and what comes back is the root key alone.
 """
 
+import sqlite3
 from collections.abc import Mapping
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -18,6 +20,7 @@ from probeowl import runs as runs_module
 from probeowl import samples
 from probeowl.api.app import create_app
 from probeowl.checks.sql_shape import TimeBound, shape, time_bound
+from probeowl.connectors.demo import demo_data_file
 from probeowl.connectors.listing import recent_keys, root_table
 from probeowl.connectors.plan import Access, PlanStep
 from probeowl.errors import ConnectorError, RequestError
@@ -461,21 +464,26 @@ def test_the_example_entities_have_a_root_table() -> None:
     assert (root.table, root.key_column) == ("visitor_profile", "id")
 
 
-# --- On a real database: the demo's bundled file --------------------------------------------
+# --- On a real database: owl demo's copy of its data --------------------------------------------
 
 
 def test_on_the_demo_it_reads_real_rows_through_the_real_guards(
     demo_api: TestClient,  # noqa: F811
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # The bundled top-ups have fixed dates: a window wide enough to find them.
-    monkeypatch.setattr(samples, "WINDOW_DAYS", 36_500)
+    # owl demo's copy dates its rows from the moment it starts (#315), so the picker's own
+    # 7 days find them: every top-up, the newest first.
     url = "/api/applications/demo_wallet/entities/topup/recent-subjects"
     response = demo_api.post(url, json=UAT)
     assert response.status_code == 200, response.text
     found = response.json()
-    assert 0 < len(found["subjects"]) <= 10
+    assert found["window"] == "7d"
+    assert len(found["subjects"]) == 6
     assert all(subject.startswith("tp_") for subject in found["subjects"])
+    with closing(sqlite3.connect(f"file:{demo_data_file().as_posix()}?mode=ro", uri=True)) as copy:
+        newest_first = [
+            i for (i,) in copy.execute("SELECT id FROM topups ORDER BY created_at DESC")
+        ]
+    assert found["subjects"] == newest_first
     evidence = found["evidence"]
     assert evidence["query"] == (
         "SELECT id AS topup_id FROM topups WHERE created_at >= :since "
