@@ -243,8 +243,12 @@ export interface paths {
          *
          *     A masked field makes no proposal of any kind and is never read: it is listed by name under
          *     not_proposed, as is a field expected to vary and a location not Found in every example.
-         *     404 for an unknown application, entity or run. 422 when a run is of another entity, has not
-         *     finished, or ran in another environment than the first.
+         *
+         *     An example with a lookup that failed (a top-level location whose outcome is Error) was not
+         *     read: it is returned with not_read set, nothing is proposed from it, and held_for,
+         *     holds_for_all and values count the other examples only. 404 for an unknown application,
+         *     entity or run. 422 when a run is of another entity, has not finished, or ran in another
+         *     environment than the first, or when fewer than two examples could be read.
          */
         post: operations["propose_checks"];
         delete?: never;
@@ -1991,6 +1995,24 @@ export interface components {
             duration_ms: number;
         };
         /**
+         * ExampleNotRead
+         * @description Why an example was not read: the lookup that failed, as its run stored it.
+         */
+        ExampleNotRead: {
+            /** Location */
+            location: string;
+            /**
+             * Title
+             * @description That location's title.
+             */
+            title: string;
+            /**
+             * Reason
+             * @description The fixed reason the run stored, never a value it read.
+             */
+            reason: string;
+        };
+        /**
          * ExampleRead
          * @description One example as its run read it.
          */
@@ -2012,6 +2034,8 @@ export interface components {
              * @description Locations the run read.
              */
             locations: number;
+            /** @description Set when a lookup of this example failed: nothing is proposed from it. Null when it was read. */
+            not_read?: components["schemas"]["ExampleNotRead"] | null;
         };
         /**
          * ExpectationEvaluation

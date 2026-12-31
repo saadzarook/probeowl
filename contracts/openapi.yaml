@@ -741,10 +741,19 @@ paths:
         not_proposed, as is a field expected to vary and a location not Found in every
         example.
 
-        404 for an unknown application, entity or run. 422 when a run is of another
-        entity, has not
 
-        finished, or ran in another environment than the first.'
+        An example with a lookup that failed (a top-level location whose outcome is
+        Error) was not
+
+        read: it is returned with not_read set, nothing is proposed from it, and held_for,
+
+        holds_for_all and values count the other examples only. 404 for an unknown
+        application,
+
+        entity or run. 422 when a run is of another entity, has not finished, or ran
+        in another
+
+        environment than the first, or when fewer than two examples could be read.'
       operationId: propose_checks
       parameters:
       - name: application
@@ -5070,6 +5079,30 @@ components:
       title: Evidence
       description: The exact query, parameters, guards and raw result behind an outcome.
         Values are masked.
+    ExampleNotRead:
+      properties:
+        location:
+          type: string
+          maxLength: 64
+          pattern: ^[a-z][a-z0-9_]*$
+          title: Location
+        title:
+          type: string
+          title: Title
+          description: That location's title.
+        reason:
+          type: string
+          title: Reason
+          description: The fixed reason the run stored, never a value it read.
+      additionalProperties: false
+      type: object
+      required:
+      - location
+      - title
+      - reason
+      title: ExampleNotRead
+      description: 'Why an example was not read: the lookup that failed, as its run
+        stored it.'
     ExampleRead:
       properties:
         run:
@@ -5091,6 +5124,12 @@ components:
           minimum: 0.0
           title: Locations
           description: Locations the run read.
+        not_read:
+          anyOf:
+          - $ref: '#/components/schemas/ExampleNotRead'
+          - type: 'null'
+          description: 'Set when a lookup of this example failed: nothing is proposed
+            from it. Null when it was read.'
       additionalProperties: false
       type: object
       required:

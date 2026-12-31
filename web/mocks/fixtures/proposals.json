@@ -4,19 +4,22 @@
       "run": "example-1",
       "subject": "tp_91f2b9",
       "found": 4,
-      "locations": 4
+      "locations": 4,
+      "not_read": null
     },
     {
       "run": "example-2",
       "subject": "tp_aa0001",
       "found": 4,
-      "locations": 4
+      "locations": 4,
+      "not_read": null
     },
     {
       "run": "example-3",
       "subject": "tp_aa0002",
       "found": 4,
-      "locations": 4
+      "locations": 4,
+      "not_read": null
     }
   ],
   "proposals": [

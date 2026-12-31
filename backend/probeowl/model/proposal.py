@@ -40,6 +40,14 @@ class NotProposedReason(StrEnum):
     ONE_RECORD_ONLY = "one_record_only"
 
 
+class ExampleNotRead(ProbeOwlModel):
+    """Why an example was not read: the lookup that failed, as its run stored it."""
+
+    location: Name
+    title: str = Field(description="That location's title.")
+    reason: str = Field(description="The fixed reason the run stored, never a value it read.")
+
+
 class ExampleRead(ProbeOwlModel):
     """One example as its run read it."""
 
@@ -47,6 +55,13 @@ class ExampleRead(ProbeOwlModel):
     subject: str | None = Field(description="As the run has it: [masked] when the key is PII.")
     found: int = Field(ge=0, description="Locations Found.")
     locations: int = Field(ge=0, description="Locations the run read.")
+    not_read: ExampleNotRead | None = Field(
+        default=None,
+        description=(
+            "Set when a lookup of this example failed: nothing is proposed from it. "
+            "Null when it was read."
+        ),
+    )
 
 
 class ProposalValue(ProbeOwlModel):

@@ -160,9 +160,9 @@ test("an example whose lookup failed is named as not read, with where and why, a
   await expect(page.locator(".blocks")).not.toContainText("0 of 4 Found");
   await expect(proposed(page).getByRole("listitem").first()).toContainText("Held for 2 of 2");
   await expect(proposed(page)).not.toContainText("tp_busy");
-  // The failed run was never sent to be proposed from.
+  // Every run is sent: the backend says which was not read, and proposes from the rest (#323).
   expect(asked).toHaveLength(1);
-  expect(asked[0]).toHaveLength(2);
+  expect(asked[0]).toHaveLength(3);
 });
 
 test("with too few examples read, nothing is proposed, and they can be read again", async ({ page }) => {
@@ -175,16 +175,16 @@ test("with too few examples read, nothing is proposed, and they can be read agai
   });
   await readExamples(page, ["tp_91f2b9", "tp_busy"]);
   const unread = page.getByRole("alert", { name: "Examples not read" });
-  await expect(unread).toContainText("tp_busy couldn't be read");
-  await expect(unread).toContainText("No check was proposed: 2 examples must be read, and only 1 was.");
+  await expect(unread).toContainText("No check was proposed: 2 examples must be read, and only 1 was: tp_busy couldn't be read (Top-up record: a lock was not granted in time: another session holds it).");
+  await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
   await expect(proposed(page)).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Examples read" })).toHaveCount(0);
-  expect(proposals).toBe(0);
+  expect(proposals).toBe(1);
   expect(runs).toBe(2);
   await unread.getByRole("button", { name: "Read the examples again" }).click();
   await expect.poll(() => runs).toBe(4);
   await expect(page.getByRole("alert", { name: "Examples not read" })).toContainText("tp_busy couldn't be read");
-  expect(proposals).toBe(0);
+  expect(proposals).toBe(2);
 });
 
 for (const theme of ["light", "dark"] as const) {

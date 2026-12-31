@@ -6,6 +6,7 @@ only, so it starts no run and asks no connector anything.
 """
 
 import json
+from collections.abc import Mapping
 from dataclasses import replace
 from decimal import Decimal
 from typing import Any
@@ -13,7 +14,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from probeowl.errors import RequestError
+from probeowl.errors import ConnectorError, RequestError
 from probeowl.model.catalog import Column, ColumnRole
 from probeowl.model.entity import Entity
 from probeowl.model.run import Run, RunStatus
@@ -92,7 +93,7 @@ def test_three_healthy_top_ups_propose_what_holds_for_all_of_them(
     runs = [run_of(api, value) for value in healthy]
     found = proposed(api, runs)
     assert found["examples"] == [
-        {"run": run, "subject": value, "found": 4, "locations": 4}
+        {"run": run, "subject": value, "found": 4, "locations": 4, "not_read": None}
         for run, value in zip(runs, healthy, strict=True)
     ]
     by_rule = {proposal["rule"]: proposal for proposal in found["proposals"]}
@@ -372,6 +373,81 @@ def test_a_run_of_another_entity_or_one_not_finished_is_refused(
     )
     with pytest.raises(RequestError, match="is skipped: an example is a run that finished"):
         propose(app, app.entities["topup"], [runs[0], unfinished])
+
+
+# --- An example that couldn't be read (#323) --------------------------------------------------
+
+LOCK = "a lock was not granted in time: another session holds it"
+
+
+def unread_run(setup: Setup, api: TestClient, value: str) -> str:
+    """A run of value whose root lookup is refused on a lock, as SQL Server does with no wait."""
+    answer = setup.fakes["wallet_db"].answer
+
+    def locked(lookup: str, p: Mapping[str, object]) -> list[dict[str, Any]]:
+        if "provider_webhooks" not in lookup and value in p.values():
+            raise ConnectorError(LOCK)
+        return answer(lookup, p)
+
+    setup.fakes["wallet_db"].answer = locked
+    try:
+        return run_of(api, value)
+    finally:
+        setup.fakes["wallet_db"].answer = answer
+
+
+def test_an_example_whose_lookup_failed_is_named_and_the_rest_are_proposed_from(
+    setup: Setup, healthy: list[str]
+) -> None:
+    api = setup.client()
+    read = [run_of(api, value) for value in healthy[:2]]
+    unread = unread_run(setup, api, healthy[2])
+    stored = api.get(f"/api/runs/{unread}").json()
+    assert [r["outcome"] for r in stored["locations"]] == ["error", "blocked", "blocked", "blocked"]
+
+    found = proposed(api, [read[0], unread, read[1]])
+
+    # Every example comes back, in the order asked; only the unread one says why.
+    assert [e["run"] for e in found["examples"]] == [read[0], unread, read[1]]
+    assert [e["not_read"] for e in found["examples"]] == [
+        None,
+        {"location": "record", "title": "Top-up record", "reason": LOCK},
+        None,
+    ]
+    # Nothing counts it: what is proposed is what the two-example answer proposes.
+    alone = proposed(api, read)
+    assert found["proposals"] == alone["proposals"]
+    assert found["not_proposed"] == alone["not_proposed"]
+    for proposal in found["proposals"]:
+        assert unread not in proposal["held_for"]
+        assert unread not in [value["run"] for value in proposal["values"]]
+    assert any(proposal["holds_for_all"] for proposal in found["proposals"])
+
+
+def test_fewer_than_two_examples_read_is_refused_and_names_each(
+    setup: Setup, healthy: list[str]
+) -> None:
+    api = setup.client()
+    read = run_of(api, healthy[0])
+    unread = unread_run(setup, api, healthy[1])
+    response = api.post(URL, json={"entity": "topup", "runs": [read, unread]})
+    assert response.status_code == 422
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert response.json()["detail"] == (
+        f"2 examples must be read, and only 1 was: {healthy[1]} couldn't be read "
+        f"(Top-up record: {LOCK})"
+    )
+    assert [e["field"] for e in response.json()["errors"]] == ["examples"]
+
+
+def test_a_missing_record_is_an_answer_not_an_example_unread(
+    setup: Setup, healthy: list[str]
+) -> None:
+    api = setup.client()
+    runs = [run_of(api, healthy[0]), run_of(api, healthy[1]), run_of(api, "tp_000000")]
+    found = proposed(api, runs)
+    assert [e["not_read"] for e in found["examples"]] == [None, None, None]
+    assert found["examples"][2]["found"] == 0
 
 
 # --- The web mocks ----------------------------------------------------------------------------
