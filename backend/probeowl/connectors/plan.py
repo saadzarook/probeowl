@@ -22,6 +22,12 @@ class PlanStep:
     table: str | None  # as the plan names it: a table or an alias, lower case
     index: str | None = None
     table_rows: int | None = None  # the plan's own estimate of the table's size, if it has one
+    # A scan the plan reads in index order straight into a row-cap stop, with nothing between
+    # that needs every row first: the stop ends the read after the cap's rows (#310). Set by
+    # the adapter's plan reader, which sees the whole plan.
+    stops_at_cap: bool = False
+    # The cap as the plan itself states it (SQL Server's Top, Oracle's stop key), where it does.
+    cap_in_plan: int | None = None
 
     def describe(self) -> str:
         """'Index Seek on ix_topups_id' or 'Table Scan of topups'."""

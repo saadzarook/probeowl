@@ -499,12 +499,22 @@ def test_on_the_demo_it_reads_real_rows_through_the_real_guards(
     assert not any("counted" in guard for guard in evidence["guards"])
 
 
-def test_on_the_demo_a_table_read_in_full_lists_nothing(
+def test_on_the_demo_a_table_with_no_time_column_is_listed_by_its_key_under_the_cap(
     demo_api: TestClient,  # noqa: F811
 ) -> None:
-    # The visitors have no time column, and SQLite's plan gives no size for the table: the plan
-    # check cannot show the listing is small, so it is refused.
+    # The visitors have no time column, so the listing has no window: SQLite reads the key's
+    # index in order and the cap stops it, which the plan check now accepts (#310).
     url = "/api/applications/demo_card_access/entities/visitor/recent-subjects"
     response = demo_api.post(url, json=UAT)
-    assert response.status_code == 422
-    assert "would read all of visitor_profile" in response.json()["detail"]
+    assert response.status_code == 200, response.text
+    found = response.json()
+    assert found["window"] is None
+    assert found["subjects"] == sorted(found["subjects"], reverse=True)
+    assert "VP00012931" in found["subjects"]
+    evidence = found["evidence"]
+    assert evidence["query"].endswith("ORDER BY id DESC LIMIT 11")
+    assert " WHERE " not in evidence["query"]
+    assert all(list(row) == ["visitor_profile_id"] for row in evidence["rows"])
+    [index] = [g for g in evidence["guards"] if g.startswith("index use:")]
+    assert "SCAN visitor_profile" in index
+    assert index.endswith("read in order and stopped after 11 rows")

@@ -17,7 +17,8 @@ limits, so the connection holds them itself:
 import math
 import sqlite3
 import time
-from collections.abc import Generator, Iterable, Mapping
+from collections.abc import Generator, Iterable, Mapping, Sequence
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from datetime import time as clock_time
 from decimal import Decimal
@@ -151,7 +152,7 @@ class DemoAdapter(SqlAdapter):
         # EXPLAIN QUERY PLAN reads the plan only: the SELECT is not run.
         cursor = self._execute("EXPLAIN QUERY PLAN " + query.sql, _bound(query))
         try:
-            return [explain_step(str(row[3])) for row in cursor.fetchall()]
+            return explain_steps([str(row[3]) for row in cursor.fetchall()])
         finally:
             cursor.close()
 
@@ -212,6 +213,19 @@ def demo_connector(name: str, environments: Iterable[str]) -> SqlConnector:
         guards=ConnectorGuards(),
         environments=dict.fromkeys(environments, _NO_BINDING),
     )
+
+
+def explain_steps(details: Sequence[str]) -> list[PlanStep]:
+    """EXPLAIN QUERY PLAN's lines as plan steps.
+
+    One line that is a SCAN is a table or an index read in its own order: SQLite says a sort
+    in a line of its own (USE TEMP B-TREE FOR ORDER BY), and any second table in another. So
+    under the statement's LIMIT, which the plan never shows, that scan ends at the cap (#310).
+    """
+    steps = [explain_step(detail) for detail in details]
+    if len(steps) == 1 and steps[0].access is Access.SCAN:
+        return [replace(steps[0], stops_at_cap=True)]
+    return steps
 
 
 def explain_step(detail: str) -> PlanStep:

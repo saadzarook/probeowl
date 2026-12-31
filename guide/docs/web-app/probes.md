@@ -68,6 +68,9 @@ on **By example**, lists up to 10 of the entity's newest IDs. Press one to use i
 - **It goes through every guard a lookup does**: the statement guard, the row cap, the kill
   switches, the circuit breaker and the run limit. Its plan is read first. If the plan shows no
   index, or cannot be read, it lists nothing and says why; type or paste an ID instead.
+- **A table with no time column is listed by its key.** The plan is then the key's index read
+  in order and stopped at the row cap, 11 rows at most whatever the table's size, and ProbeOwl
+  accepts that plan when the database shows exactly it: no sort, no filter and no second table.
 - **It is audited**: one `sample_listed` event per listing, with your name, the environment, the
   reason and reference, and the IDs returned.
 - **It is not offered when the ID is PII**, such as an entity keyed by an email address.
