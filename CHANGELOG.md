@@ -81,6 +81,13 @@ v0.4 phase (c) blocks and probe by example, v0.5 phase (d) New runbook. Template
 Backlog (#223).
 See docs/implementation-plan.md, Releases. -->
 
+### Fixed
+
+- **A run is never left running by a fault outside its lookups** (#320). A fault while closing a
+  connection or storing the result was dropped without a word, and the run stayed "running". It
+  is now stored as Not checked, "stopped by an unexpected error" with the exception's type, and
+  one line is logged with that type: never the exception's own text, which can be a driver's.
+
 ## [0.3.3] - 2026-12-27
 
 Search that finds it. Ctrl+K reads clearly, says what is here before you type, and finds a name

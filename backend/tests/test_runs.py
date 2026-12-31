@@ -1,6 +1,8 @@
 # Author: @SaadZarook
 """Runs through the API: checks before a run, the background run, the store and the audit."""
 
+import json
+import logging
 import threading
 import time
 from collections.abc import Mapping
@@ -12,7 +14,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from probeowl.api.app import create_app
+from probeowl.api.models import StartRun
 from probeowl.model import Run
+from probeowl.model.run import RunStatus
 from probeowl.store.audit import list_events
 from probeowl.store.runs import save_run
 from probeowl.store.tables import LOCAL_WORKSPACE
@@ -280,6 +284,97 @@ def test_a_fault_in_probeowl_leaves_the_run_not_checked_not_running(setup: Setup
     run = finished(client, start(client))
     assert run["status"] == "not_checked"
     assert run["stop_reason"] == "stopped by an unexpected error (RuntimeError)"
+
+
+# What a driver's error can hold, and a log line or a stored run never may (#320).
+DRIVER_TEXT = "Login failed for user 'probe_ro' on tcp:db-prod-7.internal,1433 (tp_91f2b9)"
+
+
+def test_a_fault_closing_a_connector_leaves_the_run_not_checked_never_running(
+    setup: Setup, caplog: pytest.LogCaptureFixture
+) -> None:
+    def broken() -> None:
+        raise RuntimeError(DRIVER_TEXT)
+
+    setup.fakes["ledger_db"].close = broken  # type: ignore[method-assign]
+    client = setup.client()
+    with caplog.at_level(logging.DEBUG, logger="probeowl"):
+        run = finished(client, start(client))
+
+    # Every lookup had finished: what was read is kept, and the run says why it stopped.
+    assert run["status"] == "not_checked"
+    assert run["stop_reason"] == "stopped by an unexpected error (RuntimeError)"
+    assert [r["outcome"] for r in run["locations"]] == ["found"] * 4
+    assert run["finished_at"] is not None
+    [event] = [
+        e for e in client.get("/api/audit").json()["events"] if e["action"] == "run_finished"
+    ]
+    assert event["details"]["status"] == "not_checked"
+    # The type and a fixed message: never the exception's text, and no traceback.
+    lines = [record.getMessage() for record in caplog.records]
+    assert (
+        f"run {run['id']} stopped by an unexpected error outside its lookups (RuntimeError)"
+        in lines
+    )
+    logged = caplog.text + json.dumps(run) + json.dumps(event)
+    for secret in ("Login failed", "probe_ro", "db-prod-7", "1433", "Traceback"):
+        assert secret not in logged
+    assert all(record.exc_info is None for record in caplog.records)
+    # The slot is free again: another run starts and finishes.
+    setup.fakes["ledger_db"].close = lambda: None  # type: ignore[method-assign]
+    assert finished(client, start(client))["status"] != "running"
+
+
+def test_a_fault_storing_the_result_leaves_the_run_not_checked_never_running(
+    setup: Setup, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    service = setup.service()
+    stored = service._finish
+    faults = iter([RuntimeError(DRIVER_TEXT)])
+
+    def once(run: Run) -> None:
+        for fault in faults:
+            raise fault
+        stored(run)
+
+    monkeypatch.setattr(service, "_finish", once)
+    with caplog.at_level(logging.DEBUG, logger="probeowl"):
+        run_id = service.start(StartRun.model_validate(body()))
+        deadline = time.monotonic() + 10
+        while service.get(run_id).status is RunStatus.RUNNING and time.monotonic() < deadline:
+            time.sleep(0.02)
+    run = service.get(run_id)
+    assert run.status is RunStatus.NOT_CHECKED
+    assert run.stop_reason == "stopped by an unexpected error (RuntimeError)"
+    assert len(run.locations) == 4
+    assert "Login failed" not in caplog.text and "db-prod-7" not in caplog.text
+
+
+def test_a_run_that_cannot_be_stored_as_finished_is_kept_and_stored_at_the_next_read(
+    setup: Setup, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    service = setup.service()
+    stored = service._finish
+    faults = iter([RuntimeError(DRIVER_TEXT), ValueError(DRIVER_TEXT)])
+    kept = threading.Event()
+
+    def twice(run: Run) -> None:
+        for fault in faults:
+            if isinstance(fault, ValueError):
+                kept.set()
+            raise fault
+        stored(run)
+
+    monkeypatch.setattr(service, "_finish", twice)
+    with caplog.at_level(logging.DEBUG, logger="probeowl"):
+        run_id = service.start(StartRun.model_validate(body()))
+        assert kept.wait(10)
+        deadline = time.monotonic() + 10
+        while service.get(run_id).status is RunStatus.RUNNING and time.monotonic() < deadline:
+            time.sleep(0.02)
+    assert service.get(run_id).status is RunStatus.NOT_CHECKED
+    assert "could not be stored as finished (ValueError)" in caplog.text
+    assert "Login failed" not in caplog.text
 
 
 def test_connectors_are_closed_when_a_run_ends(setup: Setup) -> None:
