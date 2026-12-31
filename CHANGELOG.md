@@ -8,7 +8,7 @@ scripts.
 
 ## [Unreleased]
 
-## [0.4.0] - 2026-12-31
+## [0.4.0] - 2027-01-01
 
 Build a check without writing one. The probe editor opens on **Blocks**: a check is a sentence
 of choices, such as "At most 1 card is active", and its sentence is the title its result leads
