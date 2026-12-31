@@ -42,7 +42,10 @@ in any Production.
 ## It is clearly a demo
 
 - Every screen says so: "Invented data bundled with ProbeOwl. Nothing here is your system."
-- The data is one file inside ProbeOwl, opened read-only. Every name and email in it is invented.
+- The data is one file inside ProbeOwl. Every name and email in it is invented. At each start
+  `owl demo` writes a fresh copy of it into its own folder, with every date moved by the same
+  amount so that the newest record is minutes old, and reads only that copy, opened read-only.
+  The file inside ProbeOwl never changes.
 - It keeps its own folder, `~/.probeowl/demo`, with its own store. It never reads or changes the
   config folder, store or keychain that `owl serve` uses, and it runs on its own port, so both can
   run at once.

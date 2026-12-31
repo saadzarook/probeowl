@@ -1,10 +1,11 @@
 # Author: @SaadZarook
-"""The demo's connector: only the bundled file, and only to read it (docs/owl-demo.md)."""
+"""The demo's connector: only owl demo's copy of its data, and only to read it."""
 
 import inspect
 import sqlite3
 import time
 from collections.abc import Iterator
+from contextlib import closing
 from decimal import Decimal
 from pathlib import Path
 
@@ -12,19 +13,28 @@ import pytest
 
 from probeowl.connectors import demo
 from probeowl.connectors.demo import (
-    DEMO_FILE,
     MAX_LENGTH,
     DemoAdapter,
     demo_connector,
+    demo_data_file,
     explain_step,
 )
 from probeowl.connectors.factory import configured_guards, open_connector
 from probeowl.connectors.plan import Access
 from probeowl.connectors.sql import SqlLimits
+from probeowl.demo import demo_home
+from probeowl.demo.data import ANCHOR, BUNDLED, fresh_copy
 from probeowl.errors import ConnectorError, GuardViolation
 
 ENDLESS = "WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c) SELECT max(n) FROM c"
 WRITE = "INSERT INTO currencies (code, name, minor_units) VALUES ('XXX', 'none', 0)"
+
+
+@pytest.fixture(autouse=True)
+def copy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """owl demo's copy in a home of the test's own, its dates as the bundled file has them."""
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
+    return fresh_copy(now=ANCHOR)
 
 
 @pytest.fixture
@@ -89,8 +99,20 @@ def test_a_decimal_is_kept_and_bound_as_exact_text(adapter: DemoAdapter) -> None
 def test_the_adapter_takes_no_path_host_or_database() -> None:
     # Nothing a person or a config file can set says which file is opened.
     assert list(inspect.signature(DemoAdapter).parameters) == ["limits"]
-    assert DEMO_FILE.name == "demo.db" and DEMO_FILE.parent.name == "demo"
-    assert DEMO_FILE.parent.parent.name == "probeowl"
+    # A fixed place in the demo's own folder, read from no setting and no environment variable.
+    assert inspect.signature(demo_data_file).parameters == {}
+    assert demo_data_file() == Path.home() / ".probeowl" / "demo" / "data.db"
+    assert demo_data_file().parent == demo_home()
+
+
+def test_it_never_opens_the_bundled_file(copy: Path, adapter: DemoAdapter) -> None:
+    # What it reads is the copy: a row that only the copy holds is what comes back.
+    with closing(sqlite3.connect(copy)) as changed:
+        changed.execute("UPDATE currencies SET name = 'only in the copy' WHERE code = 'USD'")
+        changed.commit()
+    found = adapter.lookup("SELECT name FROM currencies WHERE code = :code", {"code": "USD"}, 5)
+    assert found.rows == [{"name": "only in the copy"}]
+    assert copy != BUNDLED and copy.parent != BUNDLED.parent
 
 
 def test_a_binding_cannot_point_it_at_another_file(tmp_path: Path) -> None:
@@ -119,9 +141,9 @@ def test_a_binding_cannot_point_it_at_another_file(tmp_path: Path) -> None:
 def test_a_missing_file_is_a_connector_error_and_no_file_is_created(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, adapter: DemoAdapter
 ) -> None:
-    missing = tmp_path / "gone" / "demo.db"
+    missing = tmp_path / "gone" / "data.db"
     missing.parent.mkdir()
-    monkeypatch.setattr(demo, "DEMO_FILE", missing)
+    monkeypatch.setattr(demo, "demo_data_file", lambda: missing)
     with pytest.raises(ConnectorError, match="could not be made"):
         adapter.lookup("SELECT id FROM topups", {}, 5)
     assert not missing.exists()  # mode=ro never creates
