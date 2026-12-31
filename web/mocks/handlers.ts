@@ -642,14 +642,25 @@ export const handlers = [
     if (unknown) return problem(404, "Not Found", `No run ${unknown.id}`);
     const unusable = asked.find((run) => run.poll?.request.value === "tp_notdone");
     if (unusable) return problem(422, "Unprocessable Content", `run ${unusable.id} is skipped: an example is a run that finished`);
+    // As the backend (#323): an example whose lookup failed is named and never proposed from, and
+    // fewer than two read is refused. tp_busy's root lookup meets a lock.
+    const notRead = { location: "record", title: "Top-up record", reason: "a lock was not granted in time: another session holds it" };
+    const unreadRun = (run: (typeof asked)[number]) => run.poll?.request.value === "tp_busy";
+    const all = asked;
+    const read = all.filter((run) => !unreadRun(run));
+    if (read.length < 2) {
+      const message = `2 examples must be read, and ${read.length === 0 ? "none was" : "only 1 was"}: ${all.filter(unreadRun).map((run) => `${run.poll?.request.value ?? run.id} couldn't be read (${notRead.title}: ${notRead.reason})`).join("; ")}`;
+      return problem(422, "Unprocessable Content", message, [{ field: "examples", message }]);
+    }
     const answer = proposalAnswers as Proposals;
-    const ids = new Map(answer.examples.map((example, index) => [example.run, asked[index]?.id]));
+    const ids = new Map(answer.examples.map((example, index) => [example.run, read[index]?.id]));
     const kept = <T extends { run: string }>(items: T[]) => items.flatMap((item) => (ids.get(item.run) ? [{ ...item, run: ids.get(item.run) ?? item.run }] : []));
+    const readExamples = kept(answer.examples).map((example, index) => ({ ...example, subject: read[index]?.poll?.request.value ?? example.subject }));
     return json({
-      examples: kept(answer.examples).map((example, index) => ({ ...example, subject: asked[index]?.poll?.request.value ?? example.subject })),
+      examples: all.flatMap((run) => (unreadRun(run) ? [{ run: run.id, subject: "tp_busy", found: 0, locations: 4, not_read: notRead }] : readExamples.filter((example) => example.run === run.id))),
       proposals: answer.proposals.map((proposal) => {
         const held = proposal.held_for.flatMap((run) => ids.get(run) ?? []);
-        return { ...proposal, held_for: held, holds_for_all: held.length === asked.length, values: kept(proposal.values) };
+        return { ...proposal, held_for: held, holds_for_all: held.length === read.length, values: kept(proposal.values) };
       }),
       not_proposed: answer.not_proposed,
     } satisfies Proposals);

@@ -38,6 +38,8 @@ from probeowl.model.check import LoadedApplication
 from probeowl.model.common import split_field_ref
 from probeowl.model.entity import Cardinality, Entity, Location
 from probeowl.model.proposal import (
+    MIN_EXAMPLES,
+    ExampleNotRead,
     ExampleRead,
     NotProposed,
     NotProposedReason,
@@ -86,6 +88,11 @@ class _Example:
 def propose(app: LoadedApplication, entity: Entity, runs: list[Run]) -> Proposals:
     """The checks that hold for these finished runs of the entity, and what was left out."""
     _usable_together(entity, runs)
+    # A lookup that failed read nothing: its example is named, and never proposed from (#323).
+    unread = {run.id: failed for run in runs if (failed := _failed_lookup(entity, run)) is not None}
+    asked, runs = runs, [run for run in runs if run.id not in unread]
+    if len(runs) < MIN_EXAMPLES:
+        raise _too_few_read(asked, unread)
     left_out: list[NotProposed] = []
     hidden: dict[str, set[str]] = {}
     for name, location in entity.locations.items():
@@ -115,7 +122,7 @@ def propose(app: LoadedApplication, entity: Entity, runs: list[Run]) -> Proposal
         *one_of,
     ][:MAX_PROPOSALS]
     return Proposals(
-        examples=[_read(run) for run in runs],
+        examples=[_read(run, unread.get(run.id)) for run in asked],
         proposals=proposals,
         not_proposed=left_out + _unused(not_one_of, proposals),
     )
@@ -194,14 +201,46 @@ def _example(run: Run, hidden: dict[str, set[str]]) -> _Example:
     return _Example(run.id, found, frozenset(exact))
 
 
-def _read(run: Run) -> ExampleRead:
+def _read(run: Run, not_read: ExampleNotRead | None) -> ExampleRead:
     top = [result for result in run.locations if result.parent is None]
     return ExampleRead(
         run=run.id,
         subject=run.subject,
         found=sum(result.outcome is Outcome.FOUND for result in top),
         locations=len(top),
+        not_read=not_read,
     )
+
+
+def _failed_lookup(entity: Entity, run: Run) -> ExampleNotRead | None:
+    """The first top-level lookup of the run that failed, if one did.
+
+    Error only: Missing, and Blocked under a Missing record, are answers about the record.
+    """
+    for result in run.locations:
+        if result.parent is None and result.outcome is Outcome.ERROR:
+            location = entity.locations.get(result.location)
+            return ExampleNotRead(
+                location=result.location,
+                title=(location.title if location is not None else None) or result.location,
+                reason=result.reason or "the lookup failed",
+            )
+    return None
+
+
+def _too_few_read(runs: list[Run], unread: dict[str, ExampleNotRead]) -> RequestError:
+    read = len(runs) - len(unread)
+    named = "; ".join(
+        f"{run.subject or f'run {run.id}'} couldn't be read ({unread[run.id].title}: "
+        f"{unread[run.id].reason})"
+        for run in runs
+        if run.id in unread
+    )
+    message = (
+        f"{MIN_EXAMPLES} examples must be read, and "
+        f"{'none was' if read == 0 else f'only {read} was'}: {named}"
+    )
+    return RequestError(message, {"examples": message})
 
 
 # --- The same value in two systems ------------------------------------------------------------

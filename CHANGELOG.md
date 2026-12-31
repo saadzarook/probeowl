@@ -46,7 +46,9 @@ scripts.
   `POST /api/applications/{application}/proposals`, which starts no run and asks no connector
   anything.
   An example whose lookup failed is shown as "couldn't be read", with the location and the reason,
-  never as "0 of 4 Found", and nothing is proposed from it (#318).
+  never as "0 of 4 Found", and nothing is proposed from it (#318). The route says so itself
+  (#323): such an example comes back with `not_read` set, the checks are proposed from the
+  others, and the answer is 422 only when fewer than two could be read.
 - **Blocks in the probe editor** (#300). The Blocks tab shows each expectation as a sentence of
   choices, such as "At most 1 card is active": how many, which location, which field and which
   comparison are chosen, and only a number or a value is typed. A block is a view of the rule in

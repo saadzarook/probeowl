@@ -1,7 +1,7 @@
 // Author: @SaadZarook
 import { useMutation } from "@tanstack/react-query";
 import { useId, useState, type FormEvent } from "react";
-import { DraftRefusedError, PasswordMissingError, startDraftRun, type Entity, type Proposal, type Proposals, type Reason, type Run } from "../api/client";
+import { DraftRefusedError, PasswordMissingError, ProblemError, startDraftRun, type Entity, type Proposal, type Proposals, type Reason } from "../api/client";
 import { useExampleRuns, useProposals } from "../api/useProposals";
 import { addProposals, exampleProbeYaml, hasRule, leftOut, MAX_EXAMPLES, MIN_EXAMPLES } from "../blocks/byExample";
 import { REASON_LABELS, REFERENCE_PLACEHOLDER } from "../reasons";
@@ -35,16 +35,6 @@ interface Unread {
   subject: string;
   location: string;
   reason: string;
-}
-
-/**
- * The lookup that failed in an example's run, if one did (#318). Such a run read nothing it can
- * vouch for: a failed root lookup leaves every other location Blocked, which is not "0 Found".
- */
-function failedLookup(run: Run): { location: string; reason: string } | undefined {
-  const failed = (run.locations ?? []).find((result) => (result.parent === undefined || result.parent === null) && result.outcome === "error");
-  if (failed === undefined) return undefined;
-  return { location: failed.title || failed.location, reason: failed.reason || "the lookup failed" };
 }
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -105,18 +95,15 @@ export function ByExample({ application, entity, yaml, onChange, onShowBlocks, a
   const runs = useExampleRuns(here?.runs ?? []);
   const finished = here !== undefined && runs.length > 0 && runs.every((run) => run.data !== undefined && run.data.status !== "running");
   const runError = runs.find((run) => run.isError)?.error;
-  // An example whose lookup failed is never proposed from: it is named, with where and why.
-  const unread: Unread[] = !finished
-    ? []
-    : runs.flatMap((run, index) => {
-        const failed = run.data === undefined ? undefined : failedLookup(run.data);
-        const id = here?.runs[index];
-        if (failed === undefined || id === undefined) return [];
-        return [{ run: id, subject: run.data?.subject ?? here?.values[index] ?? id, ...failed }];
-      });
-  const readRuns = (here?.runs ?? []).filter((id) => !unread.some((example) => example.run === id));
-  const enough = readRuns.length >= MIN_EXAMPLES;
-  const proposals = useProposals(application, entity?.entity ?? "", readRuns, finished && enough);
+  const proposals = useProposals(application, entity?.entity ?? "", here?.runs ?? [], finished);
+  // An example whose lookup failed is named by the backend, with where and why, and is never
+  // proposed from (#318, #323): a failed lookup says nothing about the record.
+  const unread: Unread[] = (proposals.data?.examples ?? []).flatMap((example) =>
+    example.not_read ? [{ run: example.run, subject: example.subject ?? here?.values[here.runs.indexOf(example.run)] ?? example.run, location: example.not_read.title, reason: example.not_read.reason }] : [],
+  );
+  const readCount = (proposals.data?.examples.length ?? 0) - unread.length;
+  // Fewer than two could be read: the backend proposes nothing and names each unread example.
+  const tooFew = proposals.error instanceof ProblemError ? proposals.error.fields["examples"] : undefined;
   const refused = read.error instanceof DraftRefusedError ? read.error : undefined;
   const missing = [values.length < MIN_EXAMPLES && `${MIN_EXAMPLES} or ${MAX_EXAMPLES} IDs`, repeated && "each ID once", chosenReason === "" && "a reason", production && reference.trim() === "" && "a reference"].filter(
     (part): part is string => typeof part === "string",
@@ -214,21 +201,22 @@ export function ByExample({ application, entity, yaml, onChange, onShowBlocks, a
           </Button>
         </div>
       )}
-      {active && unread.length > 0 && (
+      {active && (unread.length > 0 || tooFew !== undefined) && (
         <section className="block-card" role="alert" aria-label="Examples not read">
-          <h2 className="m-0 text-base font-semibold text-foreground">{unread.length === 1 ? "An example couldn't be read" : `${unread.length} examples couldn't be read`}</h2>
-          <ul className="m-0 mt-2 grid list-none gap-1 p-0 text-sm text-foreground">
-            {unread.map((example) => (
-              <li key={example.run}>
-                <code className="font-mono">{example.subject}</code> couldn&apos;t be read · {example.location}: {example.reason}
-              </li>
-            ))}
-          </ul>
+          <h2 className="m-0 text-base font-semibold text-foreground">{tooFew !== undefined ? "Too few examples could be read" : unread.length === 1 ? "An example couldn't be read" : `${unread.length} examples couldn't be read`}</h2>
+          {tooFew !== undefined ? (
+            <p className="m-0 mt-2 text-sm text-foreground">No check was proposed: {tooFew}.</p>
+          ) : (
+            <ul className="m-0 mt-2 grid list-none gap-1 p-0 text-sm text-foreground">
+              {unread.map((example) => (
+                <li key={example.run}>
+                  <code className="font-mono">{example.subject}</code> couldn&apos;t be read · {example.location}: {example.reason}
+                </li>
+              ))}
+            </ul>
+          )}
           <p className="blocks-note mt-2">
-            {enough
-              ? `The checks below are proposed from the other ${plural(readRuns.length, "example")} only.`
-              : `No check was proposed: ${MIN_EXAMPLES} examples must be read, and ${readRuns.length === 0 ? "none was" : "only 1 was"}.`}{" "}
-            A lookup that failed says nothing about the record, so it is not counted as not Found.
+            {tooFew === undefined && `The checks below are proposed from the other ${plural(readCount, "example")} only. `}A lookup that failed says nothing about the record, so it is not counted as not Found.
           </p>
           <div className="mt-2">
             <Button type="button" disabled={read.isPending} onClick={readAgain}>
@@ -237,8 +225,8 @@ export function ByExample({ application, entity, yaml, onChange, onShowBlocks, a
           </div>
         </section>
       )}
-      {active && finished && enough && proposals.isPending && <p aria-busy="true">Working out what holds for every example…</p>}
-      {active && proposals.isError && (
+      {active && finished && proposals.isPending && <p aria-busy="true">Working out what holds for every example…</p>}
+      {active && proposals.isError && tooFew === undefined && (
         <div className="error-state" role="alert">
           <p>{proposals.error.message}</p>
           <Button type="button" onClick={() => void proposals.refetch()}>
@@ -246,13 +234,15 @@ export function ByExample({ application, entity, yaml, onChange, onShowBlocks, a
           </Button>
         </div>
       )}
-      {enough && proposals.data && <Proposed key={readRuns.join()} active={active} found={proposals.data} yaml={yaml} onChange={onChange} onShowBlocks={onShowBlocks} />}
+      {proposals.data && <Proposed key={(here?.runs ?? []).join()} active={active} found={proposals.data} yaml={yaml} onChange={onChange} onShowBlocks={onShowBlocks} />}
     </div>
   );
 }
 
 function Proposed({ active, found, yaml, onChange, onShowBlocks }: { active: boolean; found: Proposals; yaml: string; onChange: (yaml: string) => void; onShowBlocks: () => void }) {
-  const total = found.examples.length;
+  // An example that couldn't be read is named above, and is none of what the checks held for.
+  const examples = found.examples.filter((example) => !example.not_read);
+  const total = examples.length;
   // Only what held for every example starts ticked: the rest is for a person to judge.
   const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set(found.proposals.filter((p) => p.holds_for_all).map((p) => p.rule)));
   const [added, setAdded] = useState<number>();
@@ -273,7 +263,7 @@ function Proposed({ active, found, yaml, onChange, onShowBlocks }: { active: boo
       <section className="block-card" aria-label="Examples read">
         <h2 className="m-0 text-base font-semibold text-foreground">Examples read</h2>
         <ul className="m-0 mt-2 flex list-none flex-wrap gap-x-6 gap-y-1 p-0 text-sm text-foreground">
-          {found.examples.map((example) => (
+          {examples.map((example) => (
             <li key={example.run}>
               <code className="font-mono">{example.subject ?? "not resolved"}</code>{" "}
               <span className="text-muted">
@@ -297,7 +287,7 @@ function Proposed({ active, found, yaml, onChange, onShowBlocks }: { active: boo
                   key={proposal.rule}
                   proposal={proposal}
                   total={total}
-                  subjects={new Map(found.examples.map((e) => [e.run, e.subject ?? e.run]))}
+                  subjects={new Map(examples.map((e) => [e.run, e.subject ?? e.run]))}
                   present={hasRule(yaml, proposal.rule)}
                   ticked={ticked.has(proposal.rule)}
                   onTick={(on) => {

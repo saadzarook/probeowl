@@ -27,7 +27,8 @@ test("two top-ups read in UAT propose what held for both, and leave the ledger o
   for (let again = 0; again < 2; again += 1) {
     await expect(read.or(unread).first()).toBeVisible({ timeout: 60_000 });
     if (!(await unread.isVisible())) break;
-    await expect(unread).toContainText(/couldn't be read · .+: a lock was not granted in time/);
+    // With two examples, one unread is too few: the backend's own line names it (#323).
+    await expect(unread).toContainText(/couldn't be read .+: a lock was not granted in time/);
     // The click clears what was read, so the next look is at the new runs.
     await unread.getByRole("button", { name: "Read the examples again" }).click();
   }

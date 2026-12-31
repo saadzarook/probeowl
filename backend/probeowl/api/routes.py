@@ -309,8 +309,12 @@ def propose_checks(application: str, body: ProposeChecks, http: Request) -> Prop
 
     A masked field makes no proposal of any kind and is never read: it is listed by name under
     not_proposed, as is a field expected to vary and a location not Found in every example.
-    404 for an unknown application, entity or run. 422 when a run is of another entity, has not
-    finished, or ran in another environment than the first.
+
+    An example with a lookup that failed (a top-level location whose outcome is Error) was not
+    read: it is returned with not_read set, nothing is proposed from it, and held_for,
+    holds_for_all and values count the other examples only. 404 for an unknown application,
+    entity or run. 422 when a run is of another entity, has not finished, or ran in another
+    environment than the first, or when fewer than two examples could be read.
     """
     app = _application(http, application)
     entity = _entity(app, application, body.entity)
