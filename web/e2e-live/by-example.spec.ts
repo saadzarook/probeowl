@@ -19,7 +19,18 @@ test("two top-ups read in UAT propose what held for both, and leave the ledger o
   await page.getByLabel(/^Example 2/).fill("tp_91f2c7");
   await page.getByRole("button", { name: "Read the examples in UAT" }).click();
 
+  // The two runs reach SQL Server together, and on a database seeded a moment ago one lookup can
+  // meet a lock: LOCK_TIMEOUT 0 fails it at once (#318). The screen then names the example as not
+  // read and never counts it as not Found; reading again is what a person does.
   const read = page.getByRole("region", { name: "Examples read" });
+  const unread = page.getByRole("alert", { name: "Examples not read" });
+  for (let again = 0; again < 2; again += 1) {
+    await expect(read.or(unread).first()).toBeVisible({ timeout: 60_000 });
+    if (!(await unread.isVisible())) break;
+    await expect(unread).toContainText(/couldn't be read · .+: a lock was not granted in time/);
+    // The click clears what was read, so the next look is at the new runs.
+    await unread.getByRole("button", { name: "Read the examples again" }).click();
+  }
   await expect(read.getByRole("listitem")).toHaveText([/tp_91f2b9 · 4 of 4 Found/, /tp_91f2c7 · 3 of 4 Found/], { timeout: 60_000 });
   const proposed = page.getByRole("region", { name: "Proposed checks" });
   const amount = proposed.getByRole("listitem").filter({ hasText: "payment.amount == record.amount" });

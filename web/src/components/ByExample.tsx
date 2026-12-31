@@ -1,7 +1,7 @@
 // Author: @SaadZarook
 import { useMutation } from "@tanstack/react-query";
 import { useId, useState, type FormEvent } from "react";
-import { DraftRefusedError, PasswordMissingError, startDraftRun, type Entity, type Proposal, type Proposals, type Reason } from "../api/client";
+import { DraftRefusedError, PasswordMissingError, startDraftRun, type Entity, type Proposal, type Proposals, type Reason, type Run } from "../api/client";
 import { useExampleRuns, useProposals } from "../api/useProposals";
 import { addProposals, exampleProbeYaml, hasRule, leftOut, MAX_EXAMPLES, MIN_EXAMPLES } from "../blocks/byExample";
 import { REASON_LABELS, REFERENCE_PLACEHOLDER } from "../reasons";
@@ -26,6 +26,25 @@ interface Started {
   application: string;
   entity: string;
   runs: string[];
+  /** The ID each run was asked for, in the runs' order: what names an example that has no subject. */
+  values: string[];
+}
+
+interface Unread {
+  run: string;
+  subject: string;
+  location: string;
+  reason: string;
+}
+
+/**
+ * The lookup that failed in an example's run, if one did (#318). Such a run read nothing it can
+ * vouch for: a failed root lookup leaves every other location Blocked, which is not "0 Found".
+ */
+function failedLookup(run: Run): { location: string; reason: string } | undefined {
+  const failed = (run.locations ?? []).find((result) => (result.parent === undefined || result.parent === null) && result.outcome === "error");
+  if (failed === undefined) return undefined;
+  return { location: failed.title || failed.location, reason: failed.reason || "the lookup failed" };
 }
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -64,7 +83,7 @@ export function ByExample({ application, entity, yaml, onChange, onShowBlocks, a
           }),
         );
       }
-      return { application: asked.application, entity: asked.entity.entity, runs };
+      return { application: asked.application, entity: asked.entity.entity, runs, values: asked.values };
     },
     onSuccess: setStarted,
   });
@@ -76,10 +95,28 @@ export function ByExample({ application, entity, yaml, onChange, onShowBlocks, a
     read.mutate({ application, environment: environment.name, entity, values, reason: chosenReason, reference: reference.trim() });
   }
 
+  /** The same IDs once more: what was read is cleared first, as a new read does. */
+  function readAgain() {
+    if (read.variables === undefined) return;
+    setStarted(undefined);
+    read.mutate(read.variables);
+  }
+
   const runs = useExampleRuns(here?.runs ?? []);
   const finished = here !== undefined && runs.length > 0 && runs.every((run) => run.data !== undefined && run.data.status !== "running");
   const runError = runs.find((run) => run.isError)?.error;
-  const proposals = useProposals(application, entity?.entity ?? "", here?.runs ?? [], finished);
+  // An example whose lookup failed is never proposed from: it is named, with where and why.
+  const unread: Unread[] = !finished
+    ? []
+    : runs.flatMap((run, index) => {
+        const failed = run.data === undefined ? undefined : failedLookup(run.data);
+        const id = here?.runs[index];
+        if (failed === undefined || id === undefined) return [];
+        return [{ run: id, subject: run.data?.subject ?? here?.values[index] ?? id, ...failed }];
+      });
+  const readRuns = (here?.runs ?? []).filter((id) => !unread.some((example) => example.run === id));
+  const enough = readRuns.length >= MIN_EXAMPLES;
+  const proposals = useProposals(application, entity?.entity ?? "", readRuns, finished && enough);
   const refused = read.error instanceof DraftRefusedError ? read.error : undefined;
   const missing = [values.length < MIN_EXAMPLES && `${MIN_EXAMPLES} or ${MAX_EXAMPLES} IDs`, repeated && "each ID once", chosenReason === "" && "a reason", production && reference.trim() === "" && "a reference"].filter(
     (part): part is string => typeof part === "string",
@@ -177,7 +214,30 @@ export function ByExample({ application, entity, yaml, onChange, onShowBlocks, a
           </Button>
         </div>
       )}
-      {active && finished && proposals.isPending && <p aria-busy="true">Working out what holds for every example…</p>}
+      {active && unread.length > 0 && (
+        <section className="block-card" role="alert" aria-label="Examples not read">
+          <h2 className="m-0 text-base font-semibold text-foreground">{unread.length === 1 ? "An example couldn't be read" : `${unread.length} examples couldn't be read`}</h2>
+          <ul className="m-0 mt-2 grid list-none gap-1 p-0 text-sm text-foreground">
+            {unread.map((example) => (
+              <li key={example.run}>
+                <code className="font-mono">{example.subject}</code> couldn&apos;t be read · {example.location}: {example.reason}
+              </li>
+            ))}
+          </ul>
+          <p className="blocks-note mt-2">
+            {enough
+              ? `The checks below are proposed from the other ${plural(readRuns.length, "example")} only.`
+              : `No check was proposed: ${MIN_EXAMPLES} examples must be read, and ${readRuns.length === 0 ? "none was" : "only 1 was"}.`}{" "}
+            A lookup that failed says nothing about the record, so it is not counted as not Found.
+          </p>
+          <div className="mt-2">
+            <Button type="button" disabled={read.isPending} onClick={readAgain}>
+              Read the examples again
+            </Button>
+          </div>
+        </section>
+      )}
+      {active && finished && enough && proposals.isPending && <p aria-busy="true">Working out what holds for every example…</p>}
       {active && proposals.isError && (
         <div className="error-state" role="alert">
           <p>{proposals.error.message}</p>
@@ -186,7 +246,7 @@ export function ByExample({ application, entity, yaml, onChange, onShowBlocks, a
           </Button>
         </div>
       )}
-      {proposals.data && <Proposed key={(here?.runs ?? []).join()} active={active} found={proposals.data} yaml={yaml} onChange={onChange} onShowBlocks={onShowBlocks} />}
+      {enough && proposals.data && <Proposed key={readRuns.join()} active={active} found={proposals.data} yaml={yaml} onChange={onChange} onShowBlocks={onShowBlocks} />}
     </div>
   );
 }

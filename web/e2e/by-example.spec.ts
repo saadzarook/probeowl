@@ -142,6 +142,67 @@ test("a run that can't be an example says why, and proposes nothing", async ({ p
   await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
 });
 
+// #318: a lookup that failed read nothing. tp_busy's root lookup meets a lock in the mocks, which
+// leaves its other locations Blocked: once shown as "0 of 4 Found" and proposed from.
+test("an example whose lookup failed is named as not read, with where and why, and is not proposed from", async ({ page }) => {
+  await openByExample(page);
+  const asked: string[][] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/proposals")) asked.push((request.postDataJSON() as { runs: string[] }).runs);
+  });
+  await readExamples(page, ["tp_91f2b9", "tp_busy", "tp_aa0001"]);
+  const unread = page.getByRole("alert", { name: "Examples not read" });
+  await expect(unread.getByRole("listitem")).toHaveText(["tp_busy couldn't be read · Top-up record: a lock was not granted in time: another session holds it"]);
+  await expect(unread).toContainText("The checks below are proposed from the other 2 examples only.");
+  const read = page.getByRole("region", { name: "Examples read" });
+  await expect(read.getByRole("listitem")).toHaveCount(2);
+  await expect(read).not.toContainText("tp_busy");
+  await expect(page.locator(".blocks")).not.toContainText("0 of 4 Found");
+  await expect(proposed(page).getByRole("listitem").first()).toContainText("Held for 2 of 2");
+  await expect(proposed(page)).not.toContainText("tp_busy");
+  // The failed run was never sent to be proposed from.
+  expect(asked).toHaveLength(1);
+  expect(asked[0]).toHaveLength(2);
+});
+
+test("with too few examples read, nothing is proposed, and they can be read again", async ({ page }) => {
+  await openByExample(page);
+  let proposals = 0;
+  let runs = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/proposals")) proposals += 1;
+    if (request.url().endsWith("/probes/test-runs")) runs += 1;
+  });
+  await readExamples(page, ["tp_91f2b9", "tp_busy"]);
+  const unread = page.getByRole("alert", { name: "Examples not read" });
+  await expect(unread).toContainText("tp_busy couldn't be read");
+  await expect(unread).toContainText("No check was proposed: 2 examples must be read, and only 1 was.");
+  await expect(proposed(page)).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Examples read" })).toHaveCount(0);
+  expect(proposals).toBe(0);
+  expect(runs).toBe(2);
+  await unread.getByRole("button", { name: "Read the examples again" }).click();
+  await expect.poll(() => runs).toBe(4);
+  await expect(page.getByRole("alert", { name: "Examples not read" })).toContainText("tp_busy couldn't be read");
+  expect(proposals).toBe(0);
+});
+
+for (const theme of ["light", "dark"] as const) {
+  for (const width of [1440, 390]) {
+    test(`an example not read is axe clean and has no sideways scroll at ${width} (${theme})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme: theme });
+      await openByExample(page);
+      await readExamples(page, ["tp_91f2b9", "tp_busy", "tp_aa0001"]);
+      await expect(page.getByRole("alert", { name: "Examples not read" })).toBeVisible();
+      await expect(proposed(page)).toBeVisible();
+      await expectNoOverflow(page, `an example not read at ${width}`);
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      if (process.env["SHOTS"]) await page.screenshot({ path: `${process.env["SHOTS"]}/not-read-${theme}-${width}.png`, fullPage: true });
+    });
+  }
+}
+
 test("the whole path works with the keyboard alone, and ends at the test run's ID", async ({ page }) => {
   await openByExample(page);
   await page.getByLabel(/^Example 1/).focus();

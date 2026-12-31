@@ -7,7 +7,7 @@ import { cardAccessReview, walletReviewTables } from "./review";
 import { cardAccessConnectors, walletConnectors } from "./connectors";
 import { draftRun } from "./probeChecks";
 import { topUpNotCredited } from "./runbooks";
-import { failedValidateRun, partialValidateRun, unreadableValidateRun, runningValidateRun, skippedValidateRun, stoppedValidateRun, lateValidateRun } from "./runs";
+import { failedValidateRun, partialValidateRun, unreadableValidateRun, runningValidateRun, skippedValidateRun, stoppedValidateRun, lateValidateRun, lockedDraftRun } from "./runs";
 import {
   ambiguousEmailRun,
   cardAccessProbes,
@@ -32,7 +32,7 @@ export { walletConnectors, cardAccessConnectors, payoutsConnectors } from "./con
 export { walletCatalog, cardAccessCatalog, schemaSnapshots, truncatedAccessSnapshot, UNIMPORTED, addedConnectorSnapshot } from "./catalog";
 export { walletSuggestions, walletReviewTables, cardAccessReview } from "./review";
 export { draftRun, passingReport, piiReport, timeFilterReport, unboundReport, unboundUatReport, unreadableReport, TIME_FILTER_MESSAGE } from "./probeChecks";
-export { runningValidateRun, failedValidateRun, partialValidateRun, unreadableValidateRun, skippedValidateRun, stoppedValidateRun, lateValidateRun, walletRunPages } from "./runs";
+export { runningValidateRun, failedValidateRun, partialValidateRun, unreadableValidateRun, skippedValidateRun, stoppedValidateRun, lateValidateRun, lockedDraftRun, walletRunPages } from "./runs";
 export {
   visitorEntity,
   cardAccessProbes,
@@ -97,6 +97,7 @@ const untitledRuns = [
   { file: "mocks/fixtures/runs.ts", name: "runningValidateRun", run: runningValidateRun("run_a") },
   { file: "mocks/fixtures/runs.ts", name: "failedValidateRun", run: failedValidateRun("run_b") },
   { file: "mocks/fixtures/runs.ts", name: "skippedValidateRun", run: skippedValidateRun("run_j") },
+  { file: "mocks/fixtures/runs.ts", name: "lockedDraftRun", run: lockedDraftRun("run_locked") },
   { file: "mocks/fixtures/runs.ts", name: "stoppedValidateRun", run: stoppedValidateRun("run_l") },
   { file: "mocks/fixtures/runs.ts", name: "unreadableValidateRun", run: unreadableValidateRun("run_n") },
   { file: "mocks/fixtures/runs.ts", name: "partialValidateRun", run: partialValidateRun("run_p") },

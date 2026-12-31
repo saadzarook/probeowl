@@ -52,6 +52,7 @@ import {
   stoppedValidateRun,
   partialValidateRun,
   unreadableValidateRun,
+  lockedDraftRun,
   skippedValidateRun,
   schemaSnapshots,
   truncatedAccessSnapshot,
@@ -363,6 +364,7 @@ function runFor(id: string, request: StartRun, running: boolean): Run {
   if (request.probe.startsWith(DRAFT_PREFIX) && request.application === "card_access" && request.value === "VP00090000" && !running) return manyStatusesRun(id, "visitor_profile_id", request.value);
   const cards = request.application === "card_access" && ["VP00012931", "C204518"].includes(request.value);
   if (request.probe.startsWith(DRAFT_PREFIX) && cards && !running) return cardRun(id, request, false);
+  if (request.probe.startsWith(DRAFT_PREFIX) && request.value === "tp_busy" && !running) return lockedDraftRun(id);
   if (request.probe.startsWith(DRAFT_PREFIX)) return running ? runningValidateRun(id) : draftRun(id);
   if (request.probe === "visitor_cards") return cardRun(id, request, running);
   if (request.value === "tp_paused") return skippedValidateRun(id);

@@ -103,6 +103,11 @@ What it never proposes, and lists under **Not proposed** with the reason:
 - **A field expected to vary** between healthy records, unless a check compares it across systems.
 - **A location not Found in every example.**
 
+An example whose lookup failed, because a database was busy or could not be reached, is shown as
+**couldn't be read**, with the location and the reason. It is never counted as not Found, and
+nothing is proposed from it: the checks come from the other examples when 2 were read, and from
+none otherwise. **Read the examples again** reads them all once more.
+
 Only a proposal that held for every example starts ticked. One already in the probe is shown as
 such and isn't added twice. A probe whose only checks sit under a condition has nowhere to add to:
 add a check that always applies in the YAML first.
