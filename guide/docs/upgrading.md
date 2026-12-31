@@ -27,6 +27,17 @@ owl check probeowl         # names any file the new release reads differently
   everyone installs the same release. An older `owl serve` refuses a newer store with the same
   kind of line.
 
+## 0.4.0, from 0.3.3
+
+- **Nothing to run.** This release has no store migration and no change to a config file.
+- **`owl serve` beside a team's folder stops, and says what to run.** Started one level up from
+  a folder that holds applications, it no longer makes an empty `./probeowl`: it exits with one
+  line naming the `--config` to use. See [Join a team's setup](join-a-team.md).
+- **The probe editor opens on Blocks.** Your probes' YAML is unchanged, and is one tab away. A
+  rule keeps its text exactly as written until its own block is edited.
+- **`owl demo`** writes a fresh copy of its data into `~/.probeowl/demo` at each start, so its
+  records are recent. `owl demo --reset` still deletes that folder.
+
 ## 0.3.3, from 0.3.2
 
 - **Nothing to run.** This release has no store migration, and no config file or CLI output

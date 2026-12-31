@@ -8,6 +8,44 @@ scripts.
 
 ## [Unreleased]
 
+## [0.4.0] - 2027-01-01
+
+Build a check without writing one. The probe editor opens on **Blocks**: a check is a sentence
+of choices, such as "At most 1 card is active", and its sentence is the title its result leads
+with. **By example** reads two or three records you know are healthy and proposes the checks
+that hold for all of them. **Pick a recent one** finds a real ID to start from. In the measured
+newcomer path, the first check went from 52 typed characters to none.
+
+This is phase (c) of No YAML required. The YAML is still there, one tab away, and a block is
+only ever a view of the rule written in it.
+
+### Upgrading from 0.3.3
+
+- **Nothing to run.** This release has no store migration and no change to a config file.
+- **`owl serve` started beside a team's folder now stops.** Run one level up from a folder that
+  holds applications, it used to make an empty `./probeowl` and open first-run setup. It now
+  exits with one line naming the `--config` to use, and creates nothing. A script that starts
+  `owl serve` that way needs the `--config`.
+- **The web app opens differently.** Its address opens Inspect or Validate, whichever the
+  application has probes for, and the probe editor opens on Blocks; the YAML tab is beside it.
+- **`owl demo` writes one more file,** `~/.probeowl/demo/data.db`: a fresh copy of its bundled
+  data at each start, with the dates moved to now.
+- **The API** gains four read-only routes (rules as trees and sentences, proposals, recent
+  subjects) and removes nothing.
+
+### Known issues
+
+- **A lookup can be refused on a lock on a database seeded a moment before** (#318). SQL Server
+  refuses at once any lookup that meets a lock, and two runs started together can meet one on a
+  table's first read. By example names the example that couldn't be read and offers to read the
+  examples again.
+- **A run that stopped finishing** (#320): one run in 135 test attempts stopped finishing; since
+  0.4 such a run always ends as Not checked, never left running.
+- **Probe by example proposes nothing about a fan-out location** (#308), such as the door
+  controller read once per card.
+- **`within` and `before` are not blocks yet.** A rule that uses them shows as text in the
+  Blocks tab, checked by the parser, and is edited there or in the YAML.
+
 ### Changed
 
 - **A new probe's id and title are suggested** (#316) from its entity and kind, such as
