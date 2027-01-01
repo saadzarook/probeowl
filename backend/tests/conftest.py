@@ -20,11 +20,35 @@ from probeowl.secrets import Secret
 from probeowl.store.engine import create_store_engine
 from probeowl.store.migrate import upgrade
 from tests.card_fakes import card_connectors
+from tests.hidden import hidden, hide_the_environments, shows_one
 from tests.local_client import local_client
 from tests.plan_fakes import Plans
 from tests.wallet_fakes import Fake, ledger, payment, record, webhook
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
+
+
+hide_the_environments()
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) -> Iterator[None]:
+    """Take the test logins' passwords out of a report before it is printed (#327).
+
+    A failing assertion prints its values, and a traceback its fixtures: a database test's are
+    real logins. The Secret type keeps ProbeOwl's own from being printed; this is the net for a
+    value a test still holds as text.
+    """
+    outcome = yield
+    redact_report(outcome.get_result())  # type: ignore[attr-defined]
+
+
+def redact_report(report: pytest.TestReport) -> None:
+    """Replace any registered password in a report's failure text and captured output."""
+    if report.longrepr is not None and shows_one(str(report.longrepr)):
+        # As text: the structured form keeps the value in places this cannot reach.
+        report.longrepr = hidden(str(report.longrepr))
+    report.sections = [(name, hidden(content)) for name, content in report.sections]
 
 
 class MemoryKeychain:

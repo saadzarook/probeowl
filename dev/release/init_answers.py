@@ -18,7 +18,7 @@ from typer.testing import CliRunner
 
 from probeowl.cli.main import app
 from probeowl.connector_files import KEYCHAIN_SERVICE
-from probeowl.secrets import delete_keychain, read_keychain
+from probeowl.secrets import Secret, delete_keychain, read_keychain
 
 PASSWORD = "wheel-check-not-a-real-password"
 # The keychain entries each case's owl init writes: probeowl_test_* names only.
@@ -61,7 +61,7 @@ def main() -> int:
         code = _init(case, folder, store)
         if code != 0:
             return code
-        missing = [n for n in names if read_keychain(KEYCHAIN_SERVICE, n) != PASSWORD]
+        missing = [n for n in names if read_keychain(KEYCHAIN_SERVICE, n) != Secret(PASSWORD)]
         if missing:
             print(f"not in the system keychain: {', '.join(missing)}", file=sys.stderr)
             return 1

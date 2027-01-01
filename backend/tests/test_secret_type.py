@@ -14,6 +14,7 @@ import re
 import traceback
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -21,6 +22,8 @@ from probeowl.connectors.sqlserver import SqlServerAdapter, connection_string
 from probeowl.errors import ConnectorError
 from probeowl.model.connector import SqlBinding
 from probeowl.secrets import HIDDEN, Secret
+from tests import hidden as net
+from tests.conftest import redact_report
 
 # Shaped as a real one is, so a stray copy of it anywhere is unmistakable.
 VALUE = "Pt3f9a1c0be2d44c7a9e5b6d1f2a3c4e5fx1"
@@ -228,3 +231,61 @@ def test_the_check_itself_finds_a_plain_password(tmp_path: Path) -> None:
         "bad.py:7 connect(password)",
         "bad.py:7 connect(pwd)",
     ]
+
+
+# --- The net under it: a test report never shows a test login's password ------------------------
+
+
+def test_a_failing_tests_report_has_the_test_logins_passwords_taken_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # As it happened: a fixture that held a database test login's password as text, printed by
+    # the failing assertion and by the fixture's own value in the traceback.
+    monkeypatch.setattr(net, "_values", set())
+    login = "Pt9b3d7e1a5c2f8046be7d1a9c3e5f2b4dx1"
+    net.hide_url(f"mariadb+pymysql://probeowl_test:{login}@127.0.0.1:3306/probeowl_test")
+    report = SimpleNamespace(
+        longrepr=(
+            f"mariadb = ('127.0.0.1', 3306, 'probeowl_test', 'probeowl_test', '{login}')\n"
+            f"E       AssertionError: assert *** == '{login}'"
+        ),
+        sections=[("Captured stdout call", f"connecting with {login}"), ("Captured log", "fine")],
+    )
+    redact_report(report)  # type: ignore[arg-type]
+    assert login not in str(report.longrepr) + str(report.sections)
+    assert "assert *** == '***'" in report.longrepr
+    assert report.sections == [
+        ("Captured stdout call", "connecting with ***"),
+        ("Captured log", "fine"),
+    ]
+    # A report with none in it is left as it is, in its structured form.
+    untouched = SimpleNamespace(longrepr=("file.py", 3, "assert 1 == 2"), sections=[])
+    redact_report(untouched)  # type: ignore[arg-type]
+    assert untouched.longrepr == ("file.py", 3, "assert 1 == 2")
+
+
+def test_every_password_the_environment_hands_the_tests_is_registered(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(net, "_values", set())
+    given = {
+        "PROBEOWL_TEST_MSSQL_ADMIN_URL": "mssql+mssqlpython://admin:Pt-admin-url-x1@127.0.0.1/t",
+        "PROBEOWL_TEST_POSTGRESQL_URL": "postgresql+psycopg://t@127.0.0.1/t?password=Pt-query-x1",
+        "PROBEOWL_STORE_URL": "postgresql+psycopg://s:Pt-store-x1@127.0.0.1/s",
+        "NATIVE_TEST_ORACLE_ADMIN_PASSWORD": "Pt-native-test-x1",
+        "NATIVE_MSSQL_ADMIN": "Pt-server-admin-x1",
+        "SEED_RO_PASSWORD": "Pt-seed-x1",
+        "PROBEOWL_NATIVE_RO_PASSWORD": "Pt-native-ro-x1",
+        "MSSQL_PW": "Pt-mssql-pw-x1",
+        "PROBEOWL_CONFIG": "C:/not/a/password",
+        "PATH": "C:/Windows",
+    }
+    for name, value in given.items():
+        monkeypatch.setenv(name, value)
+    net.hide_the_environments()
+    text = " ".join(given.values())
+    assert net.hidden(text).count("***") == 8
+    assert "C:/not/a/password" in net.hidden(text) and "C:/Windows" in net.hidden(text)
+    assert not any(
+        value.startswith("Pt-") and value in net.hidden(text) for value in given.values()
+    )
