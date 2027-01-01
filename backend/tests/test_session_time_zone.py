@@ -19,6 +19,7 @@ from probeowl.connectors.oracle import (
 from probeowl.errors import ConnectorError
 from probeowl.model import SqlBinding
 from probeowl.model.connector import SqlConnector
+from probeowl.secrets import Secret
 
 PLUS_FOUR = timezone(timedelta(hours=4))
 
@@ -72,9 +73,11 @@ def test_the_session_is_set_to_the_bindings_offset_or_the_databases_own() -> Non
 
 
 def test_the_guards_say_the_time_zone_before_a_connection_is_open() -> None:
-    guards = OracleAdapter(binding(time_zone="+04:00"), "").guards()
+    guards = OracleAdapter(binding(time_zone="+04:00"), Secret("")).guards()
     assert "TIME_ZONE '+04:00' (from the binding)" in guards
-    assert "TIME_ZONE DBTIMEZONE (the database's own)" in OracleAdapter(binding(), "").guards()
+    assert (
+        "TIME_ZONE DBTIMEZONE (the database's own)" in OracleAdapter(binding(), Secret("")).guards()
+    )
 
 
 # --- Oracle: a time with an offset is sent as its instant --------------------------------------
@@ -98,7 +101,7 @@ def test_a_time_without_an_offset_and_other_values_are_sent_as_they_are() -> Non
 
 
 def mariadb() -> MariaDbAdapter:
-    return MariaDbAdapter(binding(database="access"), "")
+    return MariaDbAdapter(binding(database="access"), Secret(""))
 
 
 AT = {"at": datetime(2026, 11, 7, 14, 0, tzinfo=PLUS_FOUR)}

@@ -25,7 +25,7 @@ from probeowl.model.application import Application
 from probeowl.model.check import LoadedApplication, load_applications
 from probeowl.model.connector import RestConnector, SqlConnector
 from probeowl.model.run import Actor, ActorKind
-from probeowl.secrets import check_keychain
+from probeowl.secrets import Secret, check_keychain
 from probeowl.store.audit import AuditEvent, append_event
 from probeowl.store.engine import create_store_engine
 from probeowl.store.tables import LOCAL_WORKSPACE
@@ -41,7 +41,7 @@ class Answers:
     application: dict[str, Any]
     connector: dict[str, Any]
     # By environment; never written to a file.
-    passwords: dict[str, str] = field(default_factory=dict)
+    passwords: dict[str, Secret] = field(default_factory=dict)
 
     @property
     def name(self) -> str:

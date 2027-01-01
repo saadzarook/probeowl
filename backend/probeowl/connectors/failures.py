@@ -11,6 +11,8 @@ from collections.abc import Iterable
 from enum import StrEnum
 from typing import NamedTuple
 
+from probeowl.secrets import Secret
+
 MASKED = "[masked]"
 # To the end of the text when a quote is never closed: masking too much beats too little.
 _QUOTED = re.compile(r"""'[^']*(?:'|$)|"[^"]*(?:"|$)|`[^`]*(?:`|$)""")
@@ -76,12 +78,14 @@ def show_raw_driver_errors(on: bool) -> None:
     _raw_driver_errors = on
 
 
-def driver_log_text(text: str, raw: str, password: str, parameters: Iterable[object] = ()) -> str:
+def driver_log_text(
+    text: str, raw: str, password: Secret, parameters: Iterable[object] = ()
+) -> str:
     """What the log may hold of a driver's error. A password never, even with the debug flag."""
     if _raw_driver_errors:
-        return raw.replace(password, "[redacted]") if password else raw
+        return raw.replace(password.reveal(), "[redacted]") if password else raw
     if password:
-        text = text.replace(password, "[redacted]")
+        text = text.replace(password.reveal(), "[redacted]")
     text = _QUOTED.sub(MASKED, text)
     for value in parameters:
         if value is not None and str(value):

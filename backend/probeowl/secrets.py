@@ -8,9 +8,12 @@ PYTHON_KEYRING_BACKEND or a keyringrc.cfg names. With none of them available, a 
 and a read finds nothing; no other backend is ever tried.
 """
 
+import hmac
 import importlib
 import os
 import sys
+from collections.abc import Callable
+from typing import Final, NoReturn
 
 from keyring.backend import KeyringBackend
 from keyring.errors import KeyringError
@@ -33,13 +36,63 @@ NO_KEYCHAIN = (
 )
 
 
-def without_line_break(value: str) -> str:
-    """value without line breaks at its end (CR, LF or both), as one pasted or exported from a
-    file carries; nothing else is ever changed (#84)."""
-    return value.rstrip("\r\n")
+HIDDEN: Final = "***"
 
 
-def resolve_secret(ref: str) -> str:
+class Secret:
+    """A password or a token, which nothing can print (#327).
+
+    Its str, repr and any format of it are ***, so a traceback that shows a fixture or a local,
+    a log line and an error message all show *** and never the value. reveal() is the one way
+    to the value, called only where it is handed over: to a database driver, a request's
+    header, or the keychain. It is never pickled, and it is not hashable, so it is no key.
+    """
+
+    __slots__ = ("__value",)
+    __hash__ = None  # type: ignore[assignment]
+
+    def __init__(self, value: str) -> None:
+        self.__value = value
+
+    def reveal(self) -> str:
+        """The value itself. Keep it in no variable that outlives the hand-over."""
+        return self.__value
+
+    def __repr__(self) -> str:
+        return HIDDEN
+
+    def __str__(self) -> str:
+        return HIDDEN
+
+    def __format__(self, spec: str) -> str:
+        return HIDDEN
+
+    def __bool__(self) -> bool:
+        return bool(self.__value)
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Secret):
+            return NotImplemented
+        return hmac.compare_digest(self.__value.encode(), other.reveal().encode())
+
+    def __reduce__(self) -> NoReturn:
+        raise TypeError("a secret is never pickled or copied to another process")
+
+    def without_line_break(self) -> "Secret":
+        """This secret without line breaks at its end (CR, LF or both), as one pasted or
+        exported from a file carries; nothing else is ever changed (#84)."""
+        return Secret(self.__value.rstrip("\r\n"))
+
+    def ends_with_line_break(self) -> bool:
+        """Whether without_line_break would change it."""
+        return self.__value != self.__value.rstrip("\r\n")
+
+
+# What reads the secret a reference names: resolve_secret, or a stand-in for a draft or a test.
+SecretReader = Callable[[str], Secret]
+
+
+def resolve_secret(ref: str) -> Secret:
     """Return the credential a keyring: or env: reference points at."""
     if ref.startswith("keyring:"):
         return _from_keyring(ref.removeprefix("keyring:"))
@@ -52,7 +105,7 @@ def resolve_secret(ref: str) -> str:
     )
 
 
-def _from_keyring(target: str) -> str:
+def _from_keyring(target: str) -> Secret:
     service, _, username = target.partition("/")
     if not service or not username:
         raise ConfigError(f"keyring reference needs <service>/<username>, got {target!r}")
@@ -65,14 +118,14 @@ def _from_keyring(target: str) -> str:
     return value
 
 
-def save_secret(service: str, username: str, value: str) -> None:
+def save_secret(service: str, username: str, value: Secret) -> None:
     """Save a credential in the system keychain; KeychainUnavailable if there is none.
 
     A failed write is refused, never retried in another backend.
     """
     keychain = _keychain()
     try:
-        keychain.set_password(service, username, value)
+        keychain.set_password(service, username, value.reveal())
     except KeyringError as err:
         raise KeychainUnavailable(f"the system keychain could not be written: {err}") from err
 
@@ -82,11 +135,11 @@ def check_keychain() -> None:
     _keychain()
 
 
-def _from_env(name: str) -> str:
+def _from_env(name: str) -> Secret:
     value = os.environ.get(name)
     if not value:
         raise ConfigError(f"environment variable {name} is not set")
-    return value
+    return Secret(value)
 
 
 def _keychain() -> KeyringBackend:
@@ -120,13 +173,14 @@ def secret_saved(ref: str) -> bool:
     return entry is None or read_keychain(*entry) is not None
 
 
-def read_keychain(service: str, username: str) -> str | None:
+def read_keychain(service: str, username: str) -> Secret | None:
     """The keychain's value for this entry, or None when there is none. Never logged."""
     keychain = _keychain()
     try:
-        return keychain.get_password(service, username)
+        value = keychain.get_password(service, username)
     except KeyringError as err:
         raise KeychainUnavailable(f"the system keychain could not be read: {err}") from err
+    return None if value is None else Secret(value)
 
 
 def delete_keychain(service: str, username: str) -> None:

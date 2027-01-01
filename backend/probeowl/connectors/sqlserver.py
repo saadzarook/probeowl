@@ -24,6 +24,7 @@ from probeowl.guards.dialects import SQLSERVER
 from probeowl.guards.statement import GuardedQuery, ParameterValue
 from probeowl.model.connector import SqlBinding
 from probeowl.model.schema import TableSchema
+from probeowl.secrets import Secret
 
 DEFAULT_PORT = 1433
 LOGIN_TIMEOUT_S = 5
@@ -311,13 +312,13 @@ def _type(name: str, length: int | None, precision: int | None, scale: int | Non
     return name
 
 
-def connection_string(binding: SqlBinding, password: str) -> str:
+def connection_string(binding: SqlBinding, password: Secret) -> str:
     """Build an mssql-python connection string for a binding."""
     parts = {
         "Server": f"{binding.host},{binding.port or DEFAULT_PORT}",
         "Database": binding.database,
         "UID": binding.user,
-        "PWD": password,
+        "PWD": password.reveal(),
         # Always encrypted: the model refuses encrypt: false for SQL Server.
         "Encrypt": "yes",
         "TrustServerCertificate": "yes" if binding.trust_server_certificate else "no",

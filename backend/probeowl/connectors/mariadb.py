@@ -77,7 +77,7 @@ class MariaDbAdapter(SqlAdapter):
             host=self._binding.host,
             port=self._binding.port or DEFAULT_PORT,
             user=self._binding.user,
-            password=self._password,
+            password=self._password.reveal(),
             database=self._binding.database,
             charset="utf8mb4",
             autocommit=True,

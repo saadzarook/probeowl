@@ -59,8 +59,8 @@ class SecretWrites:
             with self._store.begin() as conn:
                 append_event(conn, self._workspace, event)
                 # A line break at the end, as a pasted password may carry, is never saved (#84).
-                password = secrets.without_line_break(body.password.get_secret_value())
-                secrets.save_secret(service, username, password)
+                password = secrets.Secret(body.password.get_secret_value())
+                secrets.save_secret(service, username, password.without_line_break())
                 saved = True
         except BaseException:
             if saved:
@@ -89,7 +89,7 @@ class SecretWrites:
         return entry
 
 
-def _put_back(service: str, username: str, previous: str | None) -> None:
+def _put_back(service: str, username: str, previous: secrets.Secret | None) -> None:
     """The keychain as it was before a save that could not be audited."""
     if previous is None:
         secrets.delete_keychain(service, username)

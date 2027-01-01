@@ -13,6 +13,7 @@ from probeowl.connectors.rest import RestAdapter
 from probeowl.connectors.sqlserver import SqlServerAdapter
 from probeowl.errors import ConfigError
 from probeowl.model import Connector
+from probeowl.secrets import Secret
 
 connector: TypeAdapter[Connector] = TypeAdapter(Connector)
 
@@ -32,9 +33,9 @@ def sql(kind: str) -> Any:
 def test_each_sql_type_gets_its_adapter_with_the_resolved_secret() -> None:
     asked: list[str] = []
 
-    def secrets(ref: str) -> str:
+    def secrets(ref: str) -> Secret:
         asked.append(ref)
-        return "pw"
+        return Secret("pw")
 
     assert isinstance(open_connector(sql("sqlserver"), "uat", secrets), SqlServerAdapter)
     assert isinstance(open_connector(sql("oracle"), "uat", secrets), OracleAdapter)
@@ -54,9 +55,9 @@ def test_a_rest_connector_resolves_its_token_only_when_it_has_one() -> None:
     )
     asked: list[str] = []
 
-    def token(ref: str) -> str:
+    def token(ref: str) -> Secret:
         asked.append(ref)
-        return "token"
+        return Secret("token")
 
     adapter = open_connector(rest, "uat", token)
     assert isinstance(adapter, RestAdapter)
@@ -68,17 +69,19 @@ def test_a_rest_connector_resolves_its_token_only_when_it_has_one() -> None:
 
 
 def test_no_binding_in_the_environment_is_none() -> None:
-    assert open_connector(sql("sqlserver"), "prod", lambda ref: "pw") is None
+    assert open_connector(sql("sqlserver"), "prod", lambda ref: Secret("pw")) is None
 
 
 def test_a_mariadb_connector_gets_its_adapter() -> None:
-    assert isinstance(open_connector(sql("mariadb"), "uat", lambda ref: "pw"), MariaDbAdapter)
+    assert isinstance(
+        open_connector(sql("mariadb"), "uat", lambda ref: Secret("pw")), MariaDbAdapter
+    )
 
 
 def test_an_unreadable_secret_stops_the_run_from_starting(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    def missing(ref: str) -> str:
+    def missing(ref: str) -> Secret:
         raise ConfigError("environment variable PROBEOWL_DB_UAT is not set")
 
     with pytest.raises(ConfigError, match="cannot be read") as failure:
@@ -94,9 +97,9 @@ def test_a_secret_ending_in_a_line_break_loses_it_with_a_fixed_warning(
     caplog: pytest.LogCaptureFixture, ending: str
 ) -> None:
     # As `echo pw > file` and an export on Windows leave it (#84).
-    adapter = open_connector(sql("mariadb"), "uat", lambda ref: f"s3cret-pw{ending}")
+    adapter = open_connector(sql("mariadb"), "uat", lambda ref: Secret(f"s3cret-pw{ending}"))
     assert isinstance(adapter, MariaDbAdapter)
-    assert adapter._password == "s3cret-pw"
+    assert adapter._password == Secret("s3cret-pw")
     assert (
         "connector db in uat: its secret ended with a line break, which was removed" in caplog.text
     )
@@ -104,12 +107,12 @@ def test_a_secret_ending_in_a_line_break_loses_it_with_a_fixed_warning(
 
 
 def test_only_line_breaks_are_taken_from_a_secret(caplog: pytest.LogCaptureFixture) -> None:
-    adapter = open_connector(sql("mariadb"), "uat", lambda ref: " pw\t ")
+    adapter = open_connector(sql("mariadb"), "uat", lambda ref: Secret(" pw\t "))
     assert isinstance(adapter, MariaDbAdapter)
-    assert adapter._password == " pw\t "
+    assert adapter._password == Secret(" pw\t ")
     assert "line break" not in caplog.text
 
 
 def test_a_secret_that_is_only_a_line_break_is_empty() -> None:
     with pytest.raises(ConfigError, match="the secret of connector db in uat is empty"):
-        open_connector(sql("mariadb"), "uat", lambda ref: "\r\n")
+        open_connector(sql("mariadb"), "uat", lambda ref: Secret("\r\n"))

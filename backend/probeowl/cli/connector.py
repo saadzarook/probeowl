@@ -27,7 +27,7 @@ from probeowl.errors import ConfigError, ProbeOwlError, unknown_application
 from probeowl.model.check import LoadedApplication, check_folder, load_applications
 from probeowl.model.connector import RestConnector, SqlConnector
 from probeowl.model.run import Actor, ActorKind
-from probeowl.secrets import check_keychain
+from probeowl.secrets import Secret, check_keychain
 from probeowl.store import migrate
 from probeowl.store.audit import AuditEvent, append_event
 from probeowl.store.engine import create_store_engine
@@ -106,7 +106,7 @@ class _Change:
         self.after = after
         self.kind = kind
         self.bound = bound
-        self.passwords: dict[str, str] = {}
+        self.passwords: dict[str, Secret] = {}
 
 
 def _pick(applications: dict[str, LoadedApplication], name: str | None) -> LoadedApplication:
@@ -135,7 +135,7 @@ def _ask_bindings(
     document: dict[str, Any],
     environments: list[str],
     previous: dict[str, Any],
-    passwords: dict[str, str],
+    passwords: dict[str, Secret],
 ) -> dict[str, dict[str, Any]]:
     """A binding for each environment the person chooses to bind; at least one."""
     specs = _environments(app)
@@ -165,7 +165,7 @@ def _new_connector(app: LoadedApplication, connector: str) -> _Change:
     }
     if kind != "rest":
         document["guards"] = {"row_ceiling": DEFAULT_ROW_CEILING}
-    passwords: dict[str, str] = {}
+    passwords: dict[str, Secret] = {}
     document["environments"] = _ask_bindings(
         app, document, list(app.application.environments), {}, passwords
     )
@@ -195,7 +195,7 @@ def _bind_more(app: LoadedApplication, connector: str) -> _Change:
     previous = first.model_dump(mode="json", by_alias=True, exclude_none=True) if first else {}
     previous.pop("secret", None)
     document = {"connector": connector, "type": current.type}
-    passwords: dict[str, str] = {}
+    passwords: dict[str, Secret] = {}
     bindings = _ask_bindings(app, document, missing, previous, passwords)
     change = _Change(path, before, with_bindings(before, bindings), current.type, list(bindings))
     change.passwords = passwords

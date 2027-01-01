@@ -17,6 +17,7 @@ from probeowl.connectors.factory import open_connector
 from probeowl.engine.runner import run_probe
 from probeowl.model import Entity, Outcome, Probe, RunStatus
 from probeowl.model.connector import RestConnector, SqlConnector
+from probeowl.secrets import Secret
 from tests.store_databases import store_database_url
 
 pytestmark = pytest.mark.database
@@ -129,7 +130,7 @@ def test_mariadb_a_ledger_is_looked_up_by_the_id_a_rest_api_returned(
     )
     connectors = {
         "checkout_api": open_connector(rest, "uat"),
-        "ledger_db": open_connector(sql, "uat", secrets=lambda _ref: password),
+        "ledger_db": open_connector(sql, "uat", secrets=lambda _ref: Secret(password)),
     }
     try:
         result = run_probe(probe, entity, "pay_77", connectors, rest_connectors={"checkout_api"})

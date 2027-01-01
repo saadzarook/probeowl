@@ -1,6 +1,8 @@
 #!/bin/bash
 # Author: @SaadZarook
-# Creates the login and database the database tests use, on one server. Safe to run again.
+# Creates the login and database the database tests use, on one server. Safe to run again: a
+# login that exists is given the password the keychain holds, which is how one is rotated
+# (passwords.py rotate <name>, then this).
 # Run from Git Bash with the passwords exported (see README.md):
 #     bash dev/native/create_test_users.sh mssql|mariadb|oracle|postgresql
 set -euo pipefail
@@ -28,8 +30,13 @@ mssql() {
   sqlcmd -C -b -S 127.0.0.1,1433 -U sa <<SQL
 IF SUSER_ID('$TEST_USER') IS NULL
     CREATE LOGIN [$TEST_USER] WITH PASSWORD = '$NATIVE_TEST_MSSQL_PASSWORD', CHECK_POLICY = OFF;
+ELSE
+    -- The password in the keychain is the one the tests use.
+    ALTER LOGIN [$TEST_USER] WITH PASSWORD = '$NATIVE_TEST_MSSQL_PASSWORD', CHECK_POLICY = OFF;
 IF SUSER_ID('$TEST_ADMIN') IS NULL
     CREATE LOGIN [$TEST_ADMIN] WITH PASSWORD = '$NATIVE_TEST_MSSQL_ADMIN_PASSWORD', CHECK_POLICY = OFF;
+ELSE
+    ALTER LOGIN [$TEST_ADMIN] WITH PASSWORD = '$NATIVE_TEST_MSSQL_ADMIN_PASSWORD', CHECK_POLICY = OFF;
 -- What an earlier version of this script gave probeowl_test, taken back.
 REVOKE ALTER ANY LOGIN FROM [$TEST_USER];
 REVOKE VIEW SERVER PERFORMANCE STATE FROM [$TEST_USER];
@@ -77,6 +84,9 @@ mariadb_users() {
 CREATE DATABASE IF NOT EXISTS \`$TEST_DATABASE\`;
 CREATE USER IF NOT EXISTS '$TEST_USER'@'%' IDENTIFIED BY '$NATIVE_TEST_MARIADB_PASSWORD';
 CREATE USER IF NOT EXISTS '$TEST_ADMIN'@'%' IDENTIFIED BY '$NATIVE_TEST_MARIADB_ADMIN_PASSWORD';
+-- The password in the keychain is the one the tests use.
+ALTER USER '$TEST_USER'@'%' IDENTIFIED BY '$NATIVE_TEST_MARIADB_PASSWORD';
+ALTER USER '$TEST_ADMIN'@'%' IDENTIFIED BY '$NATIVE_TEST_MARIADB_ADMIN_PASSWORD';
 -- What an earlier version of this script gave probeowl_test, taken back.
 REVOKE ALL PRIVILEGES, GRANT OPTION FROM '$TEST_USER'@'%';
 GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, DROP, ALTER, INDEX, REFERENCES
@@ -99,10 +109,15 @@ BEGIN
   SELECT COUNT(*) INTO found FROM dba_users WHERE username = UPPER('$TEST_USER');
   IF found = 0 THEN
     EXECUTE IMMEDIATE 'CREATE USER $TEST_USER IDENTIFIED BY "$NATIVE_TEST_ORACLE_PASSWORD" QUOTA UNLIMITED ON USERS';
+  ELSE
+    -- The password in the keychain is the one the tests use.
+    EXECUTE IMMEDIATE 'ALTER USER $TEST_USER IDENTIFIED BY "$NATIVE_TEST_ORACLE_PASSWORD"';
   END IF;
   SELECT COUNT(*) INTO found FROM dba_users WHERE username = UPPER('$TEST_ADMIN');
   IF found = 0 THEN
     EXECUTE IMMEDIATE 'CREATE USER $TEST_ADMIN IDENTIFIED BY "$NATIVE_TEST_ORACLE_ADMIN_PASSWORD"';
+  ELSE
+    EXECUTE IMMEDIATE 'ALTER USER $TEST_ADMIN IDENTIFIED BY "$NATIVE_TEST_ORACLE_ADMIN_PASSWORD"';
   END IF;
   -- What an earlier version of this script gave probeowl_test, taken back.
   BEGIN

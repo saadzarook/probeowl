@@ -42,7 +42,7 @@ from probeowl.model.connector_status import (
     PlanAccess,
     SecretState,
 )
-from probeowl.secrets import keychain_entry
+from probeowl.secrets import SecretReader, keychain_entry
 
 CACHE_S = 60.0
 # As for plan checks: Oracle's EXPLAIN PLAN takes longer than a keyed lookup.
@@ -84,9 +84,7 @@ class ConnectionSource(Protocol):
 StatusOpener = Callable[[SqlConnector, str], StatusSource | None]
 ConnectionOpener = Callable[[SqlConnector | RestConnector, str], ConnectionSource | None]
 # A binding not saved yet: its secret comes from the request, not the keychain.
-DraftOpener = Callable[
-    [SqlConnector | RestConnector, str, Callable[[str], str]], ConnectionSource | None
-]
+DraftOpener = Callable[[SqlConnector | RestConnector, str, SecretReader], ConnectionSource | None]
 
 
 def open_for_status(connector: SqlConnector, environment: str) -> StatusSource | None:
@@ -173,7 +171,7 @@ class ConnectorStatuses:
         application: str,
         connector: SqlConnector | RestConnector,
         environment: str,
-        secrets: Callable[[str], str],
+        secrets: SecretReader,
     ) -> ConnectionTest:
         """Connect once to a binding that is not saved yet, and say how it went.
 

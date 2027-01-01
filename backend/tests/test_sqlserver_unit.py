@@ -14,6 +14,7 @@ from probeowl.connectors.sql import SqlLimits
 from probeowl.connectors.sqlserver import SqlServerAdapter, connection_string, input_size
 from probeowl.errors import ConfigError, GuardViolation
 from probeowl.model import SqlBinding
+from probeowl.secrets import Secret
 
 
 def binding(**changes: Any) -> SqlBinding:
@@ -27,25 +28,25 @@ def binding(**changes: Any) -> SqlBinding:
 
 
 def test_connection_string_encrypts_and_names_the_app() -> None:
-    assert connection_string(binding(), "pw") == (
+    assert connection_string(binding(), Secret("pw")) == (
         "Server=wallet-sql-ro,1433;Database=wallet;UID=probeowl_ro;PWD=pw;"
         "Encrypt=yes;TrustServerCertificate=no"
     )
 
 
 def test_a_replica_binding_asks_for_read_only_intent() -> None:
-    assert "ApplicationIntent=ReadOnly" in connection_string(binding(replica=True), "pw")
+    assert "ApplicationIntent=ReadOnly" in connection_string(binding(replica=True), Secret("pw"))
 
 
 def test_trust_server_certificate_is_only_on_when_the_binding_says() -> None:
     assert "TrustServerCertificate=yes" in connection_string(
-        binding(trust_server_certificate=True, port=14330), "pw"
+        binding(trust_server_certificate=True, port=14330), Secret("pw")
     )
 
 
 @pytest.mark.parametrize("password", ["a;b", "a}b", "{ab", " padded "])
 def test_a_password_with_special_characters_is_braced(password: str) -> None:
-    text = connection_string(binding(), password)
+    text = connection_string(binding(), Secret(password))
     braced = "{" + password.replace("}", "}}") + "}"
     assert f"PWD={braced};" in text
 
@@ -78,7 +79,7 @@ def test_a_decimal_keeps_its_scale() -> None:
 
 def test_the_guard_runs_before_any_connection() -> None:
     # The host does not exist: a GuardViolation (not a connection error) proves no attempt.
-    adapter = SqlServerAdapter(binding(host="no-such-host.invalid"), "pw")
+    adapter = SqlServerAdapter(binding(host="no-such-host.invalid"), Secret("pw"))
     with pytest.raises(GuardViolation, match="only a SELECT"):
         adapter.lookup("DELETE FROM topups WHERE id = :id", {"id": "x"}, max_rows=10)
     with pytest.raises(GuardViolation, match="names database payroll"):
@@ -87,7 +88,7 @@ def test_the_guard_runs_before_any_connection() -> None:
 
 def classify(message: str) -> Failure:
     error = mssql_python.Error("Statement execution failed", message)
-    return SqlServerAdapter(binding(), "pw")._classify(error)
+    return SqlServerAdapter(binding(), Secret("pw"))._classify(error)
 
 
 @pytest.mark.parametrize(
@@ -116,7 +117,7 @@ def test_a_connection_string_the_driver_rejects_is_a_config_error(
         raise ConnectionStringParseError(["Error parsing value for keyword 'pwd': s3cret"])
 
     monkeypatch.setattr(mssql_python, "connect", reject)
-    adapter = SqlServerAdapter(binding(), "s3cret")
+    adapter = SqlServerAdapter(binding(), Secret("s3cret"))
     with pytest.raises(ConfigError, match="does not form a valid SQL Server connection") as failure:
         adapter.lookup("SELECT id FROM topups WHERE id = :id", {"id": "x"}, max_rows=1)
     assert "s3cret" not in str(failure.value)
@@ -139,7 +140,9 @@ def test_the_statement_timeout_is_the_query_timeout_not_the_login_timeout(
         return FakeConnection()
 
     monkeypatch.setattr(mssql_python, "connect", connect)
-    connection = SqlServerAdapter(binding(), "pw", SqlLimits(statement_timeout_s=3))._connect()
+    connection = SqlServerAdapter(
+        binding(), Secret("pw"), SqlLimits(statement_timeout_s=3)
+    )._connect()
     assert connection.timeout == 3
     assert opened[0]["timeout"] == 5  # the login timeout
 
@@ -147,7 +150,7 @@ def test_the_statement_timeout_is_the_query_timeout_not_the_login_timeout(
 def test_encryption_is_never_turned_off() -> None:
     # mssql-python (ODBC Driver 18) encrypts and verifies by default; the string says so too.
     for changes in ({}, {"trust_server_certificate": True}, {"replica": True}):
-        text = connection_string(binding(**changes), "pw")
+        text = connection_string(binding(**changes), Secret("pw"))
         assert "Encrypt=yes" in text
         assert "Encrypt=no" not in text and "Encrypt=optional" not in text.lower()
 

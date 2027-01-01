@@ -11,6 +11,7 @@ from probeowl.connectors.schema import MAX_TABLES, ColumnRow, IndexColumnRow, as
 from probeowl.connectors.sql import SqlAdapter
 from probeowl.connectors.sqlserver import SqlServerAdapter
 from probeowl.model import SqlBinding
+from probeowl.secrets import Secret
 
 BINDING = SqlBinding(host="db-ro", database="wallet", user="probeowl_ro", secret="env:PW")
 
@@ -90,7 +91,7 @@ def imported(adapter: SqlAdapter, answers: dict[str, list[tuple[Any, ...]]]) -> 
 
 def test_mariadb_reads_its_own_database_only() -> None:
     tables, catalog = imported(
-        MariaDbAdapter(BINDING, "pw"),
+        MariaDbAdapter(BINDING, Secret("pw")),
         {
             "information_schema.COLUMNS": [
                 ("cards", "card_id", "varchar(10)", "NO"),
@@ -129,7 +130,7 @@ def test_sql_server_writes_types_as_people_do(
     data_type: str, length: int | None, precision: int | None, scale: int | None, expected: str
 ) -> None:
     tables, _ = imported(
-        SqlServerAdapter(BINDING, "pw"),
+        SqlServerAdapter(BINDING, Secret("pw")),
         {
             "INFORMATION_SCHEMA.COLUMNS": [
                 ("dbo", "topups", "x", data_type, length, precision, scale, "NO")
@@ -146,7 +147,7 @@ def test_sql_server_writes_types_as_people_do(
 def test_oracle_reads_the_binding_schema_and_shows_names_in_lower_case() -> None:
     binding = BINDING.model_copy(update={"db_schema": "ledger"})
     tables, catalog = imported(
-        OracleAdapter(binding, "pw"),
+        OracleAdapter(binding, Secret("pw")),
         {
             "all_tab_columns": [
                 ("LEDGER_ENTRIES", "TXN_ID", "VARCHAR2", 20, None, None, "N"),

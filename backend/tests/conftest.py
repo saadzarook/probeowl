@@ -16,6 +16,7 @@ from probeowl.guards.breaker import CircuitBreaker
 from probeowl.model.check import LoadedApplication, load_applications
 from probeowl.model.connector import RestConnector, SqlConnector
 from probeowl.runs import RunLimits, RunService
+from probeowl.secrets import Secret
 from probeowl.store.engine import create_store_engine
 from probeowl.store.migrate import upgrade
 from tests.card_fakes import card_connectors
@@ -27,15 +28,20 @@ EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 
 
 class MemoryKeychain:
-    """Stands in for this machine's keychain: an entry exists until a test says otherwise."""
+    """Stands in for this machine's keychain: an entry exists until a test says otherwise.
+
+    It holds the values as text, as a keychain does, so a test can say what was saved; what it
+    hands back is a Secret, as the real functions' is.
+    """
 
     def __init__(self) -> None:
         self.entries: dict[tuple[str, str], str] = {}
         self.absent: set[tuple[str, str]] = set()  # entries a test removed or never had
         self.every_entry_saved = True  # unless a test sets up the keychain it wants
 
-    def read(self, service: str, username: str) -> str | None:
-        return self.entries.get((service, username))
+    def read(self, service: str, username: str) -> Secret | None:
+        value = self.entries.get((service, username))
+        return None if value is None else Secret(value)
 
     def saved(self, ref: str) -> bool:
         entry = secrets.keychain_entry(ref)
@@ -43,8 +49,8 @@ class MemoryKeychain:
             return True
         return self.every_entry_saved and entry not in self.absent
 
-    def save(self, service: str, username: str, value: str) -> None:
-        self.entries[(service, username)] = value
+    def save(self, service: str, username: str, value: Secret) -> None:
+        self.entries[(service, username)] = value.reveal()
         self.absent.discard((service, username))
 
     def delete(self, service: str, username: str) -> None:

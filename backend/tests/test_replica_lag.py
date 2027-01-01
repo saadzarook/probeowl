@@ -14,6 +14,7 @@ from probeowl.connectors.oracle import OracleAdapter, apply_lag_seconds
 from probeowl.connectors.sql import LagUnknown, SqlAdapter
 from probeowl.connectors.sqlserver import SqlServerAdapter
 from probeowl.model import SqlBinding
+from probeowl.secrets import Secret
 
 BINDING = SqlBinding(host="db-ro", database="access", user="ro", secret="env:PW", replica=True)
 
@@ -56,7 +57,7 @@ MARIADB_COLUMNS = ["Slave_IO_Running", "Seconds_Behind_Master"]
 
 def test_mariadb_reads_seconds_behind_master() -> None:
     connection = Connection(("Yes", 7), MARIADB_COLUMNS)
-    adapter = with_connection(MariaDbAdapter(BINDING, "pw"), connection)
+    adapter = with_connection(MariaDbAdapter(BINDING, Secret("pw")), connection)
     lag = adapter.replica_lag()
     assert (lag.seconds, lag.note) == (7.0, "replica lag 7 s")
     assert connection.sent == ["SHOW REPLICA STATUS"]
@@ -64,7 +65,7 @@ def test_mariadb_reads_seconds_behind_master() -> None:
 
 def test_mariadb_stopped_replication_is_infinitely_behind() -> None:
     adapter = with_connection(
-        MariaDbAdapter(BINDING, "pw"), Connection(("No", None), MARIADB_COLUMNS)
+        MariaDbAdapter(BINDING, Secret("pw")), Connection(("No", None), MARIADB_COLUMNS)
     )
     lag = adapter.replica_lag()
     assert lag.seconds == math.inf
@@ -72,7 +73,9 @@ def test_mariadb_stopped_replication_is_infinitely_behind() -> None:
 
 
 def test_mariadb_without_replication_the_lag_is_unknown() -> None:
-    adapter = with_connection(MariaDbAdapter(BINDING, "pw"), Connection(None, MARIADB_COLUMNS))
+    adapter = with_connection(
+        MariaDbAdapter(BINDING, Secret("pw")), Connection(None, MARIADB_COLUMNS)
+    )
     lag = adapter.replica_lag()
     assert lag.seconds is None
     assert lag.note == (
@@ -82,7 +85,7 @@ def test_mariadb_without_replication_the_lag_is_unknown() -> None:
 
 def test_a_missing_privilege_leaves_the_lag_unknown_with_the_reason() -> None:
     denied = pymysql.err.OperationalError(1227, "Access denied; you need REPLICA MONITOR")
-    adapter = with_connection(MariaDbAdapter(BINDING, "pw"), Connection(None, [], denied))
+    adapter = with_connection(MariaDbAdapter(BINDING, Secret("pw")), Connection(None, [], denied))
     lag = adapter.replica_lag()
     assert lag.seconds is None
     assert lag.note == "replica lag unknown: missing REPLICA MONITOR"
@@ -102,7 +105,7 @@ def test_a_missing_privilege_leaves_the_lag_unknown_with_the_reason() -> None:
 )
 def test_sql_server_reads_secondary_lag_seconds(row: Any, expected: str) -> None:
     connection = Connection(row, ["secondary_lag_seconds"])
-    adapter = with_connection(SqlServerAdapter(BINDING, "pw"), connection)
+    adapter = with_connection(SqlServerAdapter(BINDING, Secret("pw")), connection)
     assert adapter.replica_lag().note == expected
     assert "sys.dm_hadr_database_replica_states" in connection.sent[0]
 
@@ -122,7 +125,7 @@ def test_oracle_without_an_apply_lag_it_is_unknown(value: str | None) -> None:
 
 
 def test_oracle_on_a_database_that_is_not_a_standby() -> None:
-    adapter = with_connection(OracleAdapter(BINDING, "pw"), Connection(None, ["value"]))
+    adapter = with_connection(OracleAdapter(BINDING, Secret("pw")), Connection(None, ["value"]))
     assert adapter.replica_lag().note == (
         "replica lag unknown: this database is not a Data Guard standby"
     )
@@ -130,7 +133,7 @@ def test_oracle_on_a_database_that_is_not_a_standby() -> None:
 
 def test_oracle_without_access_to_the_view_it_is_unknown() -> None:
     error = oracledb.DatabaseError("ORA-00942: table or view does not exist")
-    adapter = with_connection(OracleAdapter(BINDING, "pw"), Connection(None, [], error))
+    adapter = with_connection(OracleAdapter(BINDING, Secret("pw")), Connection(None, [], error))
     assert (
         adapter.replica_lag().note
         == "replica lag unknown: missing SELECT on SYS.V_$DATAGUARD_STATS"
@@ -141,29 +144,29 @@ def test_oracle_without_access_to_the_view_it_is_unknown() -> None:
     ("adapter", "error", "cause"),
     [
         (
-            MariaDbAdapter(BINDING, "pw"),
+            MariaDbAdapter(BINDING, Secret("pw")),
             pymysql.err.OperationalError(1227, "Access denied; you need REPLICA MONITOR"),
             "missing REPLICA MONITOR",
         ),
         (
-            MariaDbAdapter(BINDING, "pw"),
+            MariaDbAdapter(BINDING, Secret("pw")),
             pymysql.err.OperationalError(
                 1227, "Access denied; you need (at least one of) the SLAVE MONITOR privilege(s)"
             ),
             "missing SLAVE MONITOR",
         ),
         (
-            MariaDbAdapter(BINDING, "pw"),
+            MariaDbAdapter(BINDING, Secret("pw")),
             pymysql.err.OperationalError(1227, "Access denied"),
             "missing REPLICA MONITOR",
         ),
         (
-            OracleAdapter(BINDING, "pw"),
+            OracleAdapter(BINDING, Secret("pw")),
             oracledb.DatabaseError("ORA-00942: table or view does not exist"),
             "missing SELECT on SYS.V_$DATAGUARD_STATS",
         ),
         (
-            OracleAdapter(BINDING, "pw"),
+            OracleAdapter(BINDING, Secret("pw")),
             oracledb.DatabaseError("ORA-01031: insufficient privileges"),
             "missing SELECT on SYS.V_$DATAGUARD_STATS",
         ),
@@ -177,7 +180,9 @@ def test_a_missing_privilege_is_named_as_the_cause(
 
 
 def test_a_server_that_is_not_a_replica_says_so_as_the_cause() -> None:
-    lag = with_connection(SqlServerAdapter(BINDING, "pw"), Connection(None, ["x"])).replica_lag()
+    lag = with_connection(
+        SqlServerAdapter(BINDING, Secret("pw")), Connection(None, ["x"])
+    ).replica_lag()
     assert lag.cause == "the database is not in an availability group"
 
 
@@ -187,7 +192,7 @@ def test_sql_server_names_the_privilege_it_said_was_missing() -> None:
         "Statement execution failed",
         "[SQL Server]VIEW DATABASE PERFORMANCE STATE permission denied in database 'wallet'.",
     )
-    adapter = with_connection(SqlServerAdapter(BINDING, "pw"), Connection(None, [], denied))
+    adapter = with_connection(SqlServerAdapter(BINDING, Secret("pw")), Connection(None, [], denied))
     assert adapter.replica_lag().cause == "missing VIEW DATABASE PERFORMANCE STATE"
     assert (
         adapter.replica_lag().note == "replica lag unknown: missing VIEW DATABASE PERFORMANCE STATE"
@@ -209,7 +214,7 @@ def test_sql_server_names_the_privilege_it_said_was_missing() -> None:
 )
 def test_sql_server_names_the_grant_the_server_asked_for(refusal: str, grant: str) -> None:
     denied = mssql_python.Error("Statement execution failed", f"[SQL Server]{refusal}")
-    adapter = with_connection(SqlServerAdapter(BINDING, "pw"), Connection(None, [], denied))
+    adapter = with_connection(SqlServerAdapter(BINDING, Secret("pw")), Connection(None, [], denied))
     lag = adapter.replica_lag()
     assert lag.note == f"replica lag unknown: missing {grant}"
 
@@ -219,7 +224,7 @@ def test_only_the_grants_name_is_taken_from_the_refusal() -> None:
         "Statement execution failed",
         "[SQL Server]VIEW SERVER STATE permission denied for login 'probeowl_ro' on db-ro,1433",
     )
-    adapter = with_connection(SqlServerAdapter(BINDING, "pw"), Connection(None, [], denied))
+    adapter = with_connection(SqlServerAdapter(BINDING, Secret("pw")), Connection(None, [], denied))
     lag = adapter.replica_lag()
     assert "probeowl_ro" not in lag.note + (lag.cause or "")
     assert "db-ro" not in lag.note + (lag.cause or "")

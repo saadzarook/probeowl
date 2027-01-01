@@ -435,6 +435,55 @@ def test_only_the_passwords_saved_are_exported(monkeypatch: pytest.MonkeyPatch) 
     assert "NATIVE_MARIADB_ADMIN" not in found
 
 
+def test_rotate_puts_a_new_password_in_the_keychain_and_never_prints_it(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    passwords = load("passwords")
+    saved = {"test_mssql_admin": "Pt-the-old-one-x1", "test_mssql": "Pt-untouched-x1"}
+    monkeypatch.setattr(
+        passwords.keyring, "set_password", lambda service, name, value: saved.update({name: value})
+    )
+    passwords.rotate("test_mssql_admin")
+    new = saved["test_mssql_admin"]
+    # A new generated one, and only for the login named.
+    assert new != "Pt-the-old-one-x1" and new.startswith("Pt") and len(new) == 36
+    assert saved["test_mssql"] == "Pt-untouched-x1"
+    out = capsys.readouterr()
+    assert new not in out.out + out.err and "Pt-the-old-one-x1" not in out.out + out.err
+    # It says what sets it on the server: the script that makes that login.
+    assert "bash dev/native/create_test_users.sh mssql" in out.out
+    assert set(passwords.ROTATED) == {n for n in passwords.GENERATED if n.startswith("test_")}
+
+
+@pytest.mark.parametrize("name", ["ro", "rw", "mssql_admin", "nothing"])
+def test_rotate_refuses_a_login_it_does_not_set(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    passwords = load("passwords")
+    monkeypatch.setattr(
+        passwords.keyring,
+        "set_password",
+        lambda *args: pytest.fail("nothing is written for a name it refuses"),
+    )
+    with pytest.raises(SystemExit, match="name one of: test_mssql"):
+        passwords.rotate(name)
+
+
+def test_the_setup_script_sets_the_keychains_password_on_a_login_that_exists() -> None:
+    # What makes a rotation take effect: run again, it alters each test login it finds.
+    script = (NATIVE / "create_test_users.sh").read_text(encoding="utf-8")
+    for line in (
+        "ALTER LOGIN [$TEST_USER] WITH PASSWORD = '$NATIVE_TEST_MSSQL_PASSWORD'",
+        "ALTER LOGIN [$TEST_ADMIN] WITH PASSWORD = '$NATIVE_TEST_MSSQL_ADMIN_PASSWORD'",
+        "ALTER USER '$TEST_USER'@'%' IDENTIFIED BY '$NATIVE_TEST_MARIADB_PASSWORD';",
+        "ALTER USER '$TEST_ADMIN'@'%' IDENTIFIED BY '$NATIVE_TEST_MARIADB_ADMIN_PASSWORD';",
+        'ALTER USER $TEST_USER IDENTIFIED BY "$NATIVE_TEST_ORACLE_PASSWORD"',
+        'ALTER USER $TEST_ADMIN IDENTIFIED BY "$NATIVE_TEST_ORACLE_ADMIN_PASSWORD"',
+        "ALTER ROLE $TEST_USER LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD",
+    ):
+        assert line in script, line
+    # Every password reaches a server on stdin or in the environment, never as an argument.
+    assert "PASSWORD=" not in script.replace("SQLCMDPASSWORD=", "")
+
+
 def test_every_url_is_local_and_names_a_test_database(monkeypatch: pytest.MonkeyPatch) -> None:
     passwords = load("passwords")
     monkeypatch.setattr(passwords.keyring, "get_password", lambda service, name: "Pt0")

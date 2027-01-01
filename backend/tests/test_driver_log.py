@@ -15,6 +15,7 @@ from probeowl.connectors.failures import driver_log_text, show_raw_driver_errors
 from probeowl.connectors.mariadb import MariaDbAdapter
 from probeowl.errors import ConnectorError
 from probeowl.model import SqlBinding
+from probeowl.secrets import Secret
 from probeowl.server_log import configure_server_log
 from tests.test_sql_count import LOOKUP, Unreachable
 
@@ -43,17 +44,19 @@ def default_mode() -> Iterator[None]:
     ],
 )
 def test_quoted_values_are_masked_and_the_code_stays(text: str, logged: str) -> None:
-    assert driver_log_text(text, text, "pw") == logged
+    assert driver_log_text(text, text, Secret("pw")) == logged
 
 
 def test_a_password_is_removed_quoted_or_not() -> None:
-    logged = driver_log_text("login with hunter2 refused", "login with hunter2 refused", "hunter2")
+    logged = driver_log_text(
+        "login with hunter2 refused", "login with hunter2 refused", Secret("hunter2")
+    )
     assert logged == "login with [redacted] refused"
 
 
 def test_parameter_values_are_masked_even_unquoted() -> None:
     text = "no match for VP00012931 near VP000129310 or 7"
-    assert driver_log_text(text, text, "pw", ["VP00012931", 7, None]) == (
+    assert driver_log_text(text, text, Secret("pw"), ["VP00012931", 7, None]) == (
         "no match for [masked] near VP000129310 or [masked]"
     )
 
@@ -69,7 +72,7 @@ def test_a_lookup_failure_logs_no_parameter_value(caplog: pytest.LogCaptureFixtu
 
 def test_mariadb_keeps_its_code_and_message_apart_from_the_tuple() -> None:
     binding = SqlBinding(host="db", database="d", user="ro", secret="env:PW")
-    adapter = MariaDbAdapter(binding, "pw")
+    adapter = MariaDbAdapter(binding, Secret("pw"))
     error = pymysql.err.OperationalError(1045, "Access denied for user 'ro'@'10.0.0.1'")
     assert adapter._driver_text(error) == "1045 Access denied for user 'ro'@'10.0.0.1'"
 
@@ -77,9 +80,9 @@ def test_mariadb_keeps_its_code_and_message_apart_from_the_tuple() -> None:
 def test_raw_text_needs_the_flag_and_still_loses_the_password() -> None:
     masked = "value [masked]"
     text = "value 'VP00012931' with hunter2"
-    assert driver_log_text("value 'VP00012931'", "value 'VP00012931'", "hunter2") == masked
+    assert driver_log_text("value 'VP00012931'", "value 'VP00012931'", Secret("hunter2")) == masked
     show_raw_driver_errors(True)
-    assert driver_log_text("value 'VP00012931'", text, "hunter2") == (
+    assert driver_log_text("value 'VP00012931'", text, Secret("hunter2")) == (
         "value 'VP00012931' with [redacted]"
     )
 

@@ -26,6 +26,7 @@ from probeowl.errors import ConnectorError, GuardViolation
 from probeowl.guards.result import cap_result
 from probeowl.guards.statement import ParameterValue
 from probeowl.model.connector import DEFAULT_ROW_CEILING, RestBinding
+from probeowl.secrets import Secret
 
 log = logging.getLogger(__name__)
 
@@ -165,7 +166,7 @@ class RestAdapter:
     def __init__(
         self,
         binding: RestBinding,
-        token: str | None,
+        token: Secret | None,
         limits: RestLimits | None = None,
         transport: httpx.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
@@ -177,7 +178,7 @@ class RestAdapter:
         self._secrets = [token] if token else []
         headers = {"Accept": "application/json"}
         if token:
-            headers["Authorization"] = f"Bearer {token}"
+            headers["Authorization"] = f"Bearer {token.reveal()}"
         self._client = httpx.Client(
             base_url=str(binding.base_url),
             headers=headers,
@@ -311,7 +312,7 @@ class RestAdapter:
         """value with every secret replaced, inside strings, lists and dicts."""
         if isinstance(value, str):
             for secret in self._secrets:
-                value = value.replace(secret, REDACTED)
+                value = value.replace(secret.reveal(), REDACTED)
             return value
         if isinstance(value, list):
             return [self._redact(item) for item in value]

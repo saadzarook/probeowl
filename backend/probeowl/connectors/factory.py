@@ -2,7 +2,7 @@
 """Open a connector's adapter for one environment, from its binding and its secret."""
 
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import replace
 from typing import Protocol
 
@@ -15,7 +15,7 @@ from probeowl.connectors.sql import SqlAdapter, SqlLimits
 from probeowl.connectors.sqlserver import SqlServerAdapter
 from probeowl.errors import ConfigError
 from probeowl.model.connector import RestConnector, SqlConnector
-from probeowl.secrets import resolve_secret, without_line_break
+from probeowl.secrets import Secret, SecretReader, resolve_secret
 
 log = logging.getLogger(__name__)
 
@@ -45,7 +45,7 @@ class OpenConnector(Protocol):
 def open_connector(
     connector: SqlConnector | RestConnector,
     environment: str,
-    secrets: Callable[[str], str] = resolve_secret,
+    secrets: SecretReader = resolve_secret,
 ) -> RestAdapter | SqlAdapter | None:
     """The connector's adapter in environment, or None when it has no binding there."""
     if isinstance(connector, RestConnector):
@@ -67,7 +67,7 @@ def configured_guards(connector: SqlConnector, environment: str) -> list[str]:
     binding = connector.environments[environment]
     # Never connects, so it needs no password.
     adapter = _SQL_ADAPTERS[connector.type]
-    return adapter.for_binding(binding, "", _with_ceiling(connector, None)).guards()
+    return adapter.for_binding(binding, Secret(""), _with_ceiling(connector, None)).guards()
 
 
 def _with_ceiling(connector: SqlConnector, limits: SqlLimits | None) -> SqlLimits:
@@ -77,7 +77,7 @@ def _with_ceiling(connector: SqlConnector, limits: SqlLimits | None) -> SqlLimit
 def open_sql(
     connector: SqlConnector,
     environment: str,
-    secrets: Callable[[str], str] = resolve_secret,
+    secrets: SecretReader = resolve_secret,
     limits: SqlLimits | None = None,
 ) -> SqlAdapter | None:
     """The SQL connector's adapter in environment, or None when it has no binding there."""
@@ -85,7 +85,7 @@ def open_sql(
     if binding is None:
         return None
     adapter = _SQL_ADAPTERS[connector.type]
-    password = ""
+    password = Secret("")
     if adapter.needs_secret:
         password = _secret(connector, environment, binding.secret, secrets)
     return adapter.for_binding(binding, password, _with_ceiling(connector, limits))
@@ -95,8 +95,8 @@ def _secret(
     connector: SqlConnector | RestConnector,
     environment: str,
     reference: str,
-    secrets: Callable[[str], str],
-) -> str:
+    secrets: SecretReader,
+) -> Secret:
     try:
         value = secrets(reference)
     except ConfigError as err:
@@ -107,15 +107,15 @@ def _secret(
             f"the secret of connector {connector.connector} in {environment} cannot be read; "
             "the owl serve terminal says why"
         ) from None
-    trimmed = without_line_break(value)
-    if trimmed != value:
+    trimmed = value.without_line_break()
+    if value.ends_with_line_break():
         # Fixed, naming the binding: never the value or its length (#84).
         log.warning(
             "connector %s in %s: its secret ended with a line break, which was removed",
             connector.connector,
             environment,
         )
-    if trimmed == "":
+    if not trimmed:
         raise ConfigError(
             f"the secret of connector {connector.connector} in {environment} is empty; set it again"
         )

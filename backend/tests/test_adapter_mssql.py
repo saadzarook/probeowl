@@ -32,6 +32,7 @@ from probeowl.model.connector_status import PlanAccess
 from probeowl.model.run import Outcome
 from probeowl.model.runbook import ReadQueryStep
 from probeowl.model.save_check import CheckStatus
+from probeowl.secrets import Secret
 from tests import native_safety as safety
 from tests.listing_checks import list_newest, listing_sql, plan_verdict
 from tests.store_databases import check_test_database, store_database_url
@@ -51,10 +52,10 @@ ADMIN_URL = "PROBEOWL_TEST_MSSQL_ADMIN_URL"
 @dataclass(frozen=True)
 class Server:
     binding: SqlBinding
-    password: str
+    password: Secret
     table: str
     admin_binding: SqlBinding
-    admin_password: str
+    admin_password: Secret
 
     def admin(self) -> Any:
         """The tests' own connection, for setup, checks, cleanup and holding locks."""
@@ -79,7 +80,7 @@ def server() -> Iterator[Server]:
             secret="env:PROBEOWL_TEST_MSSQL_URL",
             trust_server_certificate=parsed.query.get("TrustServerCertificate") == "yes",
         )
-        password = parsed.password or ""
+        password = Secret(parsed.password or "")
         # A container starts with only master; a given URL already names a test database.
         database = TEST_DATABASE if on_master.database == "master" else on_master.database
         binding = on_master.model_copy(update={"database": database})
@@ -88,7 +89,7 @@ def server() -> Iterator[Server]:
             check_test_database(os.environ[ADMIN_URL])
             admin_url = make_url(os.environ[ADMIN_URL])
             admin_binding = binding.model_copy(update={"user": admin_url.username})
-            admin_password = admin_url.password or ""
+            admin_password = Secret(admin_url.password or "")
         admin = mssql_python.connect(
             connection_string(
                 admin_binding.model_copy(update={"database": "master"}), admin_password
@@ -326,7 +327,7 @@ def test_mssql_another_database_needs_allowed_databases(server: Server) -> None:
 
 
 def test_mssql_a_wrong_password_is_a_connector_error_without_the_password(server: Server) -> None:
-    adapter = SqlServerAdapter(server.binding, "Wrong-s3cret-pw")
+    adapter = SqlServerAdapter(server.binding, Secret("Wrong-s3cret-pw"))
     with pytest.raises(ConnectorError) as failure:
         adapter.lookup(f"SELECT id FROM {server.table} WHERE id = :id", {"id": "tp_000001"}, 1)
     assert "Wrong-s3cret-pw" not in str(failure.value)
@@ -618,7 +619,7 @@ def test_mssql_a_login_without_showplan_is_told_the_grant(server: Server) -> Non
     try:
         adapter = SqlServerAdapter(
             server.binding.model_copy(update={"user": login}),
-            password,
+            Secret(password),
             SqlLimits(statement_timeout_s=2),
         )
         access, message = adapter.plan_access()
@@ -672,7 +673,7 @@ def test_mssql_the_lag_grant_named_is_the_one_that_is_enough(server: Server) -> 
     cursor.execute(f"CREATE USER {login} FOR LOGIN {login}")
     try:
         adapter = SqlServerAdapter(
-            server.binding.model_copy(update={"user": login}), password, SqlLimits()
+            server.binding.model_copy(update={"user": login}), Secret(password), SqlLimits()
         )
         refused = adapter.replica_lag()
         adapter.close()
@@ -693,7 +694,7 @@ def test_mssql_the_lag_grant_named_is_the_one_that_is_enough(server: Server) -> 
             master.cursor().execute(f"GRANT {grant} TO {login}")
             master.close()
         adapter = SqlServerAdapter(
-            server.binding.model_copy(update={"user": login}), password, SqlLimits()
+            server.binding.model_copy(update={"user": login}), Secret(password), SqlLimits()
         )
         allowed = adapter.replica_lag()
         adapter.close()
@@ -807,7 +808,9 @@ def test_mssql_the_drift_flag_reads_a_real_import(server: Server) -> None:
 def test_mssql_test_connection_says_a_refused_login_and_never_where(server: Server) -> None:
     app = safety.application("sqlserver", server.binding, [])
     reached = safety.connection_test(app, server.adapter())
-    refused = safety.connection_test(app, SqlServerAdapter(server.binding, "Wrong-s3cret-pw"))
+    refused = safety.connection_test(
+        app, SqlServerAdapter(server.binding, Secret("Wrong-s3cret-pw"))
+    )
     assert (reached.reachable, reached.reason) == (True, None)
     assert not refused.reachable
     assert refused.reason == "authentication failed; check the login and password"

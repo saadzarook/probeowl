@@ -26,6 +26,7 @@ from probeowl.guards.statement import GuardedQuery, ParameterValue, count_query,
 from probeowl.model.connector import DEFAULT_ROW_CEILING, SqlBinding
 from probeowl.model.connector_status import PlanAccess
 from probeowl.model.schema import TableSchema
+from probeowl.secrets import Secret
 
 log = logging.getLogger(__name__)
 
@@ -57,14 +58,14 @@ class SqlAdapter(ABC):
     # Whether connecting takes the binding's password. The demo's bundled file has none.
     needs_secret: ClassVar[bool] = True
 
-    def __init__(self, binding: SqlBinding, password: str, limits: SqlLimits | None = None):
+    def __init__(self, binding: SqlBinding, password: Secret, limits: SqlLimits | None = None):
         self._binding = binding
         self._password = password
         self._limits = limits or SqlLimits()
         self._connection: Any = None
 
     @classmethod
-    def for_binding(cls, binding: SqlBinding, password: str, limits: SqlLimits) -> "SqlAdapter":
+    def for_binding(cls, binding: SqlBinding, password: Secret, limits: SqlLimits) -> "SqlAdapter":
         """This adapter on one binding. The factory opens every adapter through this."""
         return cls(binding, password, limits)
 

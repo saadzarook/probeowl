@@ -17,6 +17,7 @@ import pytest
 
 from probeowl.errors import KeychainUnavailable
 from probeowl.secrets import (
+    Secret,
     _keychain,
     delete_keychain,
     read_keychain,
@@ -65,8 +66,8 @@ def test_a_password_round_trips_and_is_never_printed(
     name: str, capfd: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
 ) -> None:
     value = f"pw-{token_hex(12)}"
-    save_secret(SERVICE, name, value)
-    assert read_keychain(SERVICE, name) == value
+    save_secret(SERVICE, name, Secret(value))
+    assert read_keychain(SERVICE, name) == Secret(value)
     assert resolve_secret(f"keyring:{SERVICE}/{name}") == value
     assert secret_saved(f"keyring:{SERVICE}/{name}")
     delete_keychain(SERVICE, name)
@@ -85,7 +86,7 @@ def test_a_write_that_fails_is_refused_and_written_nowhere(
     # The Security call fails as it would with no default keychain; the rest is the real backend.
     monkeypatch.setattr(keyring.backends.macOS.api, "set_generic_password", refused)
     with pytest.raises(KeychainUnavailable, match="could not be written"):
-        save_secret(SERVICE, name, "never-kept")
+        save_secret(SERVICE, name, Secret("never-kept"))
     monkeypatch.undo()
     assert read_keychain(SERVICE, name) is None
     assert not in_login_keychain(name)
@@ -99,7 +100,7 @@ import sys
 from probeowl.errors import KeychainUnavailable
 from probeowl.secrets import save_secret
 try:
-    save_secret("probeowl", sys.argv[1], "never-kept")
+    save_secret("probeowl", sys.argv[1], Secret("never-kept"))
 except KeychainUnavailable as err:
     print("refused:", err)
     sys.exit(0)

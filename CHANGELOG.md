@@ -8,6 +8,15 @@ scripts.
 
 ## [Unreleased]
 
+### Changed
+
+- **A password or token is a type that nothing can print** (#327). Inside ProbeOwl a connector's
+  secret is held as a `Secret` from the moment it is read from the keychain or the environment
+  until it is handed to a database driver, a request's header or the keychain. Its text in any
+  form is `***`, so a traceback, a log line and an error message show `***` and never the
+  value. No behaviour changes for a person: the API, the config files and the keychain entries
+  are as they were.
+
 ## [0.4.0] - 2027-01-01
 
 Build a check without writing one. The probe editor opens on **Blocks**: a check is a sentence

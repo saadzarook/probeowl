@@ -41,7 +41,7 @@ def folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def keychain(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
     saved: dict[str, str] = {}
     monkeypatch.setattr(
-        connector_setup, "save_secret", lambda s, u, v: saved.__setitem__(f"{s}/{u}", v)
+        connector_setup, "save_secret", lambda s, u, v: saved.__setitem__(f"{s}/{u}", v.reveal())
     )
     monkeypatch.setattr(connector_cli, "check_keychain", lambda: None)
     return saved
