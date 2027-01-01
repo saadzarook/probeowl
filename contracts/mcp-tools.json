@@ -33,8 +33,7 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Application"
+            "default": null
           },
           "environment": {
             "anyOf": [
@@ -45,8 +44,7 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Environment"
+            "default": null
           },
           "kind": {
             "$ref": "#/$defs/DraftKind"
@@ -60,11 +58,9 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Name"
+            "default": null
           },
           "text": {
-            "title": "Text",
             "type": "string"
           }
         },
@@ -72,7 +68,6 @@
           "kind",
           "text"
         ],
-        "title": "check_draftArguments",
         "type": "object"
       },
       "name": "check_draft",
@@ -83,12 +78,10 @@
             "description": "Something in the draft that looks like a secret or an address. Never any part of it.",
             "properties": {
               "line": {
-                "title": "Line",
                 "type": "integer"
               },
               "shown": {
                 "description": "The kind and length only, such as 'password (12 characters)'.",
-                "title": "Shown",
                 "type": "string"
               },
               "what": {
@@ -100,7 +93,6 @@
                   "host",
                   "ip_address"
                 ],
-                "title": "What",
                 "type": "string"
               }
             },
@@ -117,7 +109,6 @@
             "description": "One check's finding, in the save checks' own words.",
             "properties": {
               "check": {
-                "title": "Check",
                 "type": "string"
               },
               "line": {
@@ -129,11 +120,9 @@
                     "type": "null"
                   }
                 ],
-                "default": null,
-                "title": "Line"
+                "default": null
               },
               "message": {
-                "title": "Message",
                 "type": "string"
               },
               "severity": {
@@ -141,7 +130,6 @@
                   "error",
                   "warning"
                 ],
-                "title": "Severity",
                 "type": "string"
               }
             },
@@ -161,23 +149,19 @@
             "items": {
               "$ref": "#/$defs/Credential"
             },
-            "title": "Credentials",
             "type": "array"
           },
           "findings": {
             "items": {
               "$ref": "#/$defs/DraftFinding"
             },
-            "title": "Findings",
             "type": "array"
           },
           "next": {
-            "title": "Next",
             "type": "string"
           },
           "ok": {
             "description": "False on any error, and on any credential found.",
-            "title": "Ok",
             "type": "boolean"
           },
           "paste_into": {
@@ -189,8 +173,7 @@
                 "type": "null"
               }
             ],
-            "description": "Where to paste it, when ok.",
-            "title": "Paste Into"
+            "description": "Where to paste it, when ok."
           }
         },
         "required": [
@@ -234,7 +217,6 @@
         "required": [
           "kind"
         ],
-        "title": "drafting_guideArguments",
         "type": "object"
       },
       "name": "drafting_guide",
@@ -257,11 +239,9 @@
             "description": "One field the file must have, and what it means.",
             "properties": {
               "field": {
-                "title": "Field",
                 "type": "string"
               },
               "meaning": {
-                "title": "Meaning",
                 "type": "string"
               }
             },
@@ -278,12 +258,10 @@
         "properties": {
           "file": {
             "description": "Where it goes, with placeholders.",
-            "title": "File",
             "type": "string"
           },
           "guide": {
             "description": "The bundled guide page, as /guide/<page>/.",
-            "title": "Guide",
             "type": "string"
           },
           "kind": {
@@ -294,21 +272,18 @@
             "items": {
               "type": "string"
             },
-            "title": "Mistakes",
             "type": "array"
           },
           "required": {
             "items": {
               "$ref": "#/$defs/RequiredField"
             },
-            "title": "Required",
             "type": "array"
           },
           "rules": {
             "items": {
               "type": "string"
             },
-            "title": "Rules",
             "type": "array"
           }
         },
@@ -359,14 +334,12 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Name"
+            "default": null
           }
         },
         "required": [
           "kind"
         ],
-        "title": "examplesArguments",
         "type": "object"
       },
       "name": "examples",
@@ -389,19 +362,15 @@
             "description": "One example file; a connector's hosts, logins, URLs and secrets are placeholders.",
             "properties": {
               "application": {
-                "title": "Application",
                 "type": "string"
               },
               "name": {
-                "title": "Name",
                 "type": "string"
               },
               "path": {
-                "title": "Path",
                 "type": "string"
               },
               "yaml": {
-                "title": "Yaml",
                 "type": "string"
               }
             },
@@ -422,7 +391,6 @@
             "items": {
               "$ref": "#/$defs/Example"
             },
-            "title": "Items",
             "type": "array"
           },
           "kind": {
@@ -455,11 +423,9 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Application"
+            "default": null
           }
         },
-        "title": "list_configArguments",
         "type": "object"
       },
       "name": "list_config",
@@ -472,43 +438,36 @@
                 "items": {
                   "$ref": "#/$defs/ConnectorSummary"
                 },
-                "title": "Connectors",
                 "type": "array"
               },
               "entities": {
                 "items": {
                   "$ref": "#/$defs/EntitySummary"
                 },
-                "title": "Entities",
                 "type": "array"
               },
               "environments": {
                 "items": {
                   "$ref": "#/$defs/EnvironmentSummary"
                 },
-                "title": "Environments",
                 "type": "array"
               },
               "id": {
-                "title": "Id",
                 "type": "string"
               },
               "probes": {
                 "items": {
                   "$ref": "#/$defs/ProbeSummary"
                 },
-                "title": "Probes",
                 "type": "array"
               },
               "runbooks": {
                 "items": {
                   "$ref": "#/$defs/RunbookSummary"
                 },
-                "title": "Runbooks",
                 "type": "array"
               },
               "title": {
-                "title": "Title",
                 "type": "string"
               }
             },
@@ -532,15 +491,12 @@
                 "items": {
                   "type": "string"
                 },
-                "title": "Environments",
                 "type": "array"
               },
               "id": {
-                "title": "Id",
                 "type": "string"
               },
               "type": {
-                "title": "Type",
                 "type": "string"
               }
             },
@@ -556,21 +512,18 @@
             "additionalProperties": false,
             "properties": {
               "id": {
-                "title": "Id",
                 "type": "string"
               },
               "identifiers": {
                 "items": {
                   "type": "string"
                 },
-                "title": "Identifiers",
                 "type": "array"
               },
               "locations": {
                 "items": {
                   "$ref": "#/$defs/LocationSummary"
                 },
-                "title": "Locations",
                 "type": "array"
               },
               "pii_identifiers": {
@@ -578,15 +531,12 @@
                 "items": {
                   "type": "string"
                 },
-                "title": "Pii Identifiers",
                 "type": "array"
               },
               "root_key": {
-                "title": "Root Key",
                 "type": "string"
               },
               "title": {
-                "title": "Title",
                 "type": "string"
               }
             },
@@ -605,15 +555,12 @@
             "additionalProperties": false,
             "properties": {
               "name": {
-                "title": "Name",
                 "type": "string"
               },
               "production": {
-                "title": "Production",
                 "type": "boolean"
               },
               "title": {
-                "title": "Title",
                 "type": "string"
               }
             },
@@ -629,15 +576,12 @@
             "additionalProperties": false,
             "properties": {
               "cardinality": {
-                "title": "Cardinality",
                 "type": "string"
               },
               "connector": {
-                "title": "Connector",
                 "type": "string"
               },
               "name": {
-                "title": "Name",
                 "type": "string"
               }
             },
@@ -653,19 +597,15 @@
             "additionalProperties": false,
             "properties": {
               "entity": {
-                "title": "Entity",
                 "type": "string"
               },
               "id": {
-                "title": "Id",
                 "type": "string"
               },
               "kind": {
-                "title": "Kind",
                 "type": "string"
               },
               "title": {
-                "title": "Title",
                 "type": "string"
               }
             },
@@ -689,15 +629,12 @@
                   {
                     "type": "null"
                   }
-                ],
-                "title": "Entity"
+                ]
               },
               "id": {
-                "title": "Id",
                 "type": "string"
               },
               "title": {
-                "title": "Title",
                 "type": "string"
               }
             },
@@ -717,7 +654,6 @@
             "items": {
               "$ref": "#/$defs/ApplicationConfig"
             },
-            "title": "Applications",
             "type": "array"
           }
         },
@@ -738,15 +674,12 @@
       "input_schema": {
         "properties": {
           "application": {
-            "title": "Application",
             "type": "string"
           },
           "connector": {
-            "title": "Connector",
             "type": "string"
           },
           "environment": {
-            "title": "Environment",
             "type": "string"
           }
         },
@@ -755,7 +688,6 @@
           "connector",
           "environment"
         ],
-        "title": "schemaArguments",
         "type": "object"
       },
       "name": "schema",
@@ -774,26 +706,21 @@
                     "type": "null"
                   }
                 ],
-                "default": null,
-                "title": "Links To"
+                "default": null
               },
               "name": {
-                "title": "Name",
                 "type": "string"
               },
               "nullable": {
-                "title": "Nullable",
                 "type": "boolean"
               },
               "roles": {
                 "items": {
                   "type": "string"
                 },
-                "title": "Roles",
                 "type": "array"
               },
               "type": {
-                "title": "Type",
                 "type": "string"
               }
             },
@@ -813,11 +740,9 @@
                 "items": {
                   "type": "string"
                 },
-                "title": "Columns",
                 "type": "array"
               },
               "unique": {
-                "title": "Unique",
                 "type": "boolean"
               }
             },
@@ -835,18 +760,15 @@
                 "items": {
                   "$ref": "#/$defs/ColumnInfo"
                 },
-                "title": "Columns",
                 "type": "array"
               },
               "confirmed": {
-                "title": "Confirmed",
                 "type": "boolean"
               },
               "indexes": {
                 "items": {
                   "$ref": "#/$defs/IndexInfo"
                 },
-                "title": "Indexes",
                 "type": "array"
               },
               "label": {
@@ -857,18 +779,15 @@
                   {
                     "type": "null"
                   }
-                ],
-                "title": "Label"
+                ]
               },
               "name": {
-                "title": "Name",
                 "type": "string"
               },
               "primary_key": {
                 "items": {
                   "type": "string"
                 },
-                "title": "Primary Key",
                 "type": "array"
               }
             },
@@ -896,8 +815,7 @@
                 "type": "null"
               }
             ],
-            "description": "null: not imported yet; next says how.",
-            "title": "Imported At"
+            "description": "null: not imported yet; next says how."
           },
           "next": {
             "anyOf": [
@@ -908,14 +826,12 @@
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Next"
+            "default": null
           },
           "tables": {
             "items": {
               "$ref": "#/$defs/TableInfo"
             },
-            "title": "Tables",
             "type": "array"
           }
         },
@@ -957,7 +873,6 @@
         "required": [
           "kind"
         ],
-        "title": "templateArguments",
         "type": "object"
       },
       "name": "template",
@@ -983,11 +898,9 @@
             "$ref": "#/$defs/DraftKind"
           },
           "path": {
-            "title": "Path",
             "type": "string"
           },
           "yaml": {
-            "title": "Yaml",
             "type": "string"
           }
         },
