@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Annotated, Any
 
 import typer
-from sqlalchemy.engine import make_url
 
 from probeowl.cli import connector_setup as setup
 from probeowl.cli.defaults import config_path, default_store_url, ensure_default_store
@@ -31,6 +30,7 @@ from probeowl.secrets import Secret, check_keychain
 from probeowl.store import migrate
 from probeowl.store.audit import AuditEvent, append_event
 from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import store_url as parse_store_url
 from probeowl.store.tables import LOCAL_WORKSPACE
 
 HEADER = "# Written by owl connector add. Edit freely; `owl check <folder>` checks it.\n"
@@ -217,7 +217,7 @@ def _write(folder: Path, change: _Change) -> None:
 
 def _store_problem(store_url: str) -> str | None:
     """Why the store cannot be used: missing, or not at this release. None when it can."""
-    parsed = make_url(store_url)
+    parsed = parse_store_url(store_url)
     sqlite_file = parsed.database if parsed.get_backend_name() == "sqlite" else None
     if sqlite_file and not Path(sqlite_file).exists():
         return "the store has no ProbeOwl tables yet; run: owl store init"

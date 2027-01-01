@@ -28,27 +28,54 @@ def binding(**changes: Any) -> SqlBinding:
 
 
 def test_connection_string_encrypts_and_names_the_app() -> None:
-    assert connection_string(binding(), Secret("pw")) == (
-        "Server=wallet-sql-ro,1433;Database=wallet;UID=probeowl_ro;PWD=pw;"
+    # Everything but the password, which is never part of a string ProbeOwl builds (#327).
+    assert connection_string(binding()) == (
+        "Server=wallet-sql-ro,1433;Database=wallet;UID=probeowl_ro;"
         "Encrypt=yes;TrustServerCertificate=no"
     )
 
 
 def test_a_replica_binding_asks_for_read_only_intent() -> None:
-    assert "ApplicationIntent=ReadOnly" in connection_string(binding(replica=True), Secret("pw"))
+    assert "ApplicationIntent=ReadOnly" in connection_string(binding(replica=True))
 
 
 def test_trust_server_certificate_is_only_on_when_the_binding_says() -> None:
     assert "TrustServerCertificate=yes" in connection_string(
-        binding(trust_server_certificate=True, port=14330), Secret("pw")
+        binding(trust_server_certificate=True, port=14330)
     )
 
 
-@pytest.mark.parametrize("password", ["a;b", "a}b", "{ab", " padded "])
-def test_a_password_with_special_characters_is_braced(password: str) -> None:
-    text = connection_string(binding(), Secret(password))
-    braced = "{" + password.replace("}", "}}") + "}"
-    assert f"PWD={braced};" in text
+@pytest.mark.parametrize("password", ["a;b", "a}b", "{ab", " padded ", "pw"])
+def test_the_password_reaches_the_driver_as_its_own_argument_exactly_as_it_is(
+    password: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The driver quotes an argument itself, so one with ; { or } needs nothing from ProbeOwl,
+    # and it is in no string ProbeOwl builds.
+    opened: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
+
+    class Connected:
+        timeout = 0
+
+        def cursor(self) -> Any:
+            return type("Cursor", (), {"execute": lambda *a: None, "close": lambda *a: None})()
+
+    def connect(*args: Any, **kwargs: Any) -> Connected:
+        opened.append((args, kwargs))
+        return Connected()
+
+    monkeypatch.setattr(mssql_python, "connect", connect)
+    SqlServerAdapter(binding(), Secret(password))._connect()
+    [(args, kwargs)] = opened
+    assert kwargs["PWD"] == password
+    assert args == (connection_string(binding()),)
+    assert "PWD" not in args[0] and password not in args[0]
+
+
+@pytest.mark.parametrize("user", ["a;b", "a}b", "{ab"])
+def test_a_value_with_special_characters_is_braced(user: str) -> None:
+    text = connection_string(binding(user=user))
+    braced = "{" + user.replace("}", "}}") + "}"
+    assert f"UID={braced};" in text
 
 
 @pytest.mark.parametrize(
@@ -150,7 +177,7 @@ def test_the_statement_timeout_is_the_query_timeout_not_the_login_timeout(
 def test_encryption_is_never_turned_off() -> None:
     # mssql-python (ODBC Driver 18) encrypts and verifies by default; the string says so too.
     for changes in ({}, {"trust_server_certificate": True}, {"replica": True}):
-        text = connection_string(binding(**changes), Secret("pw"))
+        text = connection_string(binding(**changes))
         assert "Encrypt=yes" in text
         assert "Encrypt=no" not in text and "Encrypt=optional" not in text.lower()
 

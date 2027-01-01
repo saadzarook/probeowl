@@ -5,8 +5,8 @@ import re
 from typing import Any
 
 from sqlalchemy import Delete, Engine, Update, create_engine, event
-from sqlalchemy.engine import Connection, make_url
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.engine import URL, Connection, make_url
+from sqlalchemy.exc import ArgumentError, DBAPIError
 from sqlalchemy.sql.elements import TextClause
 
 from probeowl.errors import ConfigError, GuardViolation
@@ -17,12 +17,34 @@ _TEXT_CHANGE = re.compile(
 )
 
 
+UNREADABLE_STORE_URL = (
+    "the store URL cannot be read; check $PROBEOWL_STORE_URL or --url. It has the form "
+    "<database>+<driver>://<login>@<host>:<port>/<name>, such as "
+    "postgresql+psycopg://probeowl@store.example:5432/probeowl"
+)
+
+
+def store_url(url: str) -> URL:
+    """The store's URL, parsed; ConfigError with one fixed line when it cannot be read.
+
+    Never SQLAlchemy's own words for it, nor as the cause of this error: they can quote the
+    URL, and the URL can hold the store's password (#327).
+    """
+    try:
+        return make_url(url)
+    except (ArgumentError, ValueError):  # ValueError: a port that is not a number
+        raise ConfigError(UNREADABLE_STORE_URL) from None
+
+
 def create_store_engine(url: str) -> Engine:
     """Create an engine for ProbeOwl's store at url."""
+    parsed = store_url(url)
     try:
-        engine = create_engine(url)
+        engine = create_engine(parsed)
     except ModuleNotFoundError as err:
         raise ConfigError(_missing_driver(url, err)) from err
+    except ArgumentError:  # a database or a driver SQLAlchemy does not know
+        raise ConfigError(UNREADABLE_STORE_URL) from None
     if engine.dialect.name == "sqlite":
         event.listen(engine, "connect", _sqlite_foreign_keys)
     event.listen(engine, "before_execute", _refuse_append_only_changes)
@@ -35,7 +57,7 @@ _EXTRAS = {"postgresql": "postgresql"}
 
 def _missing_driver(url: str, err: ModuleNotFoundError) -> str:
     # Never the URL itself: it can hold the store's password.
-    database = make_url(url).get_backend_name()
+    database = store_url(url).get_backend_name()
     extra = _EXTRAS.get(database)
     if extra is None:
         return f"the store's {database} driver is not installed ({err.name})"

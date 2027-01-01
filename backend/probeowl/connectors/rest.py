@@ -176,12 +176,13 @@ class RestAdapter:
         self._budget = RateBudget(self._limits.requests_per_minute, sleep=sleep)
         # Every value that came from a secret, so it can be taken out of anything returned.
         self._secrets = [token] if token else []
-        headers = {"Accept": "application/json"}
-        if token:
-            headers["Authorization"] = f"Bearer {token.reveal()}"
         self._client = httpx.Client(
             base_url=str(binding.base_url),
-            headers=headers,
+            # The token is handed over here and nowhere else: no variable of ours holds it (#327).
+            headers=httpx.Headers(
+                [("Accept", "application/json")]
+                + ([("Authorization", f"Bearer {token.reveal()}")] if token else [])
+            ),
             timeout=self._limits.timeout_s,
             # Always verify the server's certificate; a binding has no way to turn it off.
             verify=True,
@@ -269,13 +270,17 @@ class RestAdapter:
         for attempt in range(self._limits.retries + 1):
             last = attempt == self._limits.retries
             self._budget.take(self._limits.max_wait_s)
+            unanswered: Unreachable | None = None
             try:
                 status, body, retry_after = self._send(request)
             except httpx.TransportError as err:
+                # Only a fixed reason is kept: the error's text and frames could carry the
+                # request, with its token, or the response.
+                unanswered = self._no_answer(err)
+            if unanswered is not None:
                 if last:
-                    # A fixed reason: the error's text could carry the request or the response,
-                    # and a chained exception would print it in any logged traceback.
-                    raise ConnectorError(self._no_answer(err).message) from None
+                    # Raised outside the handler, so the transport's error is not chained to it.
+                    raise ConnectorError(unanswered.message)
                 self._sleep(self._limits.backoff_s * 2**attempt)
                 continue
             if status == 404:
@@ -295,10 +300,23 @@ class RestAdapter:
             for chunk in response.iter_bytes():
                 body.extend(chunk)
                 if len(body) > self._limits.max_bytes:
-                    raise ConnectorError(
-                        f"the response is larger than {self._limits.max_bytes} bytes"
-                    )
-            return response.status_code, bytes(body), response.headers.get("Retry-After")
+                    break
+            chunk = b""
+            if len(body) > self._limits.max_bytes:
+                # Emptied first: an API can echo the token, and this frame is in the traceback.
+                body.clear()
+                raise ConnectorError(f"the response is larger than {self._limits.max_bytes} bytes")
+            # What an API echoes of the token never leaves this call.
+            return (
+                response.status_code,
+                self._without_secrets(bytes(body)),
+                response.headers.get("Retry-After"),
+            )
+
+    def _without_secrets(self, body: bytes) -> bytes:
+        for secret in self._secrets:
+            body = body.replace(secret.reveal().encode(), REDACTED.encode())
+        return body
 
     def _retry_wait(self, attempt: int, retry_after: str | None) -> float:
         wait = self._limits.backoff_s * 2**attempt

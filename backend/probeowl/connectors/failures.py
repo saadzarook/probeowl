@@ -78,14 +78,52 @@ def show_raw_driver_errors(on: bool) -> None:
     _raw_driver_errors = on
 
 
+REDACTED = "[redacted]"
+
+
+def scrub(err: Exception, secret: Secret) -> None:
+    """Take a secret out of a driver error's own text, in place, wherever the error keeps it.
+
+    A driver may echo what it was handed in the error it raises: in its args, in an attribute,
+    or in an error object of its own inside either. ProbeOwl never repeats that text, but the
+    error itself stays reachable from the one raised in its place, so it is cleaned too (#327).
+    """
+    if not secret:
+        return
+    err.args = tuple(_scrubbed(arg, secret) for arg in err.args)
+    _scrub_attributes(err, secret)
+
+
+def _scrub_attributes(holder: object, secret: Secret) -> None:
+    for name, value in list(getattr(holder, "__dict__", {}).items()):
+        try:
+            setattr(holder, name, _scrubbed(value, secret))
+        except AttributeError:
+            continue  # read-only: it is text the driver built from what was cleaned above
+
+
+def _scrubbed(value: object, secret: Secret) -> object:
+    if isinstance(value, str):
+        return value.replace(secret.reveal(), REDACTED)
+    if isinstance(value, bytes):
+        return value.replace(secret.reveal().encode(), REDACTED.encode())
+    if isinstance(value, tuple):
+        return tuple(_scrubbed(item, secret) for item in value)
+    if isinstance(value, list):
+        return [_scrubbed(item, secret) for item in value]
+    if not isinstance(value, int | float | bool | type(None)):
+        _scrub_attributes(value, secret)  # a driver's own error object, such as oracledb's
+    return value
+
+
 def driver_log_text(
     text: str, raw: str, password: Secret, parameters: Iterable[object] = ()
 ) -> str:
     """What the log may hold of a driver's error. A password never, even with the debug flag."""
     if _raw_driver_errors:
-        return raw.replace(password.reveal(), "[redacted]") if password else raw
+        return raw.replace(password.reveal(), REDACTED) if password else raw
     if password:
-        text = text.replace(password.reveal(), "[redacted]")
+        text = text.replace(password.reveal(), REDACTED)
     text = _QUOTED.sub(MASKED, text)
     for value in parameters:
         if value is not None and str(value):

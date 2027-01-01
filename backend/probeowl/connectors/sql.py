@@ -16,7 +16,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, ClassVar
 
-from probeowl.connectors.failures import Failure, Unreachable, driver_log_text, failure_message
+from probeowl.connectors.failures import (
+    Failure,
+    Unreachable,
+    driver_log_text,
+    failure_message,
+    scrub,
+)
 from probeowl.connectors.lookup import LookupResult, ReplicaLag
 from probeowl.connectors.plan import PlanStep
 from probeowl.errors import ConnectorError, MissingGrant, ProbeOwlError
@@ -99,7 +105,7 @@ class SqlAdapter(ABC):
         start = time.monotonic()
         try:
             if self._connection is None:
-                self._connection = self._connect()
+                self._connection = self._open()
             rows = self._run(query, parameter_types or {})
             try:
                 capped = cap_result(rows, max_rows, self._limits.max_bytes)
@@ -149,7 +155,7 @@ class SqlAdapter(ABC):
         )
         try:
             if self._connection is None:
-                self._connection = self._connect()
+                self._connection = self._open()
             rows = self._run(query, {})
             try:
                 [row] = list(rows)
@@ -171,7 +177,7 @@ class SqlAdapter(ABC):
         """
         try:
             if self._connection is None:
-                self._connection = self._connect()
+                self._connection = self._open()
             lag = self._read_lag()
         except self._driver_error() as err:
             if any(marker in str(err) for marker in self.lag_denied):
@@ -199,7 +205,7 @@ class SqlAdapter(ABC):
         query = prepare(sql, parameters, self.rules, max_rows, self._binding.databases_allowed())
         try:
             if self._connection is None:
-                self._connection = self._connect()
+                self._connection = self._open()
             return self._explain(query, parameter_types or {})
         except self._driver_error() as err:
             # A plan session setting (such as SHOWPLAN) may be left on: never reuse it, as a
@@ -211,7 +217,7 @@ class SqlAdapter(ABC):
         """Why the database cannot be reached, or None once connected."""
         try:
             if self._connection is None:
-                self._connection = self._connect()
+                self._connection = self._open()
         except self._driver_error() as err:
             return Unreachable(self._classify(err), self._safe(err))
         except ProbeOwlError as err:
@@ -236,7 +242,7 @@ class SqlAdapter(ABC):
         )
         try:
             if self._connection is None:
-                self._connection = self._connect()
+                self._connection = self._open()
             if not self._can_read_plans():
                 return denied
         except self._driver_error() as err:
@@ -270,7 +276,7 @@ class SqlAdapter(ABC):
         """
         try:
             if self._connection is None:
-                self._connection = self._connect()
+                self._connection = self._open()
             return self._read_schema()
         except self._driver_error() as err:
             self._connection = None
@@ -287,6 +293,23 @@ class SqlAdapter(ABC):
             return [tuple(row) for row in cursor.fetchall()]
         finally:
             cursor.close()
+
+    def _open(self) -> Any:
+        """Connect. A driver's failure is raised again without the frames it failed in.
+
+        Those frames are the driver's, and their locals hold the password it was handed. Raised
+        again from here, the error keeps its type, for the caller to classify, and its text with
+        the password taken out should the driver have echoed it. It carries no frame below this
+        one and no earlier error (#327).
+        """
+        failed: Exception | None = None
+        try:
+            return self._connect()
+        except self._driver_error() as err:
+            scrub(err, self._password)
+            failed = err.with_traceback(None)
+            failed.__cause__ = failed.__context__ = None
+        raise failed
 
     def _safe(self, err: Exception, parameters: Iterable[object] = ()) -> str:
         """What a response may say about a driver failure; the log gets a masked form of it."""

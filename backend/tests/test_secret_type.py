@@ -157,8 +157,8 @@ def test_a_connector_holds_it_as_one_and_reveals_it_only_to_the_driver() -> None
     shown(repr(adapter))
     shown(repr(vars(adapter)))
     assert adapter._password == Secret(VALUE)
-    # The one place the value appears: the string handed to the driver.
-    assert f"PWD={VALUE}" in connection_string(binding, Secret(VALUE))
+    # No string ProbeOwl builds for the driver holds it: the driver gets it as its own argument.
+    assert "PWD" not in shown(connection_string(binding))
 
 
 # --- No password field is plain text -------------------------------------------------------------

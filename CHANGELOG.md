@@ -14,8 +14,16 @@ scripts.
   secret is held as a `Secret` from the moment it is read from the keychain or the environment
   until it is handed to a database driver, a request's header or the keychain. Its text in any
   form is `***`, so a traceback, a log line and an error message show `***` and never the
-  value. No behaviour changes for a person: the API, the config files and the keychain entries
-  are as they were.
+  value. It is revealed only inline, as an argument of the driver's connect, the request's
+  headers or the keychain's write: never into a variable, nor into a string ProbeOwl builds.
+  When a driver refuses a connection, what ProbeOwl raises carries none of the driver's frames,
+  and the driver's own error has the password taken out if it echoed it. The API, the config
+  files and the keychain entries are as they were.
+- **A store URL that cannot be read is one line** (#327). A `$PROBEOWL_STORE_URL` or `--url`
+  that is not a URL, has a port that is no number, or names a database or driver ProbeOwl does
+  not know used to end in a traceback. It now stops with one fixed line saying the form a store
+  URL has. No error or log line about the store shows the password in its URL, and a fault's
+  traceback never lists local variables.
 
 ## [0.4.0] - 2027-01-01
 

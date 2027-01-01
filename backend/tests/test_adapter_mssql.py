@@ -60,7 +60,9 @@ class Server:
     def admin(self) -> Any:
         """The tests' own connection, for setup, checks, cleanup and holding locks."""
         return mssql_python.connect(
-            connection_string(self.admin_binding, self.admin_password), autocommit=True
+            connection_string(self.admin_binding),
+            autocommit=True,
+            PWD=self.admin_password.reveal(),
         )
 
     def adapter(self, **binding_changes: Any) -> SqlServerAdapter:
@@ -91,10 +93,9 @@ def server() -> Iterator[Server]:
             admin_binding = binding.model_copy(update={"user": admin_url.username})
             admin_password = Secret(admin_url.password or "")
         admin = mssql_python.connect(
-            connection_string(
-                admin_binding.model_copy(update={"database": "master"}), admin_password
-            ),
+            connection_string(admin_binding.model_copy(update={"database": "master"})),
             autocommit=True,
+            PWD=admin_password.reveal(),
         )
         admin.cursor().execute(f"IF DB_ID('{database}') IS NULL CREATE DATABASE [{database}]")
         admin.close()
@@ -176,7 +177,9 @@ def test_mssql_session_guards_are_in_force(server: Server) -> None:
 def test_mssql_a_locked_row_fails_fast_and_never_waits(server: Server) -> None:
     # The tests' own login holds the lock: ProbeOwl's has no business writing.
     writer = mssql_python.connect(
-        connection_string(server.admin_binding, server.admin_password), autocommit=False
+        connection_string(server.admin_binding),
+        autocommit=False,
+        PWD=server.admin_password.reveal(),
     )
     holder = writer.cursor()
     # The writer's open transaction keeps an exclusive lock on tp_000007 until it rolls back.
@@ -685,11 +688,9 @@ def test_mssql_the_lag_grant_named_is_the_one_that_is_enough(server: Server) -> 
             cursor.execute(f"GRANT {grant} TO {login}")
         else:
             master = mssql_python.connect(
-                connection_string(
-                    server.admin_binding.model_copy(update={"database": "master"}),
-                    server.admin_password,
-                ),
+                connection_string(server.admin_binding.model_copy(update={"database": "master"})),
                 autocommit=True,
+                PWD=server.admin_password.reveal(),
             )
             master.cursor().execute(f"GRANT {grant} TO {login}")
             master.close()
