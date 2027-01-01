@@ -11,9 +11,11 @@ and a read finds nothing; no other backend is ever tried.
 import hmac
 import importlib
 import os
+import re
 import sys
 from collections.abc import Callable
 from typing import Final, NoReturn
+from urllib.parse import quote, quote_plus
 
 from keyring.backend import KeyringBackend
 from keyring.errors import KeyringError
@@ -78,6 +80,20 @@ class Secret:
     def __reduce__(self) -> NoReturn:
         raise TypeError("a secret is never pickled or copied to another process")
 
+    def taken_out_of(self, text: str, mark: str) -> str:
+        """text with mark wherever it held this secret, as it is or as a driver may echo it.
+
+        A driver's error can repeat what it was handed in the form it sent or printed it:
+        brace-escaped as in an ODBC connection string, percent-encoded as in a URL, or with
+        backslashes and quotes escaped as repr writes them. Each form is taken out, longest
+        first. The value never leaves this class to do it.
+        """
+        if not self.__value:
+            return text
+        for form in _echoed_forms(self.__value):
+            text = text.replace(form, mark)
+        return text
+
     def without_line_break(self) -> "Secret":
         """This secret without line breaks at its end (CR, LF or both), as one pasted or
         exported from a file carries; nothing else is ever changed (#84)."""
@@ -86,6 +102,26 @@ class Secret:
     def ends_with_line_break(self) -> bool:
         """Whether without_line_break would change it."""
         return self.__value != self.__value.rstrip("\r\n")
+
+
+def _echoed_forms(value: str) -> list[str]:
+    """value and each way a driver may write it in an error, longest first."""
+    escaped = value.replace("\\", "\\\\")
+    encoded = [quote(value, safe=""), quote(value), quote_plus(value)]
+    forms = {
+        value,
+        value.replace("}", "}}"),  # inside ODBC's PWD={...}
+        *encoded,
+        *(_LOWER_HEX.sub(lambda match: match.group().lower(), form) for form in encoded),
+        repr(value)[1:-1],
+        escaped,
+        escaped.replace("'", "\\'"),
+        escaped.replace('"', '\\"'),
+    }
+    return sorted(forms, key=len, reverse=True)
+
+
+_LOWER_HEX = re.compile(r"%[0-9A-F]{2}")
 
 
 # What reads the secret a reference names: resolve_secret, or a stand-in for a draft or a test.

@@ -295,17 +295,18 @@ class SqlAdapter(ABC):
             cursor.close()
 
     def _open(self) -> Any:
-        """Connect. A driver's failure is raised again without the frames it failed in.
+        """Connect. Any failure is raised again without the frames it failed in.
 
         Those frames are the driver's, and their locals hold the password it was handed. Raised
         again from here, the error keeps its type, for the caller to classify, and its text with
         the password taken out should the driver have echoed it. It carries no frame below this
-        one and no earlier error (#327).
+        one and no earlier error. That holds for every error, not only the driver's own class:
+        a driver can fail with an OSError or a ValueError while holding the password (#327).
         """
         failed: Exception | None = None
         try:
             return self._connect()
-        except self._driver_error() as err:
+        except Exception as err:  # noqa: BLE001 - raised again below, cleaned; none swallowed
             scrub(err, self._password)
             failed = err.with_traceback(None)
             failed.__cause__ = failed.__context__ = None

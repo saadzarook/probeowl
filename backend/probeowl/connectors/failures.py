@@ -9,6 +9,7 @@ a parameter's value, unless owl serve was started with --debug-driver-errors.
 import re
 from collections.abc import Iterable
 from enum import StrEnum
+from types import GetSetDescriptorType, MemberDescriptorType
 from typing import NamedTuple
 
 from probeowl.secrets import Secret
@@ -95,18 +96,40 @@ def scrub(err: Exception, secret: Secret) -> None:
 
 
 def _scrub_attributes(holder: object, secret: Secret) -> None:
-    for name, value in list(getattr(holder, "__dict__", {}).items()):
+    for name in _attribute_names(holder):
         try:
-            setattr(holder, name, _scrubbed(value, secret))
-        except AttributeError:
-            continue  # read-only: it is text the driver built from what was cleaned above
+            value = getattr(holder, name)
+            cleaned = _scrubbed(value, secret)
+            if cleaned is not value:
+                setattr(holder, name, cleaned)
+        except (AttributeError, TypeError):
+            continue  # unset or read-only: text the driver built from what was cleaned above
+
+
+def _attribute_names(holder: object) -> set[str]:
+    """The names a value keeps its own data under: its __dict__, and its classes' slots.
+
+    A built-in error keeps text in slots, outside __dict__ and outside args: an OSError's
+    strerror and filename are what str() of it prints.
+    """
+    names = set(getattr(holder, "__dict__", {}))
+    for cls in type(holder).__mro__:
+        names |= {
+            name
+            for name, member in vars(cls).items()
+            if isinstance(member, MemberDescriptorType | GetSetDescriptorType)
+            and not name.startswith("__")
+        }
+    return names - {"args"}
 
 
 def _scrubbed(value: object, secret: Secret) -> object:
     if isinstance(value, str):
-        return value.replace(secret.reveal(), REDACTED)
+        return secret.taken_out_of(value, REDACTED)
     if isinstance(value, bytes):
-        return value.replace(secret.reveal().encode(), REDACTED.encode())
+        # As text and back, byte for byte: a driver's bytes are not always valid UTF-8.
+        text = value.decode("utf-8", "surrogateescape")
+        return secret.taken_out_of(text, REDACTED).encode("utf-8", "surrogateescape")
     if isinstance(value, tuple):
         return tuple(_scrubbed(item, secret) for item in value)
     if isinstance(value, list):
@@ -121,9 +144,8 @@ def driver_log_text(
 ) -> str:
     """What the log may hold of a driver's error. A password never, even with the debug flag."""
     if _raw_driver_errors:
-        return raw.replace(password.reveal(), REDACTED) if password else raw
-    if password:
-        text = text.replace(password.reveal(), REDACTED)
+        return password.taken_out_of(raw, REDACTED)
+    text = password.taken_out_of(text, REDACTED)
     text = _QUOTED.sub(MASKED, text)
     for value in parameters:
         if value is not None and str(value):

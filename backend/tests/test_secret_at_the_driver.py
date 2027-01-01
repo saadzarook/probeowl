@@ -9,6 +9,7 @@ error's text, not a traceback with every frame's locals, not the log.
 
 import ast
 import logging
+import re
 import socket
 import ssl
 import traceback
@@ -16,6 +17,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import TracebackType
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 import mssql_python
@@ -23,6 +25,7 @@ import oracledb
 import pymysql
 import pytest
 
+from probeowl.connectors.failures import scrub
 from probeowl.connectors.mariadb import MariaDbAdapter
 from probeowl.connectors.oracle import OracleAdapter
 from probeowl.connectors.rest import RestAdapter, RestLimits
@@ -205,6 +208,106 @@ def test_a_refused_connection_names_its_reason_and_leaves_no_trace_of_the_passwo
     clean(repr(unreachable))
     clean(repr(access))
     clean(caplog.text)
+
+
+def os_error(text: str) -> Exception:
+    # Its text is kept in a slot (strerror), outside args and __dict__: str() prints that.
+    return OSError(10054, text, f"C:/drivers/{text}")
+
+
+NOT_THE_DRIVERS = [
+    pytest.param(name, make, id=f"{name}, {label}")
+    for name in SAID
+    for label, make in (("an OSError", os_error), ("a RuntimeError", RuntimeError))
+]
+
+
+@pytest.mark.parametrize(("name", "make_error"), NOT_THE_DRIVERS)
+def test_an_error_that_is_not_the_drivers_own_leaves_no_trace_of_the_password(
+    name: str,
+    make_error: Callable[[str], Exception],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # A driver can fail with an error outside its own class while holding the password: the
+    # socket's, or one of its own parsing. It is cleaned and stripped the same way.
+    adapter_class, driver, _, _ = SAID[name]
+    monkeypatch.setattr(driver, "connect", refusing(make_error, "connection reset by peer"))
+    adapter = adapter_class(SQL_BINDING, Secret(VALUE), SqlLimits(statement_timeout_s=2))
+    # An adapter that counts the error as a connection failure says so in ProbeOwl's words.
+    expected = (OSError, RuntimeError, ConnectorError)
+    with caplog.at_level(logging.DEBUG), pytest.raises(expected) as raised:
+        adapter.lookup(LOOKUP, {"id": "tp_91f2c7"}, 1)
+    if not isinstance(raised.value, ConnectorError):
+        # Raised as it was, with its reason still there and the password taken out of it.
+        assert "connection reset by peer" in str(raised.value)
+        assert "[redacted]" in str(raised.value)
+    no_trace(raised.value, caplog)
+    assert not any("refusing" in frame for frame, _ in frames_of(raised.value))
+
+
+# With every character a driver escapes when it echoes a password: } in ODBC's PWD={...}, % in
+# a URL, and ' and \ in a repr.
+AWKWARD = "Pt7c2e}9a4b1d%6f8035'ac4e2b\\9d7f1a6c3ex1"
+AWKWARD_PIECES = ("Pt7c2e", "9a4b1d", "6f8035", "ac4e2b", "9d7f1a6c3ex1")
+
+
+def lower_hex(encoded: str) -> str:
+    """A percent-encoded text with its escapes in lower case, as some clients write them."""
+    return re.sub(r"%[0-9A-F]{2}", lambda match: match.group().lower(), encoded)
+
+
+def test_a_password_echoed_in_an_escaped_form_is_taken_out_too(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def connect(*args: Any, **kwargs: Any) -> Any:
+        password = kwargs["PWD"]
+        assert password == AWKWARD
+        braced = "{" + password.replace("}", "}}") + "}"
+        echoes = (
+            f"as sent: PWD={braced};",
+            f"as a URL: mssql://probe_ro:{quote(password, safe='')}@db.test.invalid",
+            f"as a URL, lower: {lower_hex(quote(password, safe=''))}",
+            f"as a repr: {password!r}",
+            f"with backslashes doubled: {password.replace(chr(92), chr(92) * 2)}",
+            f"as it is: {password}",
+        )
+        raise mssql_python.OperationalError(
+            driver_error="Login failed for user 'probe_ro'. " + " ".join(echoes),
+            ddbc_error=" ".join(echoes).encode().decode(),
+        )
+
+    monkeypatch.setattr(mssql_python, "connect", connect)
+    adapter = SqlServerAdapter(SQL_BINDING, Secret(AWKWARD), SqlLimits(statement_timeout_s=2))
+    with caplog.at_level(logging.DEBUG), pytest.raises(ConnectorError) as raised:
+        adapter.lookup(LOOKUP, {"id": "tp_91f2c7"}, 1)
+    assert str(raised.value) == WRONG_PASSWORD
+    shown = [
+        "".join(
+            traceback.TracebackException.from_exception(raised.value, capture_locals=True).format()
+        ),
+        caplog.text,
+        *(f"{value!r}" for _, local in frames_of(raised.value) for value in local.values()),
+    ]
+    for text in shown:
+        for piece in AWKWARD_PIECES:
+            assert piece not in text
+
+    # And on the driver's own error, each form by itself, in text and in bytes.
+    secret = Secret(AWKWARD)
+    for form in (
+        AWKWARD,
+        AWKWARD.replace("}", "}}"),
+        quote(AWKWARD, safe=""),
+        lower_hex(quote(AWKWARD, safe="")),
+        repr(AWKWARD),
+        AWKWARD.replace(chr(92), chr(92) * 2),
+    ):
+        error = OSError(f"refused ({form})", f"again: {form}".encode(), [form])
+        scrub(error, secret)
+        for piece in AWKWARD_PIECES:
+            assert piece not in repr(error.args), form
+        assert "[redacted]" in str(error.args[0])
 
 
 # --- REST: the request fails, or the API echoes the token ---------------------------------------
