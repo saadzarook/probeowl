@@ -403,7 +403,7 @@ footer { margin-top: 96px; border-top: 1px solid var(--rule); }
           </div>
           <a class="btn btn-amber" href="./guide/">Read the guide</a>
         </div>
-        <p class="meta"><a href="https://github.com/saadzarook/probeowl/releases/tag/v0.3.3">v0.3.3 pre-release</a> · <a href="#new">what’s new</a> · Apache 2.0 · runs on your machine</p>
+        <p class="meta"><a href="https://github.com/saadzarook/probeowl/releases/tag/v0.4.0">v0.4.0 pre-release</a> · <a href="#new">what’s new</a> · Apache 2.0 · runs on your machine</p>
       </div>
 
       <figure class="term" style="margin:0" aria-label="A ProbeOwl run in the terminal">
@@ -430,22 +430,23 @@ footer { margin-top: 96px; border-top: 1px solid var(--rule); }
 
   <section class="s new" id="new" aria-labelledby="new-h">
     <div class="new-head">
-      <p class="eyebrow">New in 0.3.3</p>
-      <h2 id="new-h">Search that finds it.</h2>
+      <p class="eyebrow">New in 0.4</p>
+      <h2 id="new-h">Build a check without writing one.</h2>
     </div>
     <div class="new-body">
     <figure class="new-shot">
-      <img class="shot-light" src="images/search-light.png" width="540" height="1018" alt="ProbeOwl's search in the demo, with leger typed in its box. Below, the results: Ledger entries, a location; ledger_db, a connector; a runbook; and the table ledger_entries. Each row says what it is, and a footer shows the keys: arrows move, Enter opens, Esc closes.">
-      <img class="shot-dark" src="images/search-dark.png" width="540" height="1018" alt="The same search in the dark theme.">
-      <figcaption>“leger” finds the ledger. Each row says what it is, and the page behind is dimmed.</figcaption>
+      <img class="shot-light" src="images/blocks-light.png" width="540" height="1018" alt="ProbeOwl's probe editor on its Blocks tab. A check reads as a sentence of choices: At most, 1, of Cards, where status is active. Beside the value are the values the test run read, active and revoked, as buttons. Below is the sentence At most 1 card is active, the rule it writes, and its title.">
+      <img class="shot-dark" src="images/blocks-dark.png" width="540" height="1018" alt="The same block in the dark theme.">
+      <figcaption>A check as a sentence of choices. Its sentence is the title its result leads with, and the rule beneath is the same text as the YAML.</figcaption>
     </figure>
     <ul class="new-list">
-      <li><h3>Nearly right is enough</h3><p>Press <kbd>Ctrl</kbd>+<kbd>K</kbd> and type what you remember. Spacing doesn’t matter, words can come in any order, and a longer word can be one letter out: <code>top up</code>, <code>wallet top</code> and <code>leger</code> each find what they mean, in names, titles and labels, and in the guide’s page titles.</p></li>
-      <li><h3>It says what is here</h3><p>Before you type, search lists recent items, this application’s probes and entities and, in the demo, its three things to try. Every row says what it is. A pasted ID is offered to Inspect or Validate first, filled in and never run.</p></li>
-      <li><h3>Never a masked value</h3><p>A run is matched only by what was typed: its id, or its subject as stored. Nothing loose reaches a stored value, and a masked value matches nothing, however it is spelled. The demo’s release check tries it.</p></li>
+      <li><h3>Blocks</h3><p>The probe editor opens on Blocks. Choose how many, which location, which field and which comparison; a value is pressed from what a run really read. A block is only ever a view of the rule in the YAML, which is one tab away, and a rule you wrote by hand keeps its text until you edit its block.</p></li>
+      <li><h3>Probe by example</h3><p>Give two or three records you know are healthy. ProbeOwl reads each once, through every guard, and proposes the checks that hold for all of them: the same value in two systems, how many records there are, a status that takes one of a few values. You tick what means something. A masked field is never read.</p></li>
+      <li><h3>Pick a recent one</h3><p>No ID to hand? ProbeOwl lists up to 10 of an entity’s newest IDs, with one guarded query that reads the ID and no other column, audited like any run. On the measured newcomer path, the first check went from 52 typed characters to none.</p></li>
     </ul>
     </div>
-    <p class="new-note"><strong>Upgrading from 0.3.2:</strong> nothing to run. <a href="./guide/upgrading/">Upgrading</a></p>
+    <p class="new-note"><strong>Upgrading from 0.3.3:</strong> nothing to run. <code>owl serve</code> started beside a team’s folder now stops and names the <code>--config</code> to use. <a href="./guide/upgrading/">Upgrading</a></p>
+    <p class="new-note">New in 0.3.3: search that finds it. <kbd>Ctrl</kbd>+<kbd>K</kbd> ignores spacing, takes words in any order and forgives one wrong letter in a longer word, so <code>top up</code>, <code>wallet top</code> and <code>leger</code> each find what they mean. A masked value matches nothing. <a href="https://github.com/saadzarook/probeowl/releases/tag/v0.3.3">0.3.3 release notes</a></p>
     <p class="new-note">New in 0.3.2: try ProbeOwl in minutes, with no setup. <code>uv tool install probeowl</code>, then <code>owl demo</code>, shows it on invented data it carries, through the same guards, masking and audit: 5 actions from install to a first result, with no database, password, clone or Docker. Upgrading from 0.3.1, nothing to run; a query that writes a parameter as <code>$name</code> is refused: write <code>:name</code>.</p>
     <p class="new-note">New in 0.3.1: results that explain themselves. A check can have a title, and a failed result leads with it, names the rows and values it failed on and marks them in the evidence. Of the examples’ three planted faults, a result alone explains 3, where 0.3.0’s explained 1. Upgrading from 0.3.0, run <code>owl store upgrade</code> once.</p>
     <p class="new-note">New in 0.3: build an entity on a real record. Pick a table and give one real ID, and each place the record’s data lives is a box with its outcome, Found, Missing or Blocked. Follow a key offers the tables and APIs that share one, and Validate on the sample runs a saved probe on the same ID. A newcomer reaches a first Validate in 42 actions, down from 50 in 0.2.2 and 61 in 0.1.0.</p>
@@ -713,12 +714,12 @@ footer { margin-top: 96px; border-top: 1px solid var(--rule); }
     <div class="s-head">
       <p class="eyebrow">Testing</p>
       <h2 id="tested-h">Tested like it reads production.</h2>
-      <p class="lede">ProbeOwl reads systems people depend on, so each guard is tested the way it would fail. The numbers are v0.3.3’s, from its release checks on 27 Dec 2026.</p>
+      <p class="lede">ProbeOwl reads systems people depend on, so each guard is tested the way it would fail. The numbers are v0.4.0’s, from its release checks on 1 Jan 2027.</p>
     </div>
     <div class="stats">
-      <div><span class="num">2,823</span><span class="what">backend tests</span></div>
-      <div><span class="num">500</span><span class="what">browser tests on mocks, and 22 live against real databases</span></div>
-      <div><span class="num">172</span><span class="what">database tests, run on installed SQL Server, Oracle, MariaDB and PostgreSQL</span></div>
+      <div><span class="num">3,082</span><span class="what">backend tests</span></div>
+      <div><span class="num">571</span><span class="what">browser tests on mocks, and 24 live against real databases</span></div>
+      <div><span class="num">175</span><span class="what">database tests, run on installed SQL Server, Oracle, MariaDB and PostgreSQL</span></div>
       <div><span class="num">5</span><span class="what">end-to-end exit checks, one of them the demo’s</span></div>
     </div>
     <div class="safety-wrap" style="margin-top:24px">
@@ -808,19 +809,19 @@ footer { margin-top: 96px; border-top: 1px solid var(--rule); }
           <a href="https://github.com/saadzarook/probeowl/releases/tag/v0.3.3">0.3.3 release notes</a>
         </div>
       </li>
+      <li class="tl shipped">
+        <span class="marker" aria-hidden="true"><svg viewBox="0 0 16 16" width="12" height="12"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <div class="card">
+          <div class="tl-head"><span class="ver">v0.4</span><span class="chip chip-done">Shipped 1 Jan 2027</span></div>
+          <h3>Blocks and probe by example</h3>
+          <ul><li>Checks as sentences, not typing</li><li>Checks proposed from healthy records</li><li>A recent ID picked for you</li></ul>
+          <a href="https://github.com/saadzarook/probeowl/releases/tag/v0.4.0">0.4.0 release notes</a>
+        </div>
+      </li>
       <li class="tl now">
         <span class="marker" aria-hidden="true"></span>
         <div class="card">
-          <div class="tl-head"><span class="ver">0.4</span><span class="chip chip-now">Next</span></div>
-          <h3>Blocks and probe by example</h3>
-          <ul><li>Checks as sentences, not typing</li><li>Checks proposed from healthy records</li></ul>
-          <a href="https://github.com/saadzarook/probeowl/milestone/4">Milestone</a>
-        </div>
-      </li>
-      <li class="tl planned">
-        <span class="marker" aria-hidden="true"></span>
-        <div class="card">
-          <div class="tl-head"><span class="ver">0.5</span><span class="chip">Planned</span></div>
+          <div class="tl-head"><span class="ver">0.5</span><span class="chip chip-now">Next</span></div>
           <h3>Runbooks</h3>
           <ul><li>A form for writing runbooks</li><li>The last screen that asked for YAML</li></ul>
           <a href="https://github.com/saadzarook/probeowl/milestone/5">Milestone</a>
@@ -834,13 +835,13 @@ footer { margin-top: 96px; border-top: 1px solid var(--rule); }
       <div class="bar"><span class="lbl">v0.1 measured</span><span class="track"><span class="fill" style="--w:100%"></span></span><span class="n">61</span></div>
       <div class="bar"><span class="lbl">v0.2.2 measured</span><span class="track"><span class="fill" style="--w:82%"></span></span><span class="n">50</span></div>
       <div class="bar"><span class="lbl">v0.3.1 measured</span><span class="track"><span class="fill" style="--w:69%"></span></span><span class="n">42</span></div>
-      <div class="bar"><span class="lbl">0.4 target</span><span class="track"><span class="fill target" style="--w:49%"></span></span><span class="n">≤30</span></div>
+      <div class="bar"><span class="lbl">v0.4 measured</span><span class="track"><span class="fill" style="--w:70%"></span></span><span class="n">43</span></div>
       <p class="m-head">Characters typed</p>
       <div class="bar"><span class="lbl">v0.1 measured</span><span class="track"><span class="fill" style="--w:100%"></span></span><span class="n">366</span></div>
       <div class="bar"><span class="lbl">v0.2.2 measured</span><span class="track"><span class="fill" style="--w:72%"></span></span><span class="n">264</span></div>
       <div class="bar"><span class="lbl">v0.3.1 measured</span><span class="track"><span class="fill" style="--w:68%"></span></span><span class="n">249</span></div>
-      <div class="bar"><span class="lbl">0.4 target</span><span class="track"><span class="fill target" style="--w:33%"></span></span><span class="n">≤120</span></div>
-      <p class="note">Every command, answer, click and field a newcomer needs, from installing ProbeOwl to a first Validate on the card example. v0.1.0, v0.2.2 and v0.3.1 are measured, counted the same way by a scripted run on each release wheel. 0.3’s entity graph met its target of about 42 actions; its 249 characters are 9 over the target of about 240, less than the 10 of the sample ID it asks for. 0.3.1 and 0.3.2 measure the same as 0.3.0 on this path. 0.3.2’s <code>owl demo</code> is a path of its own: 5 actions from install to a first result on the data it carries, with nothing typed in the browser. 0.4 is a target, measured when it ships.</p>
+      <div class="bar"><span class="lbl">v0.4 measured</span><span class="track"><span class="fill" style="--w:43%"></span></span><span class="n">157</span></div>
+      <p class="note">Every command, answer, click and field a newcomer needs, from installing ProbeOwl to a first Validate on the card example. v0.1.0, v0.2.2, v0.3.1 and v0.4.0 are measured, counted the same way by a scripted run on each release wheel. 0.3’s entity graph met its target of about 42 actions; its 249 characters are 9 over the target of about 240, less than the 10 of the sample ID it asks for. 0.3.1 and 0.3.2 measure the same as 0.3.0 on this path. 0.3.2’s <code>owl demo</code> is a path of its own: 5 actions from install to a first result on the data it carries, with nothing typed in the browser. 0.4’s blocks trade typing for choices: characters fell from 249 to 157 and actions did not fall, 43 against 42. Its target was a check built with no expression typed, in at most 120 characters on a server whose certificate verifies; the first check went from 52 typed characters to none, and the path is 117 characters less the reason typed for trusting the test server’s own certificate. 20 of the 43 actions are setup and the connection, which a later release takes on.</p>
     </div>
   </section>
 
