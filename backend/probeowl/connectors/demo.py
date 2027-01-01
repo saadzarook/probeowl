@@ -1,7 +1,10 @@
 # Author: @SaadZarook
-"""The demo's connector: SQLite, reading the one file bundled with ProbeOwl (docs/owl-demo.md).
+"""The demo's connector: SQLite, reading owl demo's own copy of its data (docs/owl-demo.md).
 
-It opens that file and no other: there is no host, database or path to give it. The statement
+It opens that one file, read-only, at a fixed path, and no other: there is no host, database or
+path to give it, and nothing a person configures says where it is. owl demo's setup makes the
+copy from the file bundled with ProbeOwl at each start (probeowl/demo/data.py); this connector
+never opens the bundled file and never writes. The statement
 guard checks every lookup as for any database. SQLite has no server to hold a session to its
 limits, so the connection holds them itself:
 
@@ -14,7 +17,8 @@ limits, so the connection holds them itself:
 import math
 import sqlite3
 import time
-from collections.abc import Generator, Iterable, Mapping
+from collections.abc import Generator, Iterable, Mapping, Sequence
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from datetime import time as clock_time
 from decimal import Decimal
@@ -31,7 +35,15 @@ from probeowl.guards.statement import GuardedQuery
 from probeowl.model.connector import ConnectorGuards, SqlBinding, SqlConnector
 from probeowl.model.schema import TableSchema
 
-DEMO_FILE = Path(__file__).resolve().parent.parent / "demo" / "demo.db"
+
+def demo_data_file() -> Path:
+    """The one file the demo's connector opens: owl demo's copy, in the demo's own folder.
+
+    A fixed path under the person's home folder, ~/.probeowl/demo/data.db: not a setting.
+    """
+    return Path.home() / ".probeowl" / "demo" / "data.db"
+
+
 MAX_LENGTH = 1_000_000  # bytes in one value or one statement
 # How many of SQLite's steps pass between two looks at the clock.
 _STEPS_BETWEEN_CHECKS = 1_000
@@ -63,7 +75,7 @@ def _authorize(action: int, first: str | None, second: str | None, *_: object) -
 
 
 class DemoAdapter(SqlAdapter):
-    """A read-only connection to the demo's bundled file."""
+    """A read-only connection to owl demo's copy of its data."""
 
     rules = SQLITE
     replica_role = "Bundled file"
@@ -75,7 +87,7 @@ class DemoAdapter(SqlAdapter):
 
     @classmethod
     def for_binding(cls, binding: SqlBinding, password: str, limits: SqlLimits) -> "DemoAdapter":
-        """The bundled file, whatever the binding says: a binding cannot point this elsewhere."""
+        """The demo's copy, whatever the binding says: a binding cannot point this elsewhere."""
         return cls(limits)
 
     def __init__(self, limits: SqlLimits | None = None):
@@ -86,7 +98,7 @@ class DemoAdapter(SqlAdapter):
         # A URI, so that mode=ro can be said: SQLite then refuses every write to the file, and
         # does not create it if it is missing.
         connection = sqlite3.connect(
-            f"file:{DEMO_FILE.as_posix()}?mode=ro",
+            f"file:{demo_data_file().as_posix()}?mode=ro",
             uri=True,
             isolation_level=None,
             check_same_thread=False,  # a run may use the connection from a worker thread
@@ -140,7 +152,7 @@ class DemoAdapter(SqlAdapter):
         # EXPLAIN QUERY PLAN reads the plan only: the SELECT is not run.
         cursor = self._execute("EXPLAIN QUERY PLAN " + query.sql, _bound(query))
         try:
-            return [explain_step(str(row[3])) for row in cursor.fetchall()]
+            return explain_steps([str(row[3]) for row in cursor.fetchall()])
         finally:
             cursor.close()
 
@@ -201,6 +213,19 @@ def demo_connector(name: str, environments: Iterable[str]) -> SqlConnector:
         guards=ConnectorGuards(),
         environments=dict.fromkeys(environments, _NO_BINDING),
     )
+
+
+def explain_steps(details: Sequence[str]) -> list[PlanStep]:
+    """EXPLAIN QUERY PLAN's lines as plan steps.
+
+    One line that is a SCAN is a table or an index read in its own order: SQLite says a sort
+    in a line of its own (USE TEMP B-TREE FOR ORDER BY), and any second table in another. So
+    under the statement's LIMIT, which the plan never shows, that scan ends at the cap (#310).
+    """
+    steps = [explain_step(detail) for detail in details]
+    if len(steps) == 1 and steps[0].access is Access.SCAN:
+        return [replace(steps[0], stops_at_cap=True)]
+    return steps
 
 
 def explain_step(detail: str) -> PlanStep:

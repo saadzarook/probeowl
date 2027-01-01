@@ -42,8 +42,12 @@ from probeowl.checks.saving import ProbeWrites
 from probeowl.checks.service import check_draft, runnable
 from probeowl.checks.time_offsets import ColumnTypes, imported_types
 from probeowl.connector_status import ConnectorStatuses
+from probeowl.engine.expressions import parse as parse_rule
+from probeowl.engine.rule_text import format_rule
+from probeowl.engine.sentences import sentence
 from probeowl.errors import (
     TOO_MANY_ATTEMPTS,
+    ConfigError,
     NotFoundError,
     RequestError,
     TooManyAttempts,
@@ -55,10 +59,13 @@ from probeowl.model.common import Name, humanized
 from probeowl.model.connector_status import ConnectionTest, ConnectorStatus
 from probeowl.model.healthy import HealthyComparison
 from probeowl.model.kill_switch import KillSwitch, KillTarget
+from probeowl.model.proposal import Proposals, ProposeChecks
 from probeowl.model.reload import ConfigReload
 from probeowl.model.review import CatalogReview
+from probeowl.model.rule import FormatRule, ParsedRule, ParseRules, from_engine, to_engine
 from probeowl.model.run import Actor
 from probeowl.model.runbook_step import CopiedWriteQuery, StepInRun, StepRan
+from probeowl.model.sample import ListRecentSubjects, RecentSubjects
 from probeowl.model.save_check import SaveCheckReport
 from probeowl.model.schema import SchemaSnapshot
 from probeowl.model.search import SearchResults
@@ -70,10 +77,12 @@ from probeowl.model.setup import (
     SetupState,
 )
 from probeowl.plugins.api import PluginManifest
+from probeowl.proposals import propose
 from probeowl.reload import ConfigReloader
 from probeowl.runbook_steps import RunbookSteps
 from probeowl.runbooks import matching, runbook_view, suggested
 from probeowl.runs import RunService
+from probeowl.samples import recent_subjects
 from probeowl.search import MAX_QUERY, search
 from probeowl.secret_writes import SecretWrites
 from probeowl.setup_writes import SetupWrites
@@ -246,6 +255,128 @@ def check_draft_probe(application: str, body: DraftProbe, http: Request) -> Save
     guarded = kill.guarded(application, plans) if kill is not None and plans is not None else None
     columns = _column_types(http, application)
     return check_draft(app, body.probe, body.entity, body.environment, guarded, columns)
+
+
+@router.post(
+    "/applications/{application}/rules/parse",
+    tags=["probes"],
+    responses=_problems(404),
+)
+def parse_rules(application: str, body: ParseRules, http: Request) -> list[ParsedRule]:
+    """Each rule's tree and its sentence, for blocks. Nothing is looked up, run or saved.
+
+    A rule is read by the one parser expectations are read by. One that doesn't parse answers
+    with its error and no tree, and the others are still read. The sentence is worded from the
+    entity's locations: null when no sentence covers the rule, which is then shown as text.
+    """
+    entity = _entity(_application(http, application), application, body.entity)
+    return [_parsed(rule, entity, body.condition) for rule in body.rules]
+
+
+@router.post(
+    "/applications/{application}/rules/format",
+    tags=["probes"],
+    responses=_problems(404, 422),
+)
+def format_a_rule(application: str, body: FormatRule, http: Request) -> ParsedRule:
+    """A tree as its rule's text and its sentence. Nothing is looked up, run or saved.
+
+    The text is the one way the rule is written: parsing it gives the same tree back. 422 for
+    a tree the language cannot write, such as a field named after a keyword.
+    """
+    entity = _entity(_application(http, application), application, body.entity)
+    node = to_engine(body.tree)
+    return ParsedRule(
+        rule=format_rule(node),
+        tree=from_engine(node),
+        sentence=sentence(node, entity, body.condition),
+        error=None,
+    )
+
+
+@router.post(
+    "/applications/{application}/proposals",
+    tags=["probes"],
+    responses=_problems(404, 422),
+)
+def propose_checks(application: str, body: ProposeChecks, http: Request) -> Proposals:
+    """The checks that hold for 2 or 3 healthy examples, for probe by example.
+
+    Made from finished runs as they are stored. Nothing is looked up, run or saved: each example
+    is read first by a draft test run. In order of preference: the same value in two systems,
+    how many records there are, a field that takes one of a few values; never an exact value
+    of one record. Only a proposal that held for every example is meant to be pre-ticked.
+
+    A masked field makes no proposal of any kind and is never read: it is listed by name under
+    not_proposed, as is a field expected to vary and a location not Found in every example.
+
+    An example with a lookup that failed (a top-level location whose outcome is Error) was not
+    read: it is returned with not_read set, nothing is proposed from it, and held_for,
+    holds_for_all and values count the other examples only. 404 for an unknown application,
+    entity or run. 422 when a run is of another entity, has not finished, or ran in another
+    environment than the first, or when fewer than two examples could be read.
+    """
+    app = _application(http, application)
+    entity = _entity(app, application, body.entity)
+    runs = _runs(http)
+    redactor: Redactor = http.app.state.redactor
+    examples = [redactor.run(runs.get(run_id)) for run_id in body.runs]
+    for run in examples:
+        if run.application != application:
+            raise NotFoundError(f"{application} has no run {run.id}")
+    return propose(app, entity, examples)
+
+
+@router.post(
+    "/applications/{application}/entities/{entity}/recent-subjects",
+    tags=["entities"],
+    responses=_problems(403, 404, 422, 429, 502, 503),
+)
+def list_recent_subjects(
+    application: str, entity: str, body: ListRecentSubjects, http: Request
+) -> RecentSubjects:
+    """An entity's newest root keys, to choose a sample from: at most 10, and no other column.
+
+    The one statement ProbeOwl writes itself: the root key from the root location's table,
+    newest first by the table's time column when the catalog marks one, else by the key, and
+    within 7 days on a Transaction, Log or Audit table. It goes through the statement guard
+    and the connector's row cap like any lookup, its plan is read first, and it counts toward
+    the run limit and the circuit breaker. One sample_listed audit event per listing, with the
+    actor, the environment, the investigation's reason and reference, and the keys returned.
+    They are candidates: nothing here says a record is healthy.
+
+    draft: the entity as edited and not yet saved; it must pass the save checks that need no
+    database. 403 if a kill switch covers the root location's connector. 404 for an unknown
+    application, entity or environment. 422 when it is not offered or refused: the root key is
+    PII, the root location is not one table of a SQL connector, the plan shows no index or
+    cannot be read, Production with no reference, or a draft failing a save check. 429 when
+    the maximum number of runs is already running. 502 when the database fails. 503 when the
+    store is down, so no kill switch can be shown to be off.
+    """
+    plans = getattr(http.app.state, "plans", None)
+    if plans is None:
+        raise ConfigError("reading a plan needs owl serve: start the API with owl serve")
+    return recent_subjects(_runs(http), plans, _application(http, application), entity, body)
+
+
+def _entity(app: LoadedApplication, application: str, name: str) -> Entity:
+    entity = app.entities.get(name)
+    if entity is None:
+        raise NotFoundError(f"{application} has no entity named {name}")
+    return entity
+
+
+def _parsed(rule: str, entity: Entity, condition: bool) -> ParsedRule:
+    try:
+        node = parse_rule(rule)
+    except ConfigError as err:
+        return ParsedRule(rule=rule, tree=None, sentence=None, error=str(err))
+    return ParsedRule(
+        rule=format_rule(node),
+        tree=from_engine(node),
+        sentence=sentence(node, entity, condition),
+        error=None,
+    )
 
 
 @router.get("/plugins", tags=["plugins"])

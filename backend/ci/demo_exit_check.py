@@ -94,6 +94,39 @@ def searched(api: httpx.Client) -> None:
             fail(f"search for {q!r} should find no run, and hold no email: {found}")
 
 
+def picked(api: httpx.Client) -> None:
+    """Pick a recent one lists the demo's records: recent top-ups, and visitors by their key."""
+
+    def listed(application: str, entity: str) -> Any:
+        url = f"/api/applications/{application}/entities/{entity}/recent-subjects"
+        response = api.post(url, json={"environment": "uat", "investigation": REASON})
+        if response.status_code != 200:
+            fail(f"recent {entity}s should be listed: {response.status_code} {response.text}")
+        return response.json()
+
+    # The demo's copy dates its rows from the moment it started (#315), so the last 7 days hold
+    # every top-up, the planted ones among them.
+    topups = listed("demo_wallet", "topup")
+    if topups["window"] != "7d" or not {"tp_91f2c7", "tp_93b001", "tp_91f2b9"} <= set(
+        topups["subjects"]
+    ):
+        fail(f"the demo's top-ups should be recent: {topups['window']} {topups['subjects']}")
+    # The visitors have no time column: listed by their key, its index read in order under the
+    # row cap, which the plan check accepts (#310).
+    visitors = listed("demo_card_access", "visitor")
+    guards = visitors["evidence"]["guards"]
+    if "VP00012931" not in visitors["subjects"] or not any(
+        guard.endswith("read in order and stopped after 11 rows") for guard in guards
+    ):
+        fail(f"the demo's visitors should be listed by their key: {visitors['subjects']} {guards}")
+    for found in (topups, visitors):
+        if any(len(row) != 1 for row in found["evidence"]["rows"]):
+            fail(f"a listing reads the ID and no other column: {found['evidence']['rows']}")
+    actions = [e["action"] for e in api.get("/api/audit").json()["events"]]
+    if actions.count("sample_listed") != 2:
+        fail(f"each listing should be audited once: {actions}")
+
+
 def main(base: str) -> None:
     api = httpx.Client(base_url=base, headers={"X-ProbeOwl-Request": "1"}, timeout=60)
 
@@ -135,6 +168,9 @@ def main(base: str) -> None:
 
     print("== search finds a name that is nearly right, and never a masked value")
     searched(api)
+
+    print("== Pick a recent one lists recent top-ups, and visitors by their key")
+    picked(api)
 
     print("== Production in the demo asks for a reference")
     refused = api.post(

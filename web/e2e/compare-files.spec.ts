@@ -43,7 +43,8 @@ test("Tools lists the plugin, and its screen matches the design's words", async 
 test("a disabled plugin has no Tools entry and no screen", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("mock-plugins-off", "1"));
   await page.goto("/tools/compare-files");
-  await expect(page).toHaveURL(/\/inspect$/);
+  // Where the app opens: in Wallet, which has only a Validate probe, that is Validate (#219).
+  await expect(page).toHaveURL(/\/validate$/);
   await expect(page.getByRole("navigation", { name: "Tools" })).toHaveCount(0);
 });
 

@@ -9,6 +9,7 @@ import socket
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,8 @@ from probeowl.cli import defaults
 from probeowl.cli import demo as demo_setup
 from probeowl.cli import main as cli
 from probeowl.cli.defaults import CONFIG_VARIABLE, STORE_URL_VARIABLE
+from probeowl.connectors.demo import demo_data_file
+from probeowl.demo import data
 from probeowl.errors import ConfigError
 from probeowl.model.check import check_folder, load_applications
 from probeowl.secrets import check_keychain
@@ -394,6 +397,27 @@ def test_what_the_demo_does_save_is_written_inside_its_own_folder(
     outside = {p for p in everything if root not in p.parents}
     assert outside == {theirs / "wallet" / "application.yaml"}
     assert files(theirs) == before
+
+
+def test_each_start_writes_a_fresh_copy_of_the_data_in_the_demos_folder_and_nowhere_else(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bundled = (data.BUNDLED.read_bytes(), data.BUNDLED.stat().st_mtime_ns)
+    start(monkeypatch)
+    copy = home / ".probeowl" / "demo" / "data.db"
+    assert copy == demo_data_file() and copy.is_file()
+    with closing(sqlite3.connect(f"file:{copy.as_posix()}?mode=ro", uri=True)) as file:
+        [(newest,)] = file.execute("SELECT max(created_at) FROM topups")
+    age = datetime.now(UTC).replace(tzinfo=None) - datetime.fromisoformat(newest)
+    assert timedelta(0) < age < timedelta(minutes=30)
+    # A copy left by an earlier start, whatever it holds, is replaced by the next one.
+    copy.write_bytes(b"not the demo's data")
+    start(monkeypatch)
+    with closing(sqlite3.connect(f"file:{copy.as_posix()}?mode=ro", uri=True)) as file:
+        assert file.execute("SELECT count(*) FROM topups").fetchone() == (6,)
+    assert (data.BUNDLED.read_bytes(), data.BUNDLED.stat().st_mtime_ns) == bundled
+    # Nothing was written outside the demo's folder.
+    assert sorted(path.name for path in (home / ".probeowl").iterdir()) == ["demo"]
 
 
 def test_no_file_in_the_demos_folder_can_name_its_connector_or_its_type(

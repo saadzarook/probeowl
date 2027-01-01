@@ -52,7 +52,7 @@ demo = sorted(n for n in names if n.startswith("probeowl/demo/"))
 config = pathlib.Path(sys.argv[2])
 applications = [f"probeowl/demo/config/{p.relative_to(config).as_posix()}" for p in config.rglob("*.yaml")]
 assert len(applications) == 11, applications
-wanted = ["probeowl/demo/__init__.py", "probeowl/demo/demo.db",
+wanted = ["probeowl/demo/__init__.py", "probeowl/demo/data.py", "probeowl/demo/demo.db",
           "probeowl/demo/fakes/door_controller.py", "probeowl/demo/fakes/payments.py"]
 assert demo == sorted(wanted + applications), demo
 CHECK

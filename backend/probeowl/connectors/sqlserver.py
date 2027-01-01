@@ -3,6 +3,7 @@
 
 import re
 from collections.abc import Generator, Mapping
+from dataclasses import replace
 from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Any
@@ -261,7 +262,45 @@ def showplan_steps(plan: str) -> list[PlanStep]:
             steps.append(PlanStep(operation, Access.SCAN, table, index, rows))
         else:
             steps.append(PlanStep(operation, Access.OTHER, table, index, rows))
+    cap = _ordered_stop(plan)
+    if cap is not None:
+        steps = [
+            replace(step, stops_at_cap=True, cap_in_plan=cap)
+            if step.access is Access.SCAN
+            else step
+            for step in steps
+        ]
     return steps
+
+
+# What may stand between a Top and the scan it stops: neither reads a row of its own.
+_UNDER_A_TOP = {"Top", "Compute Scalar"}
+_ORDERED_SCANS = {"Index Scan", "Clustered Index Scan"}  # a heap's Table Scan has no order
+
+
+def _ordered_stop(plan: str) -> int | None:
+    """The Top's row count, when the plan is one index read in order straight into that Top.
+
+    Then the scan ends after that many rows (#310). None for any other plan: a Sort, a second
+    table, a scan not in order or with a predicate of its own, or a Top that is not a constant.
+    """
+    relops = list(ElementTree.fromstring(plan).iter(f"{_SHOWPLAN}RelOp"))
+    scans = [r for r in relops if r.get("PhysicalOp") in _ORDERED_SCANS]
+    tops = [r for r in relops if r.get("PhysicalOp") == "Top"]
+    others = [r for r in relops if r not in scans and r.get("PhysicalOp") not in _UNDER_A_TOP]
+    if len(scans) != 1 or len(tops) != 1 or others:
+        return None
+    read = scans[0].find(f"./{_SHOWPLAN}IndexScan")
+    if read is None or read.get("Ordered") not in ("1", "true"):
+        return None
+    if read.find(f"./{_SHOWPLAN}Predicate") is not None:
+        return None  # a filter under the stop can read the whole index looking for its rows
+    constant = tops[0].find(
+        f"./{_SHOWPLAN}Top/{_SHOWPLAN}TopExpression/{_SHOWPLAN}ScalarOperator/{_SHOWPLAN}Const"
+    )
+    value = (constant.get("ConstValue") or "") if constant is not None else ""
+    count = value.strip("()")
+    return int(count) if count.isdigit() else None
 
 
 def _type(name: str, length: int | None, precision: int | None, scale: int | None) -> str:

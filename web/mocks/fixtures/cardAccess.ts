@@ -78,6 +78,22 @@ const plantedCards = [
   { card_id: "C177031", status: "revoked", valid_from: "2025-01-01", valid_to: "2025-12-31", access_group: "HQ-L1" },
 ];
 
+/**
+ * A visitor with twelve cards in ten statuses, for a field with more values than its buttons show
+ * (#319): revoked on three cards and active on two, so they lead whatever order the rows come in.
+ */
+export function manyStatusesRun(id: string, identifier: string, value: string): Run {
+  const statuses = ["lost", "active", "revoked", "expired", "pending", "suspended", "stolen", "revoked", "damaged", "active", "returned", "revoked", "printing"];
+  const cards = statuses.map((status, i) => ({ card_id: `C9000${String(i).padStart(2, "0")}`, status, valid_from: "2026-01-01", valid_to: "2026-12-31", access_group: "HQ-L1" }));
+  const planted = plantedCardRun(id, identifier, value);
+  return {
+    ...planted,
+    locations: (planted.locations ?? []).flatMap((l) =>
+      l.location === "controller" ? [] : [l.location === "cards" && l.evidence ? { ...l, evidence: { ...l.evidence, rows: cards, rows_total: cards.length } } : l],
+    ),
+  };
+}
+
 const controllerLookups: LocationResult[] = plantedCards.map((card, row) => ({
   location: "controller", title: "Door controller",
   parent: "cards",

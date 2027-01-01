@@ -150,8 +150,12 @@ plugins.
   - **v0.3, phase (b).** The entity graph builder, outlined in [v0.3.md](v0.3.md).
   - **v0.3.2, between phases.** `owl demo`: a first result in five minutes on invented data
     bundled with the wheel, outlined in [owl-demo.md](owl-demo.md). It carries no phase.
-  - **v0.4, phase (c).** Blocks, and probe by example, outlined in [v0.4.md](v0.4.md).
-  - **v0.5, phase (d).** The New runbook form. Templates are on the Backlog (#223) until blocks
+  - **v0.4, phase (c), shipped as 0.4.0.** Blocks, probe by example and the sample picker,
+    outlined in [v0.4.md](v0.4.md), which says what shipped.
+  - **v0.4.x.** What phase (c) left: `within` and `before` as blocks, proposals on fan-out
+    locations (#308), search entry points (#49), passwords as a type that never prints (#327),
+    and the two known issues of 0.4.0 (#318, #320).
+  - **v0.5, phase (d), next.** The New runbook form. Templates are on the Backlog (#223) until blocks
     have been used on real systems: they may make most templates unnecessary.
 
   Each release goes out only after the same checks as v0.1: the wheel check

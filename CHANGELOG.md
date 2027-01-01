@@ -8,11 +8,137 @@ scripts.
 
 ## [Unreleased]
 
+## [0.4.0] - 2027-01-01
+
+Build a check without writing one. The probe editor opens on **Blocks**: a check is a sentence
+of choices, such as "At most 1 card is active", and its sentence is the title its result leads
+with. **By example** reads two or three records you know are healthy and proposes the checks
+that hold for all of them. **Pick a recent one** finds a real ID to start from. In the measured
+newcomer path, the first check went from 52 typed characters to none.
+
+This is phase (c) of No YAML required. The YAML is still there, one tab away, and a block is
+only ever a view of the rule written in it.
+
+### Upgrading from 0.3.3
+
+- **Nothing to run.** This release has no store migration and no change to a config file.
+- **`owl serve` started beside a team's folder now stops.** Run one level up from a folder that
+  holds applications, it used to make an empty `./probeowl` and open first-run setup. It now
+  exits with one line naming the `--config` to use, and creates nothing. A script that starts
+  `owl serve` that way needs the `--config`.
+- **The web app opens differently.** Its address opens Inspect or Validate, whichever the
+  application has probes for, and the probe editor opens on Blocks; the YAML tab is beside it.
+- **`owl demo` writes one more file,** `~/.probeowl/demo/data.db`: a fresh copy of its bundled
+  data at each start, with the dates moved to now.
+- **The API** gains four read-only routes (rules as trees and sentences, proposals, recent
+  subjects) and removes nothing.
+
+### Known issues
+
+- **A lookup can be refused on a lock on a database seeded a moment before** (#318). SQL Server
+  refuses at once any lookup that meets a lock, and two runs started together can meet one on a
+  table's first read. By example names the example that couldn't be read and offers to read the
+  examples again.
+- **A run that stopped finishing** (#320): one run in 135 test attempts stopped finishing; since
+  0.4 such a run always ends as Not checked, never left running.
+- **Probe by example proposes nothing about a fan-out location** (#308), such as the door
+  controller read once per card.
+- **`within` and `before` are not blocks yet.** A rule that uses them shows as text in the
+  Blocks tab, checked by the parser, and is edited there or in the YAML.
+
+### Changed
+
+- **A new probe's id and title are suggested** (#316) from its entity and kind, such as
+  `topup_validate` and "Top-up checks", or `topup_inspect` and "Top-up overview". Type over them, or start with them.
+- **The probe editor opens on Blocks** (#316). A probe's checks are read and built as sentences
+  first; the YAML is the same text, one tab away, and Blocks is now the first tab. A probe whose
+  YAML can't be read opens on YAML, where the fault is.
+- **The web app opens where the probes are** (#219). ProbeOwl's address opens Inspect or Validate:
+  the kind last run in the application, or the kind it has probes for. It no longer opens Inspect
+  on an application with only Validate probes.
+- **Search offers an ID only to a kind that has a probe** (#219), the one whose pattern it fits
+  first. "Inspect this ID" is not offered where there is no Inspect probe.
+- **Search says what an ID looks like** (#295). An ID that fits no probe's pattern is still offered
+  to the kinds that have a probe, now with a line such as "topup_id looks like tp_ then 6
+  lowercase letters or digits".
+- **`owl serve` beside a team's folder names it, and creates nothing** (#220). Started one level
+  up from a folder that holds applications, it no longer makes an empty `./probeowl` and opens
+  first-run setup: it stops with the `--config` to use. A `probeowl` folder made by hand still
+  starts a new setup there.
+
+### Added
+
+- **Pick a recent one** (#221). Beside Sample in the entity graph and beside the examples on By
+  example, it lists up to 10 of an entity's newest IDs to choose from, so a sample no longer has
+  to come from someone with a SQL client. It reads the ID and no other column, with one query
+  ProbeOwl writes itself, through every guard a lookup has; its plan is read first, and a plan
+  that shows no index lists nothing and says why. Nothing is read until it is pressed, in
+  Production only with a reason and a reference, and each listing is a `sample_listed` audit
+  event. It is not offered when the ID is PII. New route:
+  `POST /api/applications/{application}/entities/{entity}/recent-subjects`.
+- **The plan check accepts an index read in order under a row cap of at most 11** (#310). A
+  listing of one table with no filter, in an order, is planned with its own cap; when the plan
+  is that table's index read in order straight into the stop (SQL Server's Top, Oracle's COUNT
+  STOPKEY, SQLite's LIMIT), it passes whatever the table's size, since the stop ends the read.
+  On SQL Server and Oracle the cap is read from the plan itself. A sort, a filter, a second
+  table or a larger cap is refused as before. So Pick a recent one now lists a table with no
+  time column on every database.
+- **Probe by example** (#307). The probe editor's By example tab reads 2 or 3 records you know are
+  healthy, each by a test run with every guard, and proposes the checks that hold for them: the
+  same value in two systems, how many records there are, and a status that takes one of a few
+  values. A ticked proposal becomes a check titled with its sentence, and so a block. A masked
+  field is never read and makes no proposal; it is listed by name only. New read-only route
+  `POST /api/applications/{application}/proposals`, which starts no run and asks no connector
+  anything.
+  An example whose lookup failed is shown as "couldn't be read", with the location and the reason,
+  never as "0 of 4 Found", and nothing is proposed from it (#318). The route says so itself
+  (#323): such an example comes back with `not_read` set, the checks are proposed from the
+  others, and the answer is 422 only when fewer than two could be read.
+- **Blocks in the probe editor** (#300). The Blocks tab shows each expectation as a sentence of
+  choices, such as "At most 1 card is active": how many, which location, which field and which
+  comparison are chosen, and only a number or a value is typed. A block is a view of the rule in
+  the YAML: changing one rewrites that rule's text and nothing else, so a rule written by hand
+  keeps its text until its own block is edited. A rule no sentence covers stays text in the same
+  list. Blocks move with Up and Down or Alt and the arrows, and are added and removed.
+- **A block's sentence is its expectation's title, until edited** (#303). A check added or
+  changed in Blocks gets its sentence as its title in the YAML, so a result leads with it with
+  nothing typed. The title follows the block while it is still the sentence; a title a person
+  wrote is kept. A rule nobody touches is not given one.
+- **A block's value field offers the values a test run returned** (#301). After Run draft, the
+  field for "status is …" offers the statuses that subject's rows held, from the run's masked
+  rows. Typing another value stays possible, and a masked value is never offered.
+- **A value seen is chosen by one press, and is offered before any test run** (#319). The values
+  a field held are shown beside it as buttons: the 8 most common, and the rest behind More. A probe with no test run yet offers what the entity
+  graph's last lookup of the sample read, for the same entity and environment; nothing new is
+  looked up, and the lookup is kept only until the page is reloaded.
+- **A rule's tree and its sentence, from the backend** (#298), for blocks in 0.4. Two read-only
+  API routes: `POST /api/applications/{application}/rules/parse` reads rules' text as trees and
+  sentences ("At most 1 card is active"), and `…/rules/format` writes a tree back as the rule's
+  text. There is one grammar: the tree is the parser's own, and the web app has no parser.
+  Neither route looks anything up.
+- **Copy summary on a result** (#219): the result as plain text for a ticket, with each failed
+  check, the rows it names and each location's outcome. It is built from the masked result, and
+  holds no query or parameter.
+- **A guide page, Join a team's setup** (#220): get the folder, start `owl serve` in it, the
+  password prompt and the shared store.
+
 <!-- Each release from v0.2 to v0.5 carries one phase of No YAML required, and only that phase:
 v0.2 phase (a) first-run setup and Add connection, v0.3 phase (b) the entity graph builder,
 v0.4 phase (c) blocks and probe by example, v0.5 phase (d) New runbook. Templates are on the
 Backlog (#223).
 See docs/implementation-plan.md, Releases. -->
+
+### Fixed
+
+- **The demo's records are recent** (#315). At each start `owl demo` writes a fresh copy of its
+  bundled data into its own folder, with every date moved by the same amount so the newest
+  record is minutes old, and its connector reads only that copy, read-only. Pick a recent one
+  now lists the demo's top-ups, and its visitors by their key (#310). The bundled file is
+  checked against its checksum first and never changes.
+- **A run is never left running by a fault outside its lookups** (#320). A fault while closing a
+  connection or storing the result was dropped without a word, and the run stayed "running". It
+  is now stored as Not checked, "stopped by an unexpected error" with the exception's type, and
+  one line is logged with that type: never the exception's own text, which can be a driver's.
 
 ## [0.3.3] - 2026-12-27
 

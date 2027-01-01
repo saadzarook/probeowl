@@ -95,6 +95,7 @@ for (const theme of THEMES) {
       const violations = await watch(page);
       const nonce = strictPolicy(await page.goto("/probes"));
       await page.getByLabel("Open probe").selectOption("topup_completed");
+      await page.getByRole("tab", { name: "YAML", exact: true }).click();
       const yaml = page.getByLabel("Probe YAML");
       await expect(yaml).toContainText("probe: topup_completed");
       // CodeMirror's own <style>, applied: it carries the nonce, and its rules took effect.

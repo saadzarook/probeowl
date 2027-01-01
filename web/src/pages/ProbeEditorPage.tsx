@@ -7,7 +7,11 @@ import type { Entity, SaveCheck } from "../api/client";
 import { useEntities, useEntity, useEntityYaml } from "../api/useEntities";
 import { fetchProbeYaml } from "../api/client";
 import { useApplicationProbes } from "../api/useProbes";
+import { useRun } from "../api/useRun";
+import { lastLookup } from "../blocks/lastLookup";
 import { useSaveChecks } from "../api/useSaveChecks";
+import { Blocks } from "../components/Blocks";
+import { ByExample } from "../components/ByExample";
 import { EmptyState, GuideLink } from "../components/EmptyState";
 import { NewProbeForm, type NewProbe } from "../components/NewProbeForm";
 import { SaveProbeDialog } from "../components/SaveProbeDialog";
@@ -19,9 +23,11 @@ import { keyGraph, probeName, probeTemplate, readFields, sameText, setField, typ
 import type { NavItem } from "../routes";
 import { useSelection } from "../selection";
 
-type Tab = "yaml" | "entity" | "graph";
+type Tab = "yaml" | "blocks" | "example" | "entity" | "graph";
 const TABS: { id: Tab; label: string }[] = [
+  { id: "blocks", label: "Blocks" },
   { id: "yaml", label: "YAML" },
+  { id: "example", label: "By example" },
   { id: "entity", label: "Entity YAML" },
   { id: "graph", label: "Key graph" },
 ];
@@ -107,7 +113,9 @@ export function ProbeEditorPage({ item }: { item: NavItem }) {
   const probeYaml = draft !== undefined && draft.scope === name ? draft.yaml : undefined;
   const setProbeYaml = (yaml: string) => setDraft({ scope: name, yaml });
   const [entityEdit, setEntityEdit] = useState<{ entity: string; text: string }>();
-  const [tab, setTab] = useState<Tab>("yaml");
+  // Blocks first (#316): a check is read and built as a sentence, with the YAML one tab away.
+  // undefined: no tab chosen yet, so it is Blocks.
+  const [chosenTab, setTab] = useState<Tab>();
   const [saving, setSaving] = useState(false);
   // The file the draft came from, which is what saving replaces. New drafts have none.
   const [opened, setOpened] = useState<{ application: string; name: string; text: string }>();
@@ -116,6 +124,10 @@ export function ProbeEditorPage({ item }: { item: NavItem }) {
   // The draft's settings, read from its YAML. While the YAML can't be read, the settings stay as
   // they last were, read-only, so a slip in the editor never looks like a lost probe (#213).
   const readable = probeYaml === undefined ? undefined : readFields(probeYaml);
+  // A probe whose YAML can't be read opens on the YAML, where the fault is, and stays there: mending
+  // it mid-line must not move the person to another tab.
+  if (chosenTab === undefined && probeYaml !== undefined && readable === undefined) setTab("yaml");
+  const tab: Tab = chosenTab ?? "blocks";
   const [lastReadable, setLastReadable] = useState<{ scope: string; text: string }>();
   const keptHere = lastReadable !== undefined && lastReadable.scope === name ? lastReadable : undefined;
   if (probeYaml !== undefined && readable !== undefined && keptHere?.text !== probeYaml) {
@@ -130,6 +142,12 @@ export function ProbeEditorPage({ item }: { item: NavItem }) {
   const edited = entityEdit !== undefined && entityEdit.entity === entityName ? entityEdit : undefined;
   const entityText = edited ? edited.text : loadedYaml;
   const entityChanged = edited !== undefined && loadedYaml !== undefined && !sameText(edited.text, loadedYaml);
+
+  // The draft's last test run, for its entity in this application: its rows offer values to blocks (#301).
+  const [tested, setTested] = useState<{ scope: string; id: string }>();
+  const sample = useRun(tested !== undefined && tested.scope === `${name ?? ""}/${entityName ?? ""}` ? tested.id : undefined);
+  // Until the draft has a test run, the entity graph's last lookup of the sample stands in (#319).
+  const lookedUp = useRun(sample.data === undefined && tested === undefined ? lastLookup(name, entityName, environment?.name) : undefined);
 
   const checks = useSaveChecks(name ?? "", probeYaml ?? "", entityChanged ? entityText : undefined, environment?.name);
   // A new draft is enabled where all its entity's connectors are bound: once its first checks say
@@ -314,9 +332,11 @@ export function ProbeEditorPage({ item }: { item: NavItem }) {
             </span>
           </div>
           {/* On a phone the YAML reads and scrolls; writing it is designed for a wider screen, and says so. */}
-          <p className="m-0 px-3 pb-2 text-sm text-sidebar-muted sm:hidden" role="note">
-            Editing is designed for a wider screen. Here you can read the YAML and scroll it sideways.
-          </p>
+          {(tab === "yaml" || tab === "entity") && (
+            <p className="m-0 px-3 pb-2 text-sm text-sidebar-muted sm:hidden" role="note">
+              Editing is designed for a wider screen. Here you can read the YAML and scroll it sideways.
+            </p>
+          )}
           {/* Both editors stay mounted while you switch tabs, so their undo history does too. */}
           <div hidden={tab !== "yaml"}>
             <YamlEditor
@@ -326,6 +346,16 @@ export function ProbeEditorPage({ item }: { item: NavItem }) {
               completions={locationNames(entity.data)}
               saved={opened !== undefined && isOpened ? opened.text : undefined}
             />
+          </div>
+          {/* The same YAML as blocks: every change there is a change to this text (#300). */}
+          {tab === "blocks" && (
+            <div className="blocks-panel">
+              <Blocks application={name ?? ""} entity={entity.data} yaml={probeYaml} onChange={setProbeYaml} sample={sample.data ?? lookedUp.data} seenIn={sample.data === undefined && lookedUp.data !== undefined ? "sample's lookup" : "test run"} />
+            </div>
+          )}
+          {/* Checks proposed from healthy records (#307). Kept mounted, so the examples read stay while a person looks at the blocks. */}
+          <div className="blocks-panel" hidden={tab !== "example"}>
+            <ByExample application={name ?? ""} entity={entity.data} yaml={probeYaml} onChange={setProbeYaml} onShowBlocks={() => setTab("blocks")} active={tab === "example"} />
           </div>
           <div hidden={tab !== "entity"}>
             {entityFile.isPending && entityName ? (
@@ -356,7 +386,7 @@ export function ProbeEditorPage({ item }: { item: NavItem }) {
             error={checks.isError ? checks.error.message : undefined}
             onCheck={() => void checks.refetch()}
           />
-          <TestRunBox probe={probeYaml} entity={entityChanged ? entityText : undefined} rootKey={entity.data?.root_key} />
+          <TestRunBox probe={probeYaml} entity={entityChanged ? entityText : undefined} rootKey={entity.data?.root_key} onStarted={(id) => setTested({ scope: `${name ?? ""}/${entityName ?? ""}`, id })} />
         </div>
       </div>
     );

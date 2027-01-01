@@ -122,12 +122,22 @@ def test_no_route_can_execute_a_runbook_step(app: FastAPI) -> None:
         ("/api/applications/{application}/connectors/{connector}/test", "post"),
         # Writes a new entity's YAML in the loaded folder: config, never a probed database.
         ("/api/applications/{application}/entities/{entity}", "put"),
+        # Lists an entity's newest root keys with a statement ProbeOwl writes: it takes an
+        # entity, never SQL, and goes through every guard, which tests/test_sample_picker.py holds.
+        ("/api/applications/{application}/entities/{entity}/recent-subjects", "post"),
         # Checks a draft; reads plans at most, never data.
         ("/api/applications/{application}/probes/checks", "post"),
         # Starts a run of a draft probe, like POST /api/runs.
         ("/api/applications/{application}/probes/test-runs", "post"),
         # Writes the probe's YAML in the loaded folder: config, never a probed database.
         ("/api/applications/{application}/probes/{probe}", "put"),
+        # Proposes checks from finished runs as stored: starts no run and asks no connector
+        # anything, which tests/test_proposals.py holds.
+        ("/api/applications/{application}/proposals", "post"),
+        # Write a tree as a rule's text, and read rules' text as trees, for blocks. They take
+        # a rule, never SQL, and look nothing up: tests/test_rules.py holds that.
+        ("/api/applications/{application}/rules/format", "post"),
+        ("/api/applications/{application}/rules/parse", "post"),
         # Records that a write query was copied, and returns its text. Never runs it.
         ("/api/applications/{application}/runbooks/{runbook}/steps/{step}/copy", "post"),
         # Reads the loaded config folder again: takes no body, reads no probed database.

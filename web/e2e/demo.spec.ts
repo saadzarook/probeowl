@@ -72,10 +72,10 @@ test("in Production a try fills in no reason: the person gives it, and the refer
   await expect(page.getByRole("button", { name: "Validate" })).toBeDisabled();
 });
 
-test("outside the demo, ProbeOwl's address opens Inspect as before", async ({ page }) => {
+test("outside the demo, ProbeOwl's address opens on the kind the application has probes for", async ({ page }) => {
   await page.goto("/");
-  await expect(page).toHaveURL(/\/inspect$/);
-  await page.goto("/validate");
+  // Wallet has a Validate probe and no Inspect probe (#219).
+  await expect(page).toHaveURL(/\/validate$/);
   await expect(page.getByText("Three things to try")).toHaveCount(0);
 });
 

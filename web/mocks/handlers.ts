@@ -7,8 +7,13 @@ import type { ApplicationSummary, CatalogChange, CatalogReview, CatalogTable, Ta
 import type { CompareRequest } from "../../plugins/compare_files/web/types";
 import { compareFilesManifest, compareFilesResult } from "./fixtures/compareFiles";
 import { auditEvents } from "./fixtures/audit";
-import type { FieldError, HealthyAttempt, HealthyComparison, Run, RunbookView, SaveCheck, StepInRun } from "../src/api/client";
+import type { ListRecentSubjects, RecentSubjects } from "../src/api/client";
+import type { FieldError, FormatRule, HealthyAttempt, HealthyComparison, ParsedRule, ParseRules, ProbeSummary, Proposals, ProposeChecks, Run, RunbookView, SaveCheck, StepInRun } from "../src/api/client";
 import draftRunTimeFilter from "./fixtures/backend/draft-run-time-filter.json";
+import proposalAnswers from "./fixtures/proposals.json";
+import ruleAnswers from "./fixtures/rules.json";
+import topupCompletedYaml from "../../examples/wallet/probes/topup_completed.yaml?raw";
+import visitorCardsYaml from "../../examples/card-access/probes/visitor_cards.yaml?raw";
 import entitySavePlanScan from "./fixtures/backend/entity-save-plan-scan.json";
 import entitySaveTimeFilter from "./fixtures/backend/entity-save-time-filter.json";
 import stepPlanNotRun from "./fixtures/backend/step-plan-not-run.json";
@@ -37,6 +42,7 @@ import {
   inactiveVisitorRun,
   notConfiguredCardRun,
   plantedCardRun,
+  manyStatusesRun,
   withTitles,
   runningCardRun,
   runningValidateRun,
@@ -46,6 +52,7 @@ import {
   stoppedValidateRun,
   partialValidateRun,
   unreadableValidateRun,
+  lockedDraftRun,
   skippedValidateRun,
   schemaSnapshots,
   truncatedAccessSnapshot,
@@ -319,6 +326,17 @@ function checksOf(body: DraftBody, application = "") {
 const knownEnvironment = (application: string, environment: string | null | undefined) =>
   environment === undefined || environment === null || applications.find((a) => a.name === application)?.environments.some((e) => e.name === environment) === true;
 
+const EXAMPLE_PROBES: Record<string, string | undefined> = { topup_completed: topupCompletedYaml, visitor_cards: visitorCardsYaml };
+
+type KnownRule = ParsedRule & { condition: boolean; written: string };
+
+/** The example rules of an application's entity as the backend answers them; undefined for an entity the mocks don't have. */
+function knownRules(application: string, entity: string): KnownRule[] | undefined {
+  const answers: Record<string, Record<string, unknown[]> | undefined> = ruleAnswers;
+  // JSON gives "node" as a string, not as the tree's own union: the file is the backend's output.
+  return answers[application]?.[entity] as KnownRule[] | undefined;
+}
+
 function entitiesOf(application: string) {
   if (application === "wallet") return [topUpEntity];
   return application === "card_access" ? [visitorEntity] : [];
@@ -341,6 +359,12 @@ function cardRun(id: string, request: StartRun, running: boolean): Run {
 }
 
 function runFor(id: string, request: StartRun, running: boolean): Run {
+  // A draft of Card access's probe on a planted visitor answers with that visitor's rows, so a
+  // block's value field has values to offer (#301). Any other draft run is the wallet's.
+  if (request.probe.startsWith(DRAFT_PREFIX) && request.application === "card_access" && request.value === "VP00090000" && !running) return manyStatusesRun(id, "visitor_profile_id", request.value);
+  const cards = request.application === "card_access" && ["VP00012931", "C204518"].includes(request.value);
+  if (request.probe.startsWith(DRAFT_PREFIX) && cards && !running) return cardRun(id, request, false);
+  if (request.probe.startsWith(DRAFT_PREFIX) && request.value === "tp_busy" && !running) return lockedDraftRun(id);
   if (request.probe.startsWith(DRAFT_PREFIX)) return running ? runningValidateRun(id) : draftRun(id);
   if (request.probe === "visitor_cards") return cardRun(id, request, running);
   if (request.value === "tp_paused") return skippedValidateRun(id);
@@ -423,6 +447,16 @@ const draftAttempts = new Map<string, number[]>();
 function prodOnly(): ApplicationSummary[] {
   if (localStorage.getItem("mock-prod-only-app") !== "1") return [];
   return [{ name: "settlements", title: "Settlements", owner: "payments-team", environments: [{ name: "prod", title: "Production", production: true }] }];
+}
+
+// "mock-recent": what the sample picker meets (#221). "pii": every entity's root key is PII, so it
+// is not offered and the listing is refused. "refused": the plan shows no index. "empty": nothing
+// in the window.
+const pickerCase = () => localStorage.getItem("mock-recent");
+function withPickerCase<T extends { root_key: string; identifiers?: Record<string, { pii?: boolean; unique: boolean }> }>(entity: T): T {
+  if (pickerCase() !== "pii") return entity;
+  const root = entity.identifiers?.[entity.root_key] ?? { unique: true };
+  return { ...entity, identifiers: { ...entity.identifiers, [entity.root_key]: { ...root, pii: true } } };
 }
 
 // "mock-pii-key": the entity's key is PII (#66): subjects and matches show [masked], and what needs
@@ -516,12 +550,12 @@ export const handlers = [
   }),
 
   http.get("/api/applications/:application/entities", ({ params }) =>
-    json(entitiesOf(String(params["application"]))),
+    json(entitiesOf(String(params["application"])).map(withPickerCase)),
   ),
 
   http.get("/api/applications/:application/entities/:entity", ({ params }) => {
     const found = entitiesOf(String(params["application"])).find((e) => e.entity === params["entity"]);
-    return found ? json(found) : problem(404, "Not Found", "No such entity.");
+    return found ? json(withPickerCase(found)) : problem(404, "Not Found", "No such entity.");
   }),
 
   http.get("/api/applications/:application/entities/:entity/yaml", ({ params }) => {
@@ -543,6 +577,11 @@ export const handlers = [
     const probes = application === "wallet" ? walletProbes : application === "card_access" ? cardAccessProbes : [];
     const found = probes.find((p) => p.name === params["probe"]);
     if (!found) return problem(404, "Not Found", "No such probe.");
+    // "mock-broken-probe": a file a person left unreadable, which the editor opens on its YAML (#316).
+    if (localStorage.getItem("mock-broken-probe")) return json({ path: `${application.replace(/_/g, "-")}/probes/${found.name}.yaml`, text: `probe: ${found.name}\nkind: [\n` });
+    // The example probes' own files, for blocks (#300): their rules are the ones rules.json answers.
+    const example = localStorage.getItem("mock-example-probes") ? EXAMPLE_PROBES[found.name] : undefined;
+    if (example !== undefined) return json({ path: `${application.replace(/_/g, "-")}/probes/${found.name}.yaml`, text: example });
     if (found.name === "visitor_cards" && FAILS_ONCE.delete(found.name)) return problem(500, "Internal Server Error", "The file could not be read.");
     const location = Object.keys(entitiesOf(application).find((e) => e.entity === found.entity)?.locations ?? {})[0] ?? "record";
     const body = found.kind === "validate" ? `steps:\n  - expect: count(${location}) >= 1\n` : `expect:\n  - count(${location}) >= 1\n`;
@@ -558,6 +597,128 @@ export const handlers = [
     const missing = missingFor(application, body.environment ?? "");
     if (missing) return passwordMissingProblem(missing.connector, missing.environment);
     return json(checksOf(body, application));
+  }),
+
+  // A rule's tree and its sentence, for blocks. The mocks have no parser, as the web app has
+  // none: they answer what the backend answers for the example probes' rules (rules.json, which
+  // backend/tests/test_rules.py keeps in step), and say so for any other rule.
+  http.post("/api/applications/:application/rules/parse", async ({ params, request }) => {
+    const body = (await request.json()) as ParseRules;
+    const known = knownRules(String(params["application"]), body.entity);
+    if (known === undefined) return problem(404, "Not Found", `${String(params["application"])} has no entity named ${body.entity}`);
+    const wanted = body.condition === true;
+    return json(
+      body.rules.map((rule): ParsedRule => {
+        // By the text as it was sent: a rule written another way than format writes it is still read.
+        const found = known.find((k) => k.written === rule && k.condition === wanted) ?? known.find((k) => k.written === rule) ?? known.find((k) => k.rule === rule);
+        if (found === undefined) return { rule, tree: null, sentence: null, error: `the mocks read only the example probes' rules, not ${rule}` };
+        // Worded as a condition only where the backend worded it so.
+        return { rule: found.rule, tree: found.tree, sentence: found.condition === wanted ? found.sentence : null, error: null };
+      }),
+    );
+  }),
+
+  http.post("/api/applications/:application/rules/format", async ({ params, request }) => {
+    const body = (await request.json()) as FormatRule;
+    const known = knownRules(String(params["application"]), body.entity);
+    if (known === undefined) return problem(404, "Not Found", `${String(params["application"])} has no entity named ${body.entity}`);
+    const tree = JSON.stringify(body.tree);
+    const wanted = body.condition === true;
+    const found = known.find((k) => JSON.stringify(k.tree) === tree && k.condition === wanted) ?? known.find((k) => JSON.stringify(k.tree) === tree);
+    if (found === undefined) return problem(422, "Unprocessable Content", "the mocks write only the example probes' rules");
+    return json({ rule: found.rule, tree: found.tree, sentence: found.condition === wanted ? found.sentence : null, error: null } satisfies ParsedRule);
+  }),
+
+  // Probe by example (#307). The mocks propose nothing themselves: they answer what the backend
+  // proposes for three healthy top-ups (proposals.json, which backend/tests/test_proposals.py keeps
+  // in step), under the run ids and the IDs they were asked about. tp_notdone stands for a run
+  // that cannot be an example.
+  http.post("/api/applications/:application/proposals", async ({ params, request }) => {
+    const application = String(params["application"]);
+    const body = (await request.json()) as ProposeChecks;
+    if (!applications.some((a) => a.name === application)) return problem(404, "Not Found", "No such application.");
+    const asked = body.runs.map((id) => ({ id, poll: polls.get(id) }));
+    const unknown = asked.find((run) => run.poll === undefined);
+    if (unknown) return problem(404, "Not Found", `No run ${unknown.id}`);
+    const unusable = asked.find((run) => run.poll?.request.value === "tp_notdone");
+    if (unusable) return problem(422, "Unprocessable Content", `run ${unusable.id} is skipped: an example is a run that finished`);
+    // As the backend (#323): an example whose lookup failed is named and never proposed from, and
+    // fewer than two read is refused. tp_busy's root lookup meets a lock.
+    const notRead = { location: "record", title: "Top-up record", reason: "a lock was not granted in time: another session holds it" };
+    const unreadRun = (run: (typeof asked)[number]) => run.poll?.request.value === "tp_busy";
+    const all = asked;
+    const read = all.filter((run) => !unreadRun(run));
+    if (read.length < 2) {
+      const message = `2 examples must be read, and ${read.length === 0 ? "none was" : "only 1 was"}: ${all.filter(unreadRun).map((run) => `${run.poll?.request.value ?? run.id} couldn't be read (${notRead.title}: ${notRead.reason})`).join("; ")}`;
+      return problem(422, "Unprocessable Content", message, [{ field: "examples", message }]);
+    }
+    const answer = proposalAnswers as Proposals;
+    const ids = new Map(answer.examples.map((example, index) => [example.run, read[index]?.id]));
+    const kept = <T extends { run: string }>(items: T[]) => items.flatMap((item) => (ids.get(item.run) ? [{ ...item, run: ids.get(item.run) ?? item.run }] : []));
+    const readExamples = kept(answer.examples).map((example, index) => ({ ...example, subject: read[index]?.poll?.request.value ?? example.subject }));
+    return json({
+      examples: all.flatMap((run) => (unreadRun(run) ? [{ run: run.id, subject: "tp_busy", found: 0, locations: 4, not_read: notRead }] : readExamples.filter((example) => example.run === run.id))),
+      proposals: answer.proposals.map((proposal) => {
+        const held = proposal.held_for.flatMap((run) => ids.get(run) ?? []);
+        return { ...proposal, held_for: held, holds_for_all: held.length === read.length, values: kept(proposal.values) };
+      }),
+      not_proposed: answer.not_proposed,
+    } satisfies Proposals);
+  }),
+
+  // The sample picker (#221). The mocks send no query: they answer as owl serve does for the two
+  // example entities and for a draft in the entity graph, with the statement it would have sent.
+  // A root key marked PII is refused, as is a listing in Production with no reference.
+  http.post("/api/applications/:application/entities/:entity/recent-subjects", async ({ params, request }) => {
+    const application = String(params["application"]);
+    const entity = String(params["entity"]);
+    const body = (await request.json()) as ListRecentSubjects;
+    if (!applications.some((a) => a.name === application)) return problem(404, "Not Found", "No such application.");
+    if (!knownEnvironment(application, body.environment)) return problem(404, "Not Found", "No such environment.");
+    const production = applications.find((a) => a.name === application)?.environments.find((e) => e.name === body.environment)?.production;
+    if (production && !body.investigation.reference) return problem(422, "Unprocessable Content", "a Production investigation needs a reason and a reference");
+    const drafted = body.draft ? (parse(body.draft) as { root_key?: string; identifiers?: Record<string, { pii?: boolean }>; locations?: Record<string, { using?: string; lookup?: string }> }) : undefined;
+    const rootKey = drafted?.root_key ?? (application === "wallet" ? "topup_id" : "visitor_profile_id");
+    if (drafted?.identifiers?.[rootKey]?.pii || pickerCase() === "pii") {
+      return problem(422, "Unprocessable Content", `recent ones cannot be listed: ${rootKey} is PII, and a listing would show it; type or paste an ID instead`);
+    }
+    const root = Object.values(drafted?.locations ?? {})[0];
+    const connector = root?.using ?? (application === "wallet" ? "wallet_db" : "access_db");
+    const stopped = stoppedBy(application, connector);
+    if (stopped) return problem(403, "Forbidden", stopped);
+    const missing = missingFor(application, body.environment);
+    if (missing) return passwordMissingProblem(missing.connector, missing.environment);
+    if (pickerCase() === "refused") {
+      const why = "recent ones cannot be listed: Table Scan of topups: the lookup would read all of topups. Index the column it filters on, or look rows up by a key; type or paste an ID instead";
+      return problem(422, "Unprocessable Content", why);
+    }
+    const from = / FROM\s+(\S+)/i.exec(root?.lookup ?? "")?.[1];
+    const growing = (from ?? (application === "wallet" ? "topups" : "visitor_profile")) === "topups";
+    const table = from ?? (growing ? "topups" : "visitor_profile");
+    // Newest first. The first three top-ups are the healthy ones probe by example is answered for.
+    const subjects = pickerCase() === "empty"
+      ? []
+      : growing
+      ? ["tp_91f2b9", "tp_aa0001", "tp_aa0002", "tp_91f2c7", "tp_91f2d1", "tp_91f2a4", "tp_91f29e", "tp_91f28b", "tp_91f277", "tp_91f260"]
+      : entity === "nobody"
+        ? []
+        : ["VP00012931", "VP00012904", "VP00012877", "VP00012850", "VP00012811", "VP00012790", "VP00012764", "VP00012733"];
+    const order = growing ? "created_at" : "id";
+    const cap = connector === "wallet_db" ? { top: " TOP (11)", end: " OPTION (MAXDOP 1)" } : { top: "", end: " LIMIT 11" };
+    return json({
+      subjects,
+      ordered_by: order,
+      window: growing ? "7d" : null,
+      evidence: {
+        connector,
+        query: `SELECT${cap.top} id AS ${rootKey} FROM ${table}${growing ? " WHERE created_at >= ?" : ""} ORDER BY ${order} DESC${cap.end}`,
+        parameters: growing ? { since: "2026-12-22T09:00:00" } : {},
+        guards: ["single SELECT", "row cap 10 (one extra row is read to tell if there are more)", `${growing ? 1 : 0} parameters bound, none interpolated`, `index use: Index Seek on ${growing ? "ix_topups_created_at" : "PRIMARY"}`],
+        rows: subjects.map((subject) => ({ [rootKey]: subject })),
+        started_at: "2026-12-29T09:00:00Z",
+        duration_ms: 12,
+      },
+    } satisfies RecentSubjects);
   }),
 
   http.post("/api/applications/:application/probes/test-runs", async ({ params, request }) => {
@@ -678,7 +839,12 @@ export const handlers = [
 
   http.get("/api/applications/:application/probes", ({ params, request }) => {
     const entity = new URL(request.url).searchParams.get("entity");
-    const probes = params["application"] === "wallet" ? walletProbes : params["application"] === "card_access" ? cardAccessProbes : [];
+    const known = params["application"] === "wallet" ? walletProbes : params["application"] === "card_access" ? cardAccessProbes : [];
+    // Wallet with a probe of each kind, for where an application opens (#219).
+    const also: ProbeSummary[] = params["application"] === "wallet" && localStorage.getItem("mock-wallet-inspect-probe")
+      ? [{ name: "topup_state", title: "Top-up state", kind: "inspect", entity: "topup", owner: "payments-team", description: null }]
+      : [];
+    const probes = [...known, ...also];
     return json(probes.filter((p) => entity === null || p.entity === entity));
   }),
 

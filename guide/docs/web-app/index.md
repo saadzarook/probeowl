@@ -2,7 +2,8 @@
 
 The web app is ProbeOwl's main screen. It talks only to `owl serve` on your own machine.
 
-Choose the **application** and the **environment** in the top bar. In Production, a red banner
+ProbeOwl's address opens on Inspect or Validate: the one last run in the application, or the one
+it has probes for. Choose the **application** and the **environment** in the top bar. In Production, a red banner
 says so on every screen, and every run needs a reason and a reference. A kill switch that's on
 shows as a banner on every screen too.
 

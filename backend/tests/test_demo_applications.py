@@ -1,6 +1,7 @@
 # Author: @SaadZarook
 """The demo's two applications under owl demo: each planted case reads as its example does."""
 
+import logging
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -25,9 +26,22 @@ def api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]
     monkeypatch.chdir(tmp_path)
     # Serving ends at once in a test, which would stop the APIs: they are started here instead.
     monkeypatch.setattr(demo_setup, "fakes", no_fakes)
+    # owl demo sends ProbeOwl's log to its own file and the terminal: put back where it went, so a
+    # later test's log lines are not written by this one's handlers.
+    logger = logging.getLogger("probeowl")
+    before = (list(logger.handlers), logger.level)
     app, kwargs, _ = start(monkeypatch)
-    with REAL_FAKES():
-        yield client(app, kwargs)
+    try:
+        with REAL_FAKES():
+            yield client(app, kwargs)
+    finally:
+        for handler in list(logger.handlers):
+            if handler not in before[0]:
+                logger.removeHandler(handler)
+                handler.close()
+        for handler in before[0]:
+            logger.addHandler(handler)
+        logger.setLevel(before[1])
 
 
 def run(api: TestClient, application: str, probe: str, value: str, **more: Any) -> Any:

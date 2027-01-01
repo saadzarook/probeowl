@@ -176,6 +176,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/applications/{application}/rules/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse Rules
+         * @description Each rule's tree and its sentence, for blocks. Nothing is looked up, run or saved.
+         *
+         *     A rule is read by the one parser expectations are read by. One that doesn't parse answers
+         *     with its error and no tree, and the others are still read. The sentence is worded from the
+         *     entity's locations: null when no sentence covers the rule, which is then shown as text.
+         */
+        post: operations["parse_rules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/applications/{application}/rules/format": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Format A Rule
+         * @description A tree as its rule's text and its sentence. Nothing is looked up, run or saved.
+         *
+         *     The text is the one way the rule is written: parsing it gives the same tree back. 422 for
+         *     a tree the language cannot write, such as a field named after a keyword.
+         */
+        post: operations["format_a_rule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/applications/{application}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose Checks
+         * @description The checks that hold for 2 or 3 healthy examples, for probe by example.
+         *
+         *     Made from finished runs as they are stored. Nothing is looked up, run or saved: each example
+         *     is read first by a draft test run. In order of preference: the same value in two systems,
+         *     how many records there are, a field that takes one of a few values; never an exact value
+         *     of one record. Only a proposal that held for every example is meant to be pre-ticked.
+         *
+         *     A masked field makes no proposal of any kind and is never read: it is listed by name under
+         *     not_proposed, as is a field expected to vary and a location not Found in every example.
+         *
+         *     An example with a lookup that failed (a top-level location whose outcome is Error) was not
+         *     read: it is returned with not_read set, nothing is proposed from it, and held_for,
+         *     holds_for_all and values count the other examples only. 404 for an unknown application,
+         *     entity or run. 422 when a run is of another entity, has not finished, or ran in another
+         *     environment than the first, or when fewer than two examples could be read.
+         */
+        post: operations["propose_checks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/applications/{application}/entities/{entity}/recent-subjects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List Recent Subjects
+         * @description An entity's newest root keys, to choose a sample from: at most 10, and no other column.
+         *
+         *     The one statement ProbeOwl writes itself: the root key from the root location's table,
+         *     newest first by the table's time column when the catalog marks one, else by the key, and
+         *     within 7 days on a Transaction, Log or Audit table. It goes through the statement guard
+         *     and the connector's row cap like any lookup, its plan is read first, and it counts toward
+         *     the run limit and the circuit breaker. One sample_listed audit event per listing, with the
+         *     actor, the environment, the investigation's reason and reference, and the keys returned.
+         *     They are candidates: nothing here says a record is healthy.
+         *
+         *     draft: the entity as edited and not yet saved; it must pass the save checks that need no
+         *     database. 403 if a kill switch covers the root location's connector. 404 for an unknown
+         *     application, entity or environment. 422 when it is not offered or refused: the root key is
+         *     PII, the root location is not one table of a SQL connector, the plan shows no index or
+         *     cannot be read, Production with no reference, or a draft failing a save check. 429 when
+         *     the maximum number of runs is already running. 502 when the database fails. 503 when the
+         *     store is down, so no kill switch can be shown to be off.
+         */
+        post: operations["list_recent_subjects"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plugins": {
         parameters: {
             query?: never;
@@ -1123,11 +1240,102 @@ export interface components {
             next?: string | null;
         };
         /**
+         * BinaryNode
+         * @description A comparison, `in`, `and`, `or` or arithmetic.
+         */
+        "BinaryNode-Input": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "binary";
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "==" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "and" | "or" | "+" | "-" | "*" | "/";
+            /** Left */
+            left: components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Input"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Input"] | components["schemas"]["BinaryNode-Input"] | components["schemas"]["CallNode-Input"];
+            /** Right */
+            right: components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Input"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Input"] | components["schemas"]["BinaryNode-Input"] | components["schemas"]["CallNode-Input"];
+        };
+        /**
+         * BinaryNode
+         * @description A comparison, `in`, `and`, `or` or arithmetic.
+         */
+        "BinaryNode-Output": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "binary";
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "==" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "and" | "or" | "+" | "-" | "*" | "/";
+            /** Left */
+            left: components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Output"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Output"] | components["schemas"]["BinaryNode-Output"] | components["schemas"]["CallNode-Output"];
+            /** Right */
+            right: components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Output"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Output"] | components["schemas"]["BinaryNode-Output"] | components["schemas"]["CallNode-Output"];
+        };
+        /**
          * BindingHealth
          * @description How a binding is doing right now.
          * @enum {string}
          */
         BindingHealth: "healthy" | "lagging" | "paused" | "stopped" | "unreachable" | "not_checked" | "not_configured";
+        /**
+         * BooleanNode
+         * @description true or false.
+         */
+        BooleanNode: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "boolean";
+            /** Value */
+            value: boolean;
+        };
+        /**
+         * CallNode
+         * @description count, exists, sum, min, max, unique, all, any, none or now.
+         */
+        "CallNode-Input": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "call";
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "count" | "exists" | "sum" | "min" | "max" | "unique" | "all" | "any" | "none" | "now";
+            rows: components["schemas"]["RuleRows-Input"] | null;
+            /** Predicate */
+            predicate: (components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Input"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Input"] | components["schemas"]["BinaryNode-Input"] | components["schemas"]["CallNode-Input"]) | null;
+        };
+        /**
+         * CallNode
+         * @description count, exists, sum, min, max, unique, all, any, none or now.
+         */
+        "CallNode-Output": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "call";
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "count" | "exists" | "sum" | "min" | "max" | "unique" | "all" | "any" | "none" | "now";
+            rows: components["schemas"]["RuleRows-Output"] | null;
+            /** Predicate */
+            predicate: (components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Output"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Output"] | components["schemas"]["BinaryNode-Output"] | components["schemas"]["CallNode-Output"]) | null;
+        };
         /**
          * Capability
          * @description What a plugin may be given. Only what is built can be declared.
@@ -1787,6 +1995,49 @@ export interface components {
             duration_ms: number;
         };
         /**
+         * ExampleNotRead
+         * @description Why an example was not read: the lookup that failed, as its run stored it.
+         */
+        ExampleNotRead: {
+            /** Location */
+            location: string;
+            /**
+             * Title
+             * @description That location's title.
+             */
+            title: string;
+            /**
+             * Reason
+             * @description The fixed reason the run stored, never a value it read.
+             */
+            reason: string;
+        };
+        /**
+         * ExampleRead
+         * @description One example as its run read it.
+         */
+        ExampleRead: {
+            /** Run */
+            run: string;
+            /**
+             * Subject
+             * @description As the run has it: [masked] when the key is PII.
+             */
+            subject: string | null;
+            /**
+             * Found
+             * @description Locations Found.
+             */
+            found: number;
+            /**
+             * Locations
+             * @description Locations the run read.
+             */
+            locations: number;
+            /** @description Set when a lookup of this example failed: nothing is proposed from it. Null when it was read. */
+            not_read?: components["schemas"]["ExampleNotRead"] | null;
+        };
+        /**
          * ExpectationEvaluation
          * @description The result of one expectation in one run.
          */
@@ -2036,6 +2287,25 @@ export interface components {
          * @enum {string}
          */
         FormatChoice: "auto" | "json" | "yaml" | "csv" | "xml" | "properties" | "ini" | "env" | "text";
+        /**
+         * FormatRule
+         * @description A tree to write as a rule's text.
+         */
+        FormatRule: {
+            /**
+             * Entity
+             * @description Whose locations and cardinalities word the sentence.
+             */
+            entity: string;
+            /** Tree */
+            tree: components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Input"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Input"] | components["schemas"]["BinaryNode-Input"] | components["schemas"]["CallNode-Input"];
+            /**
+             * Condition
+             * @description True for a step's when:, worded "Only when …".
+             * @default false
+             */
+            condition: boolean;
+        };
         /**
          * HealthyAttempt
          * @description The latest attempt to find a known-good subject for this run.
@@ -2330,6 +2600,47 @@ export interface components {
             column?: string | null;
         };
         /**
+         * ListNode
+         * @description A list, for `in`.
+         */
+        "ListNode-Input": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "list";
+            /** Items */
+            items: (components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Input"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Input"] | components["schemas"]["BinaryNode-Input"] | components["schemas"]["CallNode-Input"])[];
+        };
+        /**
+         * ListNode
+         * @description A list, for `in`.
+         */
+        "ListNode-Output": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "list";
+            /** Items */
+            items: (components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Output"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Output"] | components["schemas"]["BinaryNode-Output"] | components["schemas"]["CallNode-Output"])[];
+        };
+        /**
+         * ListRecentSubjects
+         * @description Ask for an entity's newest root keys in one environment.
+         */
+        ListRecentSubjects: {
+            /** Environment */
+            environment: string;
+            /** @description Reason always; reference too when the environment is Production. */
+            investigation: components["schemas"]["InvestigationRecord"];
+            /**
+             * Draft
+             * @description The entity's YAML as edited in the graph, when it is not saved yet.
+             */
+            draft?: string | null;
+        };
+        /**
          * Location
          * @description One place a subject's data lives, with its own key and lookup.
          */
@@ -2507,11 +2818,100 @@ export interface components {
             checks: number;
         };
         /**
+         * NotProposed
+         * @description A location or field nothing is proposed about. A field is named, never its value.
+         */
+        NotProposed: {
+            /** Location */
+            location: string;
+            /**
+             * Field
+             * @description Null when it is about the whole location.
+             */
+            field: string | null;
+            reason: components["schemas"]["NotProposedReason"];
+        };
+        /**
+         * NotProposedReason
+         * @description Why nothing is proposed about a location or a field.
+         * @enum {string}
+         */
+        NotProposedReason: "pii" | "expected_to_vary" | "not_found_in_every_example" | "one_record_only";
+        /**
+         * NullNode
+         * @description null.
+         */
+        NullNode: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "null";
+        };
+        /**
+         * NumberNode
+         * @description A number, as written: 500.00 stays 500.00.
+         */
+        NumberNode: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "number";
+            /** Text */
+            text: string;
+        };
+        /**
          * Outcome
          * @description What one location returned.
          * @enum {string}
          */
         Outcome: "found" | "missing" | "waiting" | "blocked" | "ambiguous" | "error" | "stale" | "not_configured";
+        /**
+         * ParseRules
+         * @description Rules to read, each for its tree and its sentence.
+         */
+        ParseRules: {
+            /**
+             * Entity
+             * @description Whose locations and cardinalities word the sentences.
+             */
+            entity: string;
+            /** Rules */
+            rules: string[];
+            /**
+             * Condition
+             * @description True for a step's when:, worded "Only when …".
+             * @default false
+             */
+            condition: boolean;
+        };
+        /**
+         * ParsedRule
+         * @description One rule: its text as it is always written, its tree and its sentence.
+         */
+        ParsedRule: {
+            /**
+             * Rule
+             * @description The rule as format writes it. A rule written another way (its spacing, quotes or spare brackets) differs from this, and stays as written until a person changes it. The text as sent when it doesn't parse.
+             */
+            rule: string;
+            /**
+             * Tree
+             * @description Null when the rule doesn't parse.
+             */
+            tree: (components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Output"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Output"] | components["schemas"]["BinaryNode-Output"] | components["schemas"]["CallNode-Output"]) | null;
+            /**
+             * Sentence
+             * @description Null when no sentence covers the rule.
+             */
+            sentence: string | null;
+            /**
+             * Error
+             * @description Why it doesn't parse, as the save checks say it.
+             */
+            error: string | null;
+        };
         /**
          * PickMatches
          * @description Matches picked from an Ambiguous run, to run its probe for: by subject, or by number.
@@ -2692,6 +3092,84 @@ export interface components {
             environment?: string | null;
         };
         /**
+         * Proposal
+         * @description One check that holds for the examples, with what it read in each.
+         */
+        Proposal: {
+            kind: components["schemas"]["ProposalKind"];
+            /**
+             * Rule
+             * @description As format writes it.
+             */
+            rule: string;
+            /** Tree */
+            tree: components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Output"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Output"] | components["schemas"]["BinaryNode-Output"] | components["schemas"]["CallNode-Output"];
+            /**
+             * Sentence
+             * @description Null when no sentence covers the rule.
+             */
+            sentence: string | null;
+            /**
+             * Held For
+             * @description The runs it held for.
+             */
+            held_for: string[];
+            /**
+             * Holds For All
+             * @description Only these are pre-ticked.
+             */
+            holds_for_all: boolean;
+            /**
+             * Values
+             * @description What it read in each example.
+             */
+            values: components["schemas"]["ProposalValue"][];
+        };
+        /**
+         * ProposalKind
+         * @description What a proposal says, in order of preference.
+         * @enum {string}
+         */
+        ProposalKind: "same_across_systems" | "count" | "one_of";
+        /**
+         * ProposalValue
+         * @description What a proposal read in one example. Never a masked value: a masked field makes none.
+         */
+        ProposalValue: {
+            /** Run */
+            run: string;
+            /** Value */
+            value: string;
+        };
+        /**
+         * Proposals
+         * @description The checks proposed from the examples, and what was left out.
+         */
+        Proposals: {
+            /** Examples */
+            examples: components["schemas"]["ExampleRead"][];
+            /**
+             * Proposals
+             * @description In order of preference: across systems, counts, one of a few values.
+             */
+            proposals: components["schemas"]["Proposal"][];
+            /** Not Proposed */
+            not_proposed: components["schemas"]["NotProposed"][];
+        };
+        /**
+         * ProposeChecks
+         * @description The finished runs of healthy records to propose checks from.
+         */
+        ProposeChecks: {
+            /** Entity */
+            entity: string;
+            /**
+             * Runs
+             * @description 2 or 3 finished runs of this entity, in one environment.
+             */
+            runs: string[];
+        };
+        /**
          * Range
          * @description Where text sits in the supplied file, in the units a browser's strings count.
          */
@@ -2742,6 +3220,42 @@ export interface components {
          */
         Reason: "incident" | "customer_complaint" | "deploy_verification" | "audit_or_compliance" | "proactive_check";
         /**
+         * RecentSubjects
+         * @description Recent root keys: candidates to choose from, never shown to be healthy.
+         */
+        RecentSubjects: {
+            /**
+             * Subjects
+             * @description At most 10 root keys, newest first. No other column is read.
+             */
+            subjects: string[];
+            /**
+             * Ordered By
+             * @description The column it ordered by: the root table's time column, else the root key.
+             */
+            ordered_by: string;
+            /**
+             * Window
+             * @description How far back it looked, such as 7d, when the root table is a Transaction, Log or Audit table. None: the whole table, by its index.
+             */
+            window?: string | null;
+            /** @description The exact query sent, its parameters, its guards and its row cap. */
+            evidence: components["schemas"]["Evidence"];
+        };
+        /**
+         * RefNode
+         * @description A field: record.status, or a bare status inside a where or all/any/none.
+         */
+        RefNode: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "ref";
+            /** Parts */
+            parts: string[];
+        };
+        /**
          * RestBindingDraft
          * @description Where a REST connector points in one environment.
          */
@@ -2772,6 +3286,30 @@ export interface components {
              * @description The reviewed SQL's hash. If the SQL changes, the step goes back to copy only.
              */
             sql_sha256: string;
+        };
+        /**
+         * RuleRows
+         * @description The rows of a location, optionally one field of them, optionally filtered.
+         */
+        "RuleRows-Input": {
+            /** Location */
+            location: string;
+            /** Field */
+            field: string | null;
+            /** Where */
+            where: (components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Input"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Input"] | components["schemas"]["BinaryNode-Input"] | components["schemas"]["CallNode-Input"]) | null;
+        };
+        /**
+         * RuleRows
+         * @description The rows of a location, optionally one field of them, optionally filtered.
+         */
+        "RuleRows-Output": {
+            /** Location */
+            location: string;
+            /** Field */
+            field: string | null;
+            /** Where */
+            where: (components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Output"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Output"] | components["schemas"]["BinaryNode-Output"] | components["schemas"]["CallNode-Output"]) | null;
         };
         /**
          * Run
@@ -3546,6 +4084,19 @@ export interface components {
             created_now: boolean;
         };
         /**
+         * StringNode
+         * @description A string.
+         */
+        StringNode: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "string";
+            /** Value */
+            value: string;
+        };
+        /**
          * SuggestedRunbook
          * @description A runbook whose applies_to matches a run's outcomes.
          */
@@ -3632,6 +4183,42 @@ export interface components {
         TickRunbookStep: {
             /** Done */
             done: boolean;
+        };
+        /**
+         * UnaryNode
+         * @description not x, or -x.
+         */
+        "UnaryNode-Input": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "unary";
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "not" | "-";
+            /** Operand */
+            operand: components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Input"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Input"] | components["schemas"]["BinaryNode-Input"] | components["schemas"]["CallNode-Input"];
+        };
+        /**
+         * UnaryNode
+         * @description not x, or -x.
+         */
+        "UnaryNode-Output": {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            node: "unary";
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "not" | "-";
+            /** Operand */
+            operand: components["schemas"]["NumberNode"] | components["schemas"]["StringNode"] | components["schemas"]["BooleanNode"] | components["schemas"]["NullNode"] | components["schemas"]["ListNode-Output"] | components["schemas"]["RefNode"] | components["schemas"]["UnaryNode-Output"] | components["schemas"]["BinaryNode-Output"] | components["schemas"]["CallNode-Output"];
         };
         /**
          * UnfilledParameter
@@ -4313,6 +4900,318 @@ export interface operations {
             };
             /** @description Not Implemented */
             501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    parse_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParseRules"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParsedRule"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    format_a_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FormatRule"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParsedRule"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    propose_checks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposeChecks"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposals"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_recent_subjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application: string;
+                entity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListRecentSubjects"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentSubjects"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

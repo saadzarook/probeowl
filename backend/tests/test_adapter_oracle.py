@@ -33,6 +33,7 @@ from probeowl.model.run import Outcome
 from probeowl.model.runbook import ReadQueryStep
 from probeowl.model.save_check import CheckStatus
 from tests import native_safety as safety
+from tests.listing_checks import list_newest, listing_sql, plan_verdict
 from tests.store_databases import check_test_database, store_database_url
 
 pytestmark = pytest.mark.database
@@ -758,3 +759,38 @@ def test_oracle_the_example_v_session_read_step_runs_as_written(database: Databa
     assert str(refused.value) == (
         "missing SELECT on SYS.V_$SESSION: a DBA grants it to the binding's login"
     )
+
+
+def test_oracle_the_sample_pickers_listing_is_capped_and_never_counted(database: Database) -> None:
+    adapter = database.adapter(timeout_s=10)
+    keys, plan = list_newest(adapter, database.table, "txn_id")
+    # The primary key's index read backwards under a stop key: the stop ends it after 11 rows,
+    # and the plan states that count itself, as ROWNUM<=11 (#310).
+    [scan] = [s for s in plan if s.access is not Access.OTHER]
+    assert (scan.operation, scan.access) == ("INDEX FULL SCAN DESCENDING", Access.SCAN)
+    assert scan.table_rows is None
+    assert any(s.operation == "COUNT STOPKEY" for s in plan)
+    assert (scan.stops_at_cap, scan.cap_in_plan) == (True, 11)
+    assert keys[0].startswith("lt_")
+
+    # So the plan check passes it, though Oracle's plan gives no size for the table.
+    sql = listing_sql(database.table, "txn_id")
+    status, message, _ = plan_verdict(adapter, sql)
+    assert status is CheckStatus.PASS, message
+    assert message.endswith("read in order and stopped after 11 rows")
+
+    # Ordered by a column with no index, the table is read in full and sorted: refused as before.
+    status, message, steps = plan_verdict(adapter, sql.replace("BY txn_id DESC", "BY account DESC"))
+    assert status is CheckStatus.FAIL and "would read all of" in message
+    assert not any(step.stops_at_cap for step in steps)
+    assert any(step.operation.startswith("SORT") for step in steps)
+
+    # With a filter, the stop is no bound on what is read: refused whatever the plan.
+    filtered = sql.replace(" ORDER BY", " WHERE account IS NOT NULL ORDER BY")
+    status, message, _ = plan_verdict(adapter, filtered)
+    assert status is CheckStatus.FAIL and "would read all of" in message
+
+    # And a cap of 11, which reads 12 rows, is past what the rule allows.
+    status, message, _ = plan_verdict(adapter, sql, max_rows=11)
+    assert status is CheckStatus.FAIL and "would read all of" in message
+    adapter.close()

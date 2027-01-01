@@ -44,6 +44,14 @@ export type SetKillSwitch = components["schemas"]["SetKillSwitch"];
 export type KillTarget = Pick<SetKillSwitch, "scope" | "application" | "connector">;
 export type SaveProbe = components["schemas"]["SaveProbe"];
 export type FieldError = components["schemas"]["FieldError"];
+export type ParseRules = components["schemas"]["ParseRules"];
+export type FormatRule = components["schemas"]["FormatRule"];
+export type ParsedRule = components["schemas"]["ParsedRule"];
+export type RuleNode = NonNullable<ParsedRule["tree"]>;
+export type ProposeChecks = components["schemas"]["ProposeChecks"];
+export type Proposals = components["schemas"]["Proposals"];
+export type Proposal = components["schemas"]["Proposal"];
+export type NotProposed = components["schemas"]["NotProposed"];
 
 /** The only way the web app talks to the backend; typed from contracts/openapi.yaml. */
 export const api = createClient<paths>({ baseUrl: "", headers: { "X-ProbeOwl-Request": "1" } });
@@ -397,6 +405,51 @@ export async function checkDraft(application: string, body: DraftProbe): Promise
   });
   if (data) return data;
   throw problemError(error, "The save checks could not run.");
+}
+
+/** Each rule's tree and its sentence, from the one parser: a rule that doesn't parse says why. */
+export async function parseRules(application: string, body: ParseRules): Promise<ParsedRule[]> {
+  const { data, error } = await api.POST("/api/applications/{application}/rules/parse", {
+    params: { path: { application } },
+    body,
+  });
+  if (data) return data;
+  throw problemError(error, "The rules could not be read.");
+}
+
+/** A tree as its rule's text and its sentence; refused for a tree the language cannot write. */
+export async function formatRule(application: string, body: FormatRule): Promise<ParsedRule> {
+  const { data, error } = await api.POST("/api/applications/{application}/rules/format", {
+    params: { path: { application } },
+    body,
+  });
+  if (data) return data;
+  throw problemError(error, "The rule could not be written.");
+}
+
+/** The checks that hold for 2 or 3 finished example runs. Read from the stored runs: nothing is looked up. */
+export async function proposeChecks(application: string, body: ProposeChecks): Promise<Proposals> {
+  const { data, error } = await api.POST("/api/applications/{application}/proposals", {
+    params: { path: { application } },
+    body,
+  });
+  if (data) return data;
+  throw problemError(error, "The checks could not be proposed.");
+}
+
+export type ListRecentSubjects = components["schemas"]["ListRecentSubjects"];
+export type RecentSubjects = components["schemas"]["RecentSubjects"];
+
+/** An entity's newest root keys, for the sample picker: one guarded, audited listing. */
+export async function listRecentSubjects(application: string, entity: string, body: ListRecentSubjects): Promise<RecentSubjects> {
+  const { data, error } = await api.POST("/api/applications/{application}/entities/{entity}/recent-subjects", {
+    params: { path: { application, entity } },
+    body,
+  });
+  if (data) return data;
+  const missing = passwordMissing(error);
+  if (missing) throw missing;
+  throw problemError(error, "Recent ones could not be listed.");
 }
 
 /** The error field that asks for the person's acknowledgement before saving without a plan check. */

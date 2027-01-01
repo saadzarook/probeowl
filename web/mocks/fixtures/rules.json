@@ -1,0 +1,890 @@
+{
+  "card_access": {
+    "visitor": [
+      {
+        "condition": false,
+        "written": "count(cards where status == 'active') <= 1",
+        "rule": "count(cards where status == 'active') <= 1",
+        "tree": {
+          "node": "binary",
+          "op": "<=",
+          "left": {
+            "node": "call",
+            "name": "count",
+            "rows": {
+              "location": "cards",
+              "field": null,
+              "where": {
+                "node": "binary",
+                "op": "==",
+                "left": {
+                  "node": "ref",
+                  "parts": [
+                    "status"
+                  ]
+                },
+                "right": {
+                  "node": "string",
+                  "value": "active"
+                }
+              }
+            },
+            "predicate": null
+          },
+          "right": {
+            "node": "number",
+            "text": "1"
+          }
+        },
+        "sentence": "At most 1 card is active",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "all(cards where status == 'active', valid_to > now())",
+        "rule": "all(cards where status == 'active', valid_to > now())",
+        "tree": {
+          "node": "call",
+          "name": "all",
+          "rows": {
+            "location": "cards",
+            "field": null,
+            "where": {
+              "node": "binary",
+              "op": "==",
+              "left": {
+                "node": "ref",
+                "parts": [
+                  "status"
+                ]
+              },
+              "right": {
+                "node": "string",
+                "value": "active"
+              }
+            }
+          },
+          "predicate": {
+            "node": "binary",
+            "op": ">",
+            "left": {
+              "node": "ref",
+              "parts": [
+                "valid_to"
+              ]
+            },
+            "right": {
+              "node": "call",
+              "name": "now",
+              "rows": null,
+              "predicate": null
+            }
+          }
+        },
+        "sentence": "Every active card has valid_to after now",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "all(cards, controller.status == status)",
+        "rule": "all(cards, controller.status == status)",
+        "tree": {
+          "node": "call",
+          "name": "all",
+          "rows": {
+            "location": "cards",
+            "field": null,
+            "where": null
+          },
+          "predicate": {
+            "node": "binary",
+            "op": "==",
+            "left": {
+              "node": "ref",
+              "parts": [
+                "controller",
+                "status"
+              ]
+            },
+            "right": {
+              "node": "ref",
+              "parts": [
+                "status"
+              ]
+            }
+          }
+        },
+        "sentence": "Every card has the same status on the door controller",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "count(cards where status == 'active') <= 2",
+        "rule": "count(cards where status == 'active') <= 2",
+        "tree": {
+          "node": "binary",
+          "op": "<=",
+          "left": {
+            "node": "call",
+            "name": "count",
+            "rows": {
+              "location": "cards",
+              "field": null,
+              "where": {
+                "node": "binary",
+                "op": "==",
+                "left": {
+                  "node": "ref",
+                  "parts": [
+                    "status"
+                  ]
+                },
+                "right": {
+                  "node": "string",
+                  "value": "active"
+                }
+              }
+            },
+            "predicate": null
+          },
+          "right": {
+            "node": "number",
+            "text": "2"
+          }
+        },
+        "sentence": "At most 2 cards are active",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "count(cards where status == 'active') == 2",
+        "rule": "count(cards where status == 'active') == 2",
+        "tree": {
+          "node": "binary",
+          "op": "==",
+          "left": {
+            "node": "call",
+            "name": "count",
+            "rows": {
+              "location": "cards",
+              "field": null,
+              "where": {
+                "node": "binary",
+                "op": "==",
+                "left": {
+                  "node": "ref",
+                  "parts": [
+                    "status"
+                  ]
+                },
+                "right": {
+                  "node": "string",
+                  "value": "active"
+                }
+              }
+            },
+            "predicate": null
+          },
+          "right": {
+            "node": "number",
+            "text": "2"
+          }
+        },
+        "sentence": "Exactly 2 cards are active",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "count( cards ) >=1",
+        "rule": "count(cards) >= 1",
+        "tree": {
+          "node": "binary",
+          "op": ">=",
+          "left": {
+            "node": "call",
+            "name": "count",
+            "rows": {
+              "location": "cards",
+              "field": null,
+              "where": null
+            },
+            "predicate": null
+          },
+          "right": {
+            "node": "number",
+            "text": "1"
+          }
+        },
+        "sentence": "There is at least 1 card",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "count(cards) >= 1",
+        "rule": "count(cards) >= 1",
+        "tree": {
+          "node": "binary",
+          "op": ">=",
+          "left": {
+            "node": "call",
+            "name": "count",
+            "rows": {
+              "location": "cards",
+              "field": null,
+              "where": null
+            },
+            "predicate": null
+          },
+          "right": {
+            "node": "number",
+            "text": "1"
+          }
+        },
+        "sentence": "There is at least 1 card",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "count(cards) <= 1",
+        "rule": "count(cards) <= 1",
+        "tree": {
+          "node": "binary",
+          "op": "<=",
+          "left": {
+            "node": "call",
+            "name": "count",
+            "rows": {
+              "location": "cards",
+              "field": null,
+              "where": null
+            },
+            "predicate": null
+          },
+          "right": {
+            "node": "number",
+            "text": "1"
+          }
+        },
+        "sentence": "There is at most 1 card",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "count(cards) - count(cards where status == 'revoked') >= 1",
+        "rule": "count(cards) - count(cards where status == 'revoked') >= 1",
+        "tree": {
+          "node": "binary",
+          "op": ">=",
+          "left": {
+            "node": "binary",
+            "op": "-",
+            "left": {
+              "node": "call",
+              "name": "count",
+              "rows": {
+                "location": "cards",
+                "field": null,
+                "where": null
+              },
+              "predicate": null
+            },
+            "right": {
+              "node": "call",
+              "name": "count",
+              "rows": {
+                "location": "cards",
+                "field": null,
+                "where": {
+                  "node": "binary",
+                  "op": "==",
+                  "left": {
+                    "node": "ref",
+                    "parts": [
+                      "status"
+                    ]
+                  },
+                  "right": {
+                    "node": "string",
+                    "value": "revoked"
+                  }
+                }
+              },
+              "predicate": null
+            }
+          },
+          "right": {
+            "node": "number",
+            "text": "1"
+          }
+        },
+        "sentence": null,
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "count(cards where status == 'revoked') <= 1",
+        "rule": "count(cards where status == 'revoked') <= 1",
+        "tree": {
+          "node": "binary",
+          "op": "<=",
+          "left": {
+            "node": "call",
+            "name": "count",
+            "rows": {
+              "location": "cards",
+              "field": null,
+              "where": {
+                "node": "binary",
+                "op": "==",
+                "left": {
+                  "node": "ref",
+                  "parts": [
+                    "status"
+                  ]
+                },
+                "right": {
+                  "node": "string",
+                  "value": "revoked"
+                }
+              }
+            },
+            "predicate": null
+          },
+          "right": {
+            "node": "number",
+            "text": "1"
+          }
+        },
+        "sentence": "At most 1 card is revoked",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "count(profile) >= 1",
+        "rule": "count(profile) >= 1",
+        "tree": {
+          "node": "binary",
+          "op": ">=",
+          "left": {
+            "node": "call",
+            "name": "count",
+            "rows": {
+              "location": "profile",
+              "field": null,
+              "where": null
+            },
+            "predicate": null
+          },
+          "right": {
+            "node": "number",
+            "text": "1"
+          }
+        },
+        "sentence": "There is at least 1 visitor",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "count(profile) >= 2",
+        "rule": "count(profile) >= 2",
+        "tree": {
+          "node": "binary",
+          "op": ">=",
+          "left": {
+            "node": "call",
+            "name": "count",
+            "rows": {
+              "location": "profile",
+              "field": null,
+              "where": null
+            },
+            "predicate": null
+          },
+          "right": {
+            "node": "number",
+            "text": "2"
+          }
+        },
+        "sentence": "There are at least 2 visitors",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "count(profile) >= 3",
+        "rule": "count(profile) >= 3",
+        "tree": {
+          "node": "binary",
+          "op": ">=",
+          "left": {
+            "node": "call",
+            "name": "count",
+            "rows": {
+              "location": "profile",
+              "field": null,
+              "where": null
+            },
+            "predicate": null
+          },
+          "right": {
+            "node": "number",
+            "text": "3"
+          }
+        },
+        "sentence": "There are at least 3 visitors",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "exists(cards)",
+        "rule": "exists(cards)",
+        "tree": {
+          "node": "call",
+          "name": "exists",
+          "rows": {
+            "location": "cards",
+            "field": null,
+            "where": null
+          },
+          "predicate": null
+        },
+        "sentence": "There is a card",
+        "error": null
+      }
+    ]
+  },
+  "wallet": {
+    "topup": [
+      {
+        "condition": true,
+        "written": "record.status == 'succeeded'",
+        "rule": "record.status == 'succeeded'",
+        "tree": {
+          "node": "binary",
+          "op": "==",
+          "left": {
+            "node": "ref",
+            "parts": [
+              "record",
+              "status"
+            ]
+          },
+          "right": {
+            "node": "string",
+            "value": "succeeded"
+          }
+        },
+        "sentence": "Only when the top-up's status is succeeded",
+        "error": null
+      },
+      {
+        "condition": true,
+        "written": "record.status == 'failed'",
+        "rule": "record.status == 'failed'",
+        "tree": {
+          "node": "binary",
+          "op": "==",
+          "left": {
+            "node": "ref",
+            "parts": [
+              "record",
+              "status"
+            ]
+          },
+          "right": {
+            "node": "string",
+            "value": "failed"
+          }
+        },
+        "sentence": "Only when the top-up's status is failed",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "record.status in ['succeeded', 'failed', 'pending']",
+        "rule": "record.status in ['succeeded', 'failed', 'pending']",
+        "tree": {
+          "node": "binary",
+          "op": "in",
+          "left": {
+            "node": "ref",
+            "parts": [
+              "record",
+              "status"
+            ]
+          },
+          "right": {
+            "node": "list",
+            "items": [
+              {
+                "node": "string",
+                "value": "succeeded"
+              },
+              {
+                "node": "string",
+                "value": "failed"
+              },
+              {
+                "node": "string",
+                "value": "pending"
+              }
+            ]
+          }
+        },
+        "sentence": "The top-up's status is succeeded, failed or pending",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "payment.amount == record.amount",
+        "rule": "payment.amount == record.amount",
+        "tree": {
+          "node": "binary",
+          "op": "==",
+          "left": {
+            "node": "ref",
+            "parts": [
+              "payment",
+              "amount"
+            ]
+          },
+          "right": {
+            "node": "ref",
+            "parts": [
+              "record",
+              "amount"
+            ]
+          }
+        },
+        "sentence": "The provider payment's amount equals the top-up's amount",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "payment.currency == record.currency",
+        "rule": "payment.currency == record.currency",
+        "tree": {
+          "node": "binary",
+          "op": "==",
+          "left": {
+            "node": "ref",
+            "parts": [
+              "payment",
+              "currency"
+            ]
+          },
+          "right": {
+            "node": "ref",
+            "parts": [
+              "record",
+              "currency"
+            ]
+          }
+        },
+        "sentence": "The provider payment's currency equals the top-up's currency",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "count(webhook) >= 1",
+        "rule": "count(webhook) >= 1",
+        "tree": {
+          "node": "binary",
+          "op": ">=",
+          "left": {
+            "node": "call",
+            "name": "count",
+            "rows": {
+              "location": "webhook",
+              "field": null,
+              "where": null
+            },
+            "predicate": null
+          },
+          "right": {
+            "node": "number",
+            "text": "1"
+          }
+        },
+        "sentence": "There is at least 1 webhook delivery",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "count(ledger) == 2",
+        "rule": "count(ledger) == 2",
+        "tree": {
+          "node": "binary",
+          "op": "==",
+          "left": {
+            "node": "call",
+            "name": "count",
+            "rows": {
+              "location": "ledger",
+              "field": null,
+              "where": null
+            },
+            "predicate": null
+          },
+          "right": {
+            "node": "number",
+            "text": "2"
+          }
+        },
+        "sentence": "There are exactly 2 ledger entries",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "sum(ledger.amount where direction == 'credit') == sum(ledger.amount where direction == 'debit')",
+        "rule": "sum(ledger.amount where direction == 'credit') == sum(ledger.amount where direction == 'debit')",
+        "tree": {
+          "node": "binary",
+          "op": "==",
+          "left": {
+            "node": "call",
+            "name": "sum",
+            "rows": {
+              "location": "ledger",
+              "field": "amount",
+              "where": {
+                "node": "binary",
+                "op": "==",
+                "left": {
+                  "node": "ref",
+                  "parts": [
+                    "direction"
+                  ]
+                },
+                "right": {
+                  "node": "string",
+                  "value": "credit"
+                }
+              }
+            },
+            "predicate": null
+          },
+          "right": {
+            "node": "call",
+            "name": "sum",
+            "rows": {
+              "location": "ledger",
+              "field": "amount",
+              "where": {
+                "node": "binary",
+                "op": "==",
+                "left": {
+                  "node": "ref",
+                  "parts": [
+                    "direction"
+                  ]
+                },
+                "right": {
+                  "node": "string",
+                  "value": "debit"
+                }
+              }
+            },
+            "predicate": null
+          }
+        },
+        "sentence": "The ledger entries' credit amounts add up to their debit amounts",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "record.ledger_txn_id == null",
+        "rule": "record.ledger_txn_id == null",
+        "tree": {
+          "node": "binary",
+          "op": "==",
+          "left": {
+            "node": "ref",
+            "parts": [
+              "record",
+              "ledger_txn_id"
+            ]
+          },
+          "right": {
+            "node": "null"
+          }
+        },
+        "sentence": "The top-up's ledger_txn_id is empty",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "payment.status != 'captured'",
+        "rule": "payment.status != 'captured'",
+        "tree": {
+          "node": "binary",
+          "op": "!=",
+          "left": {
+            "node": "ref",
+            "parts": [
+              "payment",
+              "status"
+            ]
+          },
+          "right": {
+            "node": "string",
+            "value": "captured"
+          }
+        },
+        "sentence": "The provider payment's status is not captured",
+        "error": null
+      },
+      {
+        "condition": true,
+        "written": "record.status == 'pending'",
+        "rule": "record.status == 'pending'",
+        "tree": {
+          "node": "binary",
+          "op": "==",
+          "left": {
+            "node": "ref",
+            "parts": [
+              "record",
+              "status"
+            ]
+          },
+          "right": {
+            "node": "string",
+            "value": "pending"
+          }
+        },
+        "sentence": "Only when the top-up's status is pending",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "count(ledger where direction == 'credit') == 1",
+        "rule": "count(ledger where direction == 'credit') == 1",
+        "tree": {
+          "node": "binary",
+          "op": "==",
+          "left": {
+            "node": "call",
+            "name": "count",
+            "rows": {
+              "location": "ledger",
+              "field": null,
+              "where": {
+                "node": "binary",
+                "op": "==",
+                "left": {
+                  "node": "ref",
+                  "parts": [
+                    "direction"
+                  ]
+                },
+                "right": {
+                  "node": "string",
+                  "value": "credit"
+                }
+              }
+            },
+            "predicate": null
+          },
+          "right": {
+            "node": "number",
+            "text": "1"
+          }
+        },
+        "sentence": "Exactly 1 ledger entry is credit",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "count(ledger where direction == 'debit') == 1",
+        "rule": "count(ledger where direction == 'debit') == 1",
+        "tree": {
+          "node": "binary",
+          "op": "==",
+          "left": {
+            "node": "call",
+            "name": "count",
+            "rows": {
+              "location": "ledger",
+              "field": null,
+              "where": {
+                "node": "binary",
+                "op": "==",
+                "left": {
+                  "node": "ref",
+                  "parts": [
+                    "direction"
+                  ]
+                },
+                "right": {
+                  "node": "string",
+                  "value": "debit"
+                }
+              }
+            },
+            "predicate": null
+          },
+          "right": {
+            "node": "number",
+            "text": "1"
+          }
+        },
+        "sentence": "Exactly 1 ledger entry is debit",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "record.status in ['succeeded']",
+        "rule": "record.status in ['succeeded']",
+        "tree": {
+          "node": "binary",
+          "op": "in",
+          "left": {
+            "node": "ref",
+            "parts": [
+              "record",
+              "status"
+            ]
+          },
+          "right": {
+            "node": "list",
+            "items": [
+              {
+                "node": "string",
+                "value": "succeeded"
+              }
+            ]
+          }
+        },
+        "sentence": "The top-up's status is succeeded",
+        "error": null
+      },
+      {
+        "condition": false,
+        "written": "payment.status in ['captured']",
+        "rule": "payment.status in ['captured']",
+        "tree": {
+          "node": "binary",
+          "op": "in",
+          "left": {
+            "node": "ref",
+            "parts": [
+              "payment",
+              "status"
+            ]
+          },
+          "right": {
+            "node": "list",
+            "items": [
+              {
+                "node": "string",
+                "value": "captured"
+              }
+            ]
+          }
+        },
+        "sentence": "The provider payment's status is captured",
+        "error": null
+      }
+    ]
+  }
+}

@@ -11,6 +11,7 @@ import { DEMO_TRIES, tryAddress } from "../demoTries";
 import { useReloadConfiguration } from "../api/useReloadConfiguration";
 import { reloadSummary } from "../reload";
 import { environmentFor, filling, guideMatches, looksLikeAnId, plainText, readRecent, rememberRecent, resultPath, withValue, type GuidePage } from "../search";
+import { KIND_PATHS, kindsFor } from "../kinds";
 import { useSelection } from "../selection";
 import { useDemo } from "./DemoBanner";
 
@@ -260,11 +261,19 @@ function PaletteBody({ close, onNotice, returnFocus }: { close: () => void; onNo
   }
 
   // Filled in, never run: the person presses Inspect or Validate there.
+  // Only the kinds with a probe that takes what was typed, the likeliest first (#219): the other
+  // would open a screen with nothing to run it on.
   function withTyped(inspect: string, validate: string, detail: string | null, auto: boolean): Option[] {
-    return [
-      { key: "action:inspect", label: inspect, type: "Action", auto, detail, run: () => go(withValue("/inspect", q), filling()) },
-      { key: "action:validate", label: validate, type: "Action", auto, detail, run: () => go(withValue("/validate", q), filling()) },
-    ];
+    const labels = { inspect, validate };
+    return kindsFor(probes.data ?? [], entities.data ?? [], q).map(({ kind, hint }) => ({
+      key: `action:${kind}`,
+      label: labels[kind],
+      type: "Action",
+      auto,
+      // An ID that fits no pattern there is still offered, with what one looks like.
+      detail: detail !== null && hint ? `${detail} · ${hint}` : detail,
+      run: () => go(withValue(KIND_PATHS[kind], q), filling()),
+    }));
   }
 
   function go(path: string, state?: { fill: string }) {

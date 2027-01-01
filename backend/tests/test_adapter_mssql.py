@@ -33,6 +33,7 @@ from probeowl.model.run import Outcome
 from probeowl.model.runbook import ReadQueryStep
 from probeowl.model.save_check import CheckStatus
 from tests import native_safety as safety
+from tests.listing_checks import list_newest, listing_sql, plan_verdict
 from tests.store_databases import check_test_database, store_database_url
 
 pytestmark = pytest.mark.database
@@ -914,3 +915,36 @@ def test_mssql_the_example_healthy_sample_runs_on_the_seeds_index(server: Server
         "tp_003997",
         "tp_003996",
     ]
+
+
+def test_mssql_the_sample_pickers_listing_is_capped_and_never_counted(server: Server) -> None:
+    adapter = server.adapter()
+    keys, plan = list_newest(adapter, server.table, "id")
+    # Ordered by its key with no filter, the plan is a scan of the clustered index, read in order
+    # into a Top: the Top stops it after 11 rows, and the plan says so itself (#310).
+    [scan] = plan
+    assert (scan.operation, scan.access) == ("Clustered Index Scan", Access.SCAN)
+    assert scan.index is not None and scan.table_rows == ROWS
+    assert (scan.stops_at_cap, scan.cap_in_plan) == (True, 11)
+    assert keys[0] == f"tp_{ROWS:06d}"
+
+    # So the plan check passes it, on a table twice the size it lets be read whole.
+    sql = listing_sql(server.table, "id")
+    status, message, _ = plan_verdict(adapter, sql)
+    assert status is CheckStatus.PASS, message
+    assert message.endswith("read in order and stopped after 11 rows")
+
+    # Ordered by a column with no index, every row is read and then sorted: refused as before.
+    status, message, steps = plan_verdict(adapter, sql.replace("BY id DESC", "BY user_id DESC"))
+    assert status is CheckStatus.FAIL and "would read all of" in message
+    assert not any(step.stops_at_cap for step in steps)
+
+    # With a filter, the stop is no bound on what is read: refused whatever the plan.
+    filtered = sql.replace(" ORDER BY", " WHERE status IS NOT NULL ORDER BY")
+    status, message, _ = plan_verdict(adapter, filtered)
+    assert status is CheckStatus.FAIL and "would read all of" in message
+
+    # And a cap of 11, which reads 12 rows, is past what the rule allows.
+    status, message, _ = plan_verdict(adapter, sql, max_rows=11)
+    assert status is CheckStatus.FAIL and "would read all of" in message
+    adapter.close()

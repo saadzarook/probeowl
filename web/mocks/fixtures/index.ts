@@ -7,7 +7,7 @@ import { cardAccessReview, walletReviewTables } from "./review";
 import { cardAccessConnectors, walletConnectors } from "./connectors";
 import { draftRun } from "./probeChecks";
 import { topUpNotCredited } from "./runbooks";
-import { failedValidateRun, partialValidateRun, unreadableValidateRun, runningValidateRun, skippedValidateRun, stoppedValidateRun, lateValidateRun } from "./runs";
+import { failedValidateRun, partialValidateRun, unreadableValidateRun, runningValidateRun, skippedValidateRun, stoppedValidateRun, lateValidateRun, lockedDraftRun } from "./runs";
 import {
   ambiguousEmailRun,
   cardAccessProbes,
@@ -15,6 +15,7 @@ import {
   inactiveVisitorRun,
   notConfiguredCardRun,
   plantedCardRun,
+  manyStatusesRun,
   skippedCardRun,
   stoppedCardRun,
   runningCardRun,
@@ -31,12 +32,13 @@ export { walletConnectors, cardAccessConnectors, payoutsConnectors } from "./con
 export { walletCatalog, cardAccessCatalog, schemaSnapshots, truncatedAccessSnapshot, UNIMPORTED, addedConnectorSnapshot } from "./catalog";
 export { walletSuggestions, walletReviewTables, cardAccessReview } from "./review";
 export { draftRun, passingReport, piiReport, timeFilterReport, unboundReport, unboundUatReport, unreadableReport, TIME_FILTER_MESSAGE } from "./probeChecks";
-export { runningValidateRun, failedValidateRun, partialValidateRun, unreadableValidateRun, skippedValidateRun, stoppedValidateRun, lateValidateRun, walletRunPages } from "./runs";
+export { runningValidateRun, failedValidateRun, partialValidateRun, unreadableValidateRun, skippedValidateRun, stoppedValidateRun, lateValidateRun, lockedDraftRun, walletRunPages } from "./runs";
 export {
   visitorEntity,
   cardAccessProbes,
   runningCardRun,
   plantedCardRun,
+  manyStatusesRun,
   inactiveVisitorRun,
   notConfiguredCardRun,
   ambiguousEmailRun,
@@ -76,6 +78,7 @@ const cardRuns = ["visitor_profile_id:VP00012931", "card_id:C204518", "email:a.r
   return [
     card("runningCardRun", runningCardRun("run_c", identifier, value)),
     card("plantedCardRun", plantedCardRun("run_d", identifier, value)),
+    card("manyStatusesRun", manyStatusesRun("run_many", identifier, value)),
     card("inactiveVisitorRun", inactiveVisitorRun("run_e", identifier, value)),
     card("notConfiguredCardRun", notConfiguredCardRun("run_q", identifier, value)),
     card("unknownVisitorRun", unknownVisitorRun("run_g", identifier, value)),
@@ -94,6 +97,7 @@ const untitledRuns = [
   { file: "mocks/fixtures/runs.ts", name: "runningValidateRun", run: runningValidateRun("run_a") },
   { file: "mocks/fixtures/runs.ts", name: "failedValidateRun", run: failedValidateRun("run_b") },
   { file: "mocks/fixtures/runs.ts", name: "skippedValidateRun", run: skippedValidateRun("run_j") },
+  { file: "mocks/fixtures/runs.ts", name: "lockedDraftRun", run: lockedDraftRun("run_locked") },
   { file: "mocks/fixtures/runs.ts", name: "stoppedValidateRun", run: stoppedValidateRun("run_l") },
   { file: "mocks/fixtures/runs.ts", name: "unreadableValidateRun", run: unreadableValidateRun("run_n") },
   { file: "mocks/fixtures/runs.ts", name: "partialValidateRun", run: partialValidateRun("run_p") },

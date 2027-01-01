@@ -1,0 +1,438 @@
+{
+  "examples": [
+    {
+      "run": "example-1",
+      "subject": "tp_91f2b9",
+      "found": 4,
+      "locations": 4,
+      "not_read": null
+    },
+    {
+      "run": "example-2",
+      "subject": "tp_aa0001",
+      "found": 4,
+      "locations": 4,
+      "not_read": null
+    },
+    {
+      "run": "example-3",
+      "subject": "tp_aa0002",
+      "found": 4,
+      "locations": 4,
+      "not_read": null
+    }
+  ],
+  "proposals": [
+    {
+      "kind": "same_across_systems",
+      "rule": "payment.amount == record.amount",
+      "tree": {
+        "node": "binary",
+        "op": "==",
+        "left": {
+          "node": "ref",
+          "parts": [
+            "payment",
+            "amount"
+          ]
+        },
+        "right": {
+          "node": "ref",
+          "parts": [
+            "record",
+            "amount"
+          ]
+        }
+      },
+      "sentence": "The provider payment's amount equals the top-up's amount",
+      "held_for": [
+        "example-1",
+        "example-2",
+        "example-3"
+      ],
+      "holds_for_all": true,
+      "values": [
+        {
+          "run": "example-1",
+          "value": "200.00"
+        },
+        {
+          "run": "example-2",
+          "value": "75.50"
+        },
+        {
+          "run": "example-3",
+          "value": "1200.00"
+        }
+      ]
+    },
+    {
+      "kind": "same_across_systems",
+      "rule": "payment.currency == record.currency",
+      "tree": {
+        "node": "binary",
+        "op": "==",
+        "left": {
+          "node": "ref",
+          "parts": [
+            "payment",
+            "currency"
+          ]
+        },
+        "right": {
+          "node": "ref",
+          "parts": [
+            "record",
+            "currency"
+          ]
+        }
+      },
+      "sentence": "The provider payment's currency equals the top-up's currency",
+      "held_for": [
+        "example-1",
+        "example-2",
+        "example-3"
+      ],
+      "holds_for_all": true,
+      "values": [
+        {
+          "run": "example-1",
+          "value": "USD"
+        },
+        {
+          "run": "example-2",
+          "value": "USD"
+        },
+        {
+          "run": "example-3",
+          "value": "USD"
+        }
+      ]
+    },
+    {
+      "kind": "count",
+      "rule": "count(webhook) >= 1",
+      "tree": {
+        "node": "binary",
+        "op": ">=",
+        "left": {
+          "node": "call",
+          "name": "count",
+          "rows": {
+            "location": "webhook",
+            "field": null,
+            "where": null
+          },
+          "predicate": null
+        },
+        "right": {
+          "node": "number",
+          "text": "1"
+        }
+      },
+      "sentence": "There is at least 1 webhook delivery",
+      "held_for": [
+        "example-1",
+        "example-2",
+        "example-3"
+      ],
+      "holds_for_all": true,
+      "values": [
+        {
+          "run": "example-1",
+          "value": "1"
+        },
+        {
+          "run": "example-2",
+          "value": "2"
+        },
+        {
+          "run": "example-3",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "kind": "count",
+      "rule": "count(ledger) == 2",
+      "tree": {
+        "node": "binary",
+        "op": "==",
+        "left": {
+          "node": "call",
+          "name": "count",
+          "rows": {
+            "location": "ledger",
+            "field": null,
+            "where": null
+          },
+          "predicate": null
+        },
+        "right": {
+          "node": "number",
+          "text": "2"
+        }
+      },
+      "sentence": "There are exactly 2 ledger entries",
+      "held_for": [
+        "example-1",
+        "example-2",
+        "example-3"
+      ],
+      "holds_for_all": true,
+      "values": [
+        {
+          "run": "example-1",
+          "value": "2"
+        },
+        {
+          "run": "example-2",
+          "value": "2"
+        },
+        {
+          "run": "example-3",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "kind": "count",
+      "rule": "count(ledger where direction == 'credit') == 1",
+      "tree": {
+        "node": "binary",
+        "op": "==",
+        "left": {
+          "node": "call",
+          "name": "count",
+          "rows": {
+            "location": "ledger",
+            "field": null,
+            "where": {
+              "node": "binary",
+              "op": "==",
+              "left": {
+                "node": "ref",
+                "parts": [
+                  "direction"
+                ]
+              },
+              "right": {
+                "node": "string",
+                "value": "credit"
+              }
+            }
+          },
+          "predicate": null
+        },
+        "right": {
+          "node": "number",
+          "text": "1"
+        }
+      },
+      "sentence": "Exactly 1 ledger entry is credit",
+      "held_for": [
+        "example-1",
+        "example-2",
+        "example-3"
+      ],
+      "holds_for_all": true,
+      "values": [
+        {
+          "run": "example-1",
+          "value": "1"
+        },
+        {
+          "run": "example-2",
+          "value": "1"
+        },
+        {
+          "run": "example-3",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "kind": "count",
+      "rule": "count(ledger where direction == 'debit') == 1",
+      "tree": {
+        "node": "binary",
+        "op": "==",
+        "left": {
+          "node": "call",
+          "name": "count",
+          "rows": {
+            "location": "ledger",
+            "field": null,
+            "where": {
+              "node": "binary",
+              "op": "==",
+              "left": {
+                "node": "ref",
+                "parts": [
+                  "direction"
+                ]
+              },
+              "right": {
+                "node": "string",
+                "value": "debit"
+              }
+            }
+          },
+          "predicate": null
+        },
+        "right": {
+          "node": "number",
+          "text": "1"
+        }
+      },
+      "sentence": "Exactly 1 ledger entry is debit",
+      "held_for": [
+        "example-1",
+        "example-2",
+        "example-3"
+      ],
+      "holds_for_all": true,
+      "values": [
+        {
+          "run": "example-1",
+          "value": "1"
+        },
+        {
+          "run": "example-2",
+          "value": "1"
+        },
+        {
+          "run": "example-3",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "kind": "one_of",
+      "rule": "record.status in ['succeeded']",
+      "tree": {
+        "node": "binary",
+        "op": "in",
+        "left": {
+          "node": "ref",
+          "parts": [
+            "record",
+            "status"
+          ]
+        },
+        "right": {
+          "node": "list",
+          "items": [
+            {
+              "node": "string",
+              "value": "succeeded"
+            }
+          ]
+        }
+      },
+      "sentence": "The top-up's status is succeeded",
+      "held_for": [
+        "example-1",
+        "example-2",
+        "example-3"
+      ],
+      "holds_for_all": true,
+      "values": [
+        {
+          "run": "example-1",
+          "value": "succeeded"
+        },
+        {
+          "run": "example-2",
+          "value": "succeeded"
+        },
+        {
+          "run": "example-3",
+          "value": "succeeded"
+        }
+      ]
+    },
+    {
+      "kind": "one_of",
+      "rule": "payment.status in ['captured']",
+      "tree": {
+        "node": "binary",
+        "op": "in",
+        "left": {
+          "node": "ref",
+          "parts": [
+            "payment",
+            "status"
+          ]
+        },
+        "right": {
+          "node": "list",
+          "items": [
+            {
+              "node": "string",
+              "value": "captured"
+            }
+          ]
+        }
+      },
+      "sentence": "The provider payment's status is captured",
+      "held_for": [
+        "example-1",
+        "example-2",
+        "example-3"
+      ],
+      "holds_for_all": true,
+      "values": [
+        {
+          "run": "example-1",
+          "value": "captured"
+        },
+        {
+          "run": "example-2",
+          "value": "captured"
+        },
+        {
+          "run": "example-3",
+          "value": "captured"
+        }
+      ]
+    }
+  ],
+  "not_proposed": [
+    {
+      "location": "record",
+      "field": "customer_email",
+      "reason": "pii"
+    },
+    {
+      "location": "payment",
+      "field": "customer",
+      "reason": "pii"
+    },
+    {
+      "location": "payment",
+      "field": "id",
+      "reason": "pii"
+    },
+    {
+      "location": "record",
+      "field": "topup_id",
+      "reason": "one_record_only"
+    },
+    {
+      "location": "record",
+      "field": "provider_payment_id",
+      "reason": "one_record_only"
+    },
+    {
+      "location": "record",
+      "field": "ledger_txn_id",
+      "reason": "one_record_only"
+    },
+    {
+      "location": "record",
+      "field": "created_at",
+      "reason": "one_record_only"
+    }
+  ]
+}

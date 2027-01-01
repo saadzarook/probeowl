@@ -104,6 +104,16 @@ def test_a_count_that_fails_leaves_the_rows_and_says_why() -> None:
     assert result.guards[-1] == "rows not counted: the statement timed out after 2 s"
 
 
+def test_a_listing_is_capped_and_never_counted() -> None:
+    # The sample picker's statement has no key: a count of it would read the whole table (#221).
+    adapter = Fake()
+    result = adapter.listing("SELECT card_id FROM cards ORDER BY card_id DESC", {}, 5)
+    assert (len(result.rows), result.truncated, result.rows_total) == (5, "more than 5 rows", None)
+    assert adapter.sent == ["SELECT card_id FROM cards ORDER BY card_id DESC LIMIT 6"]
+    assert "row cap 5 (one extra row is read to tell if there are more)" in result.guards
+    assert not any("counted" in guard for guard in result.guards)
+
+
 class Unreachable(Fake):
     """A driver whose error names the server, the login and the password, as drivers can."""
 
