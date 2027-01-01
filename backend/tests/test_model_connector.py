@@ -67,7 +67,7 @@ def test_secret_must_be_a_reference_not_a_value(secret: str) -> None:
 
 
 def test_unknown_connector_type_is_rejected() -> None:
-    data = wallet_db() | {"type": "postgres"}
+    data: dict[str, Any] = wallet_db() | {"type": "postgres"}
     with pytest.raises(ValidationError, match="does not match any of the expected tags"):
         connector_adapter.validate_python(data)
 
@@ -75,7 +75,7 @@ def test_unknown_connector_type_is_rejected() -> None:
 def test_no_connector_file_can_name_sqlite_which_is_the_demos_alone() -> None:
     # The guards hold rules for SQLite, for owl demo's bundled file (docs/owl-demo.md). That makes
     # it no type a person's connector can have, in the model or in the contract's schema.
-    data = wallet_db() | {"type": "sqlite"}
+    data: dict[str, Any] = wallet_db() | {"type": "sqlite"}
     with pytest.raises(ValidationError, match="does not match any of the expected tags"):
         connector_adapter.validate_python(data)
     schema = json.loads(build_schemas()["connector.schema.json"])
@@ -204,7 +204,7 @@ def test_allowed_databases_does_not_apply_to_oracle() -> None:
 
 @pytest.mark.parametrize("dialect", ["sqlserver", "oracle", "mariadb"])
 def test_trust_server_certificate_applies_to_every_sql_dialect(dialect: str) -> None:
-    data = wallet_db() | {"type": dialect}
+    data: dict[str, Any] = wallet_db() | {"type": dialect}
     data["environments"]["uat"]["trust_server_certificate"] = True
     connector = connector_adapter.validate_python(data)
     assert isinstance(connector, SqlConnector)
@@ -222,7 +222,7 @@ def test_every_sql_binding_is_encrypted_and_verified_by_default(dialect: str) ->
 
 @pytest.mark.parametrize("dialect", ["oracle", "mariadb"])
 def test_oracle_and_mariadb_may_turn_encryption_off(dialect: str) -> None:
-    data = wallet_db() | {"type": dialect}
+    data: dict[str, Any] = wallet_db() | {"type": dialect}
     data["environments"]["uat"] |= {"encrypt": False, "encrypt_reason": "local container"}
     connector = connector_adapter.validate_python(data)
     assert isinstance(connector, SqlConnector)
@@ -237,14 +237,14 @@ def test_sqlserver_is_always_encrypted() -> None:
 
 
 def test_an_encrypt_reason_needs_encrypt_false() -> None:
-    data = wallet_db() | {"type": "mariadb"}
+    data: dict[str, Any] = wallet_db() | {"type": "mariadb"}
     data["environments"]["uat"]["encrypt_reason"] = "local container"
     with pytest.raises(ValidationError, match="encrypt_reason needs encrypt: false"):
         connector_adapter.validate_python(data)
 
 
 def test_trusting_a_certificate_needs_an_encrypted_connection() -> None:
-    data = wallet_db() | {"type": "mariadb"}
+    data: dict[str, Any] = wallet_db() | {"type": "mariadb"}
     data["environments"]["uat"] |= {"encrypt": False, "trust_server_certificate": True}
     with pytest.raises(ValidationError, match="trust_server_certificate needs an encrypted"):
         connector_adapter.validate_python(data)
