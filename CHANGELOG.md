@@ -122,10 +122,10 @@ only ever a view of the rule written in it.
 - **A guide page, Join a team's setup** (#220): get the folder, start `owl serve` in it, the
   password prompt and the shared store.
 
-<!-- Each release from v0.2 to v0.5 carries one phase of No YAML required, and only that phase:
-v0.2 phase (a) first-run setup and Add connection, v0.3 phase (b) the entity graph builder,
-v0.4 phase (c) blocks and probe by example, v0.5 phase (d) New runbook. Templates are on the
-Backlog (#223).
+<!-- v0.2 to v0.6 carry the four phases of No YAML required, one phase a release: v0.2 phase (a)
+first-run setup and Add connection, v0.3 phase (b) the entity graph builder, v0.4 phase (c) blocks
+and probe by example, v0.6 phase (d) New runbook. v0.5 carries no phase: setup in fewer steps
+(#263). Templates are on the Backlog (#223).
 See docs/implementation-plan.md, Releases. -->
 
 ### Fixed

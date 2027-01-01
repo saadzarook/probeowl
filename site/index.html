@@ -227,7 +227,7 @@ kbd { font-family: var(--font-mono); font-size: 0.82em; font-weight: 500; paddin
 .caught strong { color: var(--fg); font-weight: 600; }
 
 /* Status and roadmap: one marker per release on a line; across on wide screens, down on narrow */
-.timeline { list-style: none; margin: 8px 0 0; padding: 0; position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px; }
+.timeline { list-style: none; margin: 8px 0 0; padding: 0; position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
 /* One segment per release, from its marker to the next one's, so every marker sits on the line. */
 .tl:not(:last-child)::before { content: ""; position: absolute; z-index: 0; top: 11px; left: 50%; width: calc(100% + 20px); height: 2px; background: var(--rule); }
 .tl.shipped::before { background: var(--found) !important; }
@@ -822,9 +822,18 @@ footer { margin-top: 96px; border-top: 1px solid var(--rule); }
         <span class="marker" aria-hidden="true"></span>
         <div class="card">
           <div class="tl-head"><span class="ver">0.5</span><span class="chip chip-now">Next</span></div>
+          <h3>Setup in fewer steps</h3>
+          <ul><li>An application and its first connection on one screen</li><li>Fewer of the 20 setup actions a newcomer takes today</li></ul>
+          <a href="https://github.com/saadzarook/probeowl/milestone/5">Milestone</a>
+        </div>
+      </li>
+      <li class="tl planned">
+        <span class="marker" aria-hidden="true"></span>
+        <div class="card">
+          <div class="tl-head"><span class="ver">0.6</span><span class="chip">Planned</span></div>
           <h3>Runbooks</h3>
           <ul><li>A form for writing runbooks</li><li>The last screen that asked for YAML</li></ul>
-          <a href="https://github.com/saadzarook/probeowl/milestone/5">Milestone</a>
+          <a href="https://github.com/saadzarook/probeowl/milestone/15">Milestone</a>
         </div>
       </li>
     </ol>

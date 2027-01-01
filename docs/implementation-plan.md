@@ -133,8 +133,8 @@ plugins.
 
 - **v0.x, pre-release.** The repository is public and labelled pre-release, so people can try
   ProbeOwl on test databases. Nothing is relied on against real data yet.
-- **v0.2 to v0.5, No YAML required, one phase per release.** The v0.2 design (Phase 0, reviewed)
-  ships in four releases, not all at once:
+- **v0.2 to v0.6, No YAML required, one phase per release.** The v0.2 design (Phase 0, reviewed)
+  ships in four releases, not all at once, with two releases between phases that carry none:
   - **v0.2, phase (a).** First-run setup in the browser, and the Add connection form, with the
     missing-password prompt for a teammate whose keychain has no password yet, and Change password.
     Each secret save (Add connection, the missing-password prompt, Change password) commits
@@ -155,8 +155,14 @@ plugins.
   - **v0.4.x.** What phase (c) left: `within` and `before` as blocks, proposals on fan-out
     locations (#308), search entry points (#49), passwords as a type that never prints (#327),
     and the two known issues of 0.4.0 (#318, #320).
-  - **v0.5, phase (d), next.** The New runbook form. Templates are on the Backlog (#223) until blocks
-    have been used on real systems: they may make most templates unnecessary.
+  - **v0.5, between phases, next.** Setup in fewer steps (#263): of the 43 actions the measured
+    newcomer path takes on 0.4.0, 20 are first-run setup and the connection. It starts with a
+    phase 0, design only (#334): where those actions go, and a target. Decided 1 Jan 2027.
+  - **v0.6, phase (d).** The New runbook form (#31), moved from v0.5. It starts with a phase 0,
+    design only: the screens, how a form and its YAML stay one thing, the rule that a write
+    query is never run, and a measure of how long a runbook takes to write today. Templates are
+    on the Backlog (#223) until blocks have been used on real systems: they may make most
+    templates unnecessary.
 
   Each release goes out only after the same checks as v0.1: the wheel check
   (`dev/release/wheel_check.sh`), the native runs on each affected dialect, and a newcomer retest
