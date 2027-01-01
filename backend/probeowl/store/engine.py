@@ -74,6 +74,8 @@ _LOGIN_REFUSED = re.compile(
 _NOT_REACHED = re.compile(
     r"refused|can't connect|cannot connect|could not connect|connection to server|timed out|"
     r"timeout expired|login timeout|no listener|could not translate host|getaddrinfo|"
+    # SQL Server's driver on Linux names no reason, only a socket error code.
+    r"unable to establish connection|"
     r"name or service not known|DPY-6005|ORA-12541|ORA-12170",
     re.IGNORECASE,
 )

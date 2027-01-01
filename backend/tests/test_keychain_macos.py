@@ -68,7 +68,7 @@ def test_a_password_round_trips_and_is_never_printed(
     value = f"pw-{token_hex(12)}"
     save_secret(SERVICE, name, Secret(value))
     assert read_keychain(SERVICE, name) == Secret(value)
-    assert resolve_secret(f"keyring:{SERVICE}/{name}") == value
+    assert resolve_secret(f"keyring:{SERVICE}/{name}") == Secret(value)
     assert secret_saved(f"keyring:{SERVICE}/{name}")
     delete_keychain(SERVICE, name)
     assert read_keychain(SERVICE, name) is None
@@ -98,7 +98,7 @@ def test_a_write_that_fails_is_refused_and_written_nowhere(
 LOCKED_WRITE = """
 import sys
 from probeowl.errors import KeychainUnavailable
-from probeowl.secrets import save_secret
+from probeowl.secrets import Secret, save_secret
 try:
     save_secret("probeowl", sys.argv[1], Secret("never-kept"))
 except KeychainUnavailable as err:

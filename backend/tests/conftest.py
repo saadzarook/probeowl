@@ -45,7 +45,12 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) ->
 
 def redact_report(report: pytest.TestReport) -> None:
     """Replace any registered password in a report's failure text and captured output."""
-    if report.longrepr is not None and shows_one(str(report.longrepr)):
+    if isinstance(report.longrepr, tuple):
+        # A skipped test's: its file, line and reason, which pytest needs kept as three.
+        report.longrepr = tuple(  # type: ignore[assignment]
+            hidden(part) if isinstance(part, str) else part for part in report.longrepr
+        )
+    elif report.longrepr is not None and shows_one(str(report.longrepr)):
         # As text: the structured form keeps the value in places this cannot reach.
         report.longrepr = hidden(str(report.longrepr))
     report.sections = [(name, hidden(content)) for name, content in report.sections]

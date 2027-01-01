@@ -262,6 +262,12 @@ def test_a_failing_tests_report_has_the_test_logins_passwords_taken_out(
     untouched = SimpleNamespace(longrepr=("file.py", 3, "assert 1 == 2"), sections=[])
     redact_report(untouched)  # type: ignore[arg-type]
     assert untouched.longrepr == ("file.py", 3, "assert 1 == 2")
+    # A skipped test's report stays the three parts pytest needs, with the value taken out of
+    # each: a CI login's password can be a word that is also in the checkout's path.
+    skipped = SimpleNamespace(longrepr=(f"/work/{login}/tests/a.py", 7, f"Skipped: {login}"))
+    skipped.sections = []
+    redact_report(skipped)  # type: ignore[arg-type]
+    assert skipped.longrepr == ("/work/***/tests/a.py", 7, "Skipped: ***")
 
 
 def test_every_password_the_environment_hands_the_tests_is_registered(

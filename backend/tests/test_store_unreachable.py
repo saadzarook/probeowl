@@ -66,6 +66,9 @@ def test_a_refused_login_says_so_without_the_drivers_text(text: str) -> None:
     [
         "(2003, \"Can't connect to MySQL server on 'db.internal' ([WinError 10061])\")",
         "TCP Provider: No connection could be made because the target machine actively refused it",
+        # As the driver says it on Linux, where the reason is only a socket error code.
+        "Client unable to establish connection; DDBC Error: [Microsoft]TCP Provider: Error code "
+        "0x2749",
         "DPY-6005: cannot connect to database (CONNECTION_ID=abc).",
         "connection timeout expired",
     ],
