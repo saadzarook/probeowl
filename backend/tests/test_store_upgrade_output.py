@@ -11,7 +11,7 @@ from typer.testing import CliRunner
 from probeowl.cli import main as cli
 from probeowl.cli.defaults import STORE_URL_VARIABLE
 from probeowl.store import migrate
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 runner = CliRunner()
@@ -20,7 +20,7 @@ runner = CliRunner()
 def store_at(revision: str, path: Path) -> str:
     """A SQLite store as an older release left it."""
     url = f"sqlite:///{path}"
-    engine = create_store_engine(url)
+    engine = create_store_engine(StoreUrl(url))
     config = migrate._config(url)  # as an older release did
     with engine.begin() as connection:
         config.attributes["connection"] = connection

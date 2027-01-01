@@ -18,9 +18,9 @@ from probeowl.cli.defaults import (
     INLINE_PASSWORD_REFUSED,
     STORE_URL_VARIABLE,
     choose_config_folder,
+    configured_store_url,
     default_store_url,
     ensure_default_store,
-    has_password,
     ready_config_folder,
 )
 from probeowl.drafting.server import create_server, serve_stdio
@@ -28,7 +28,7 @@ from probeowl.errors import ConfigError
 from probeowl.model.check import load_applications
 from probeowl.server_log import configure_server_log
 from probeowl.store import migrate
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 
 
 def mcp(
@@ -43,12 +43,14 @@ def mcp(
         ),
     ] = None,
     url: Annotated[
-        str | None,
+        StoreUrl | None,
         typer.Option(
+            parser=configured_store_url,
+            metavar="TEXT",
             help=(
                 f"SQLAlchemy URL of the store. Default: ${STORE_URL_VARIABLE}, else "
                 "~/.probeowl/store.db. Use the variable for a URL with a password."
-            )
+            ),
         ),
     ] = None,
     plan_checks: Annotated[
@@ -67,7 +69,7 @@ def mcp(
     Nothing it does writes a file, saves configuration, starts a run or returns a credential,
     host, URL, login, row or run subject. Each tool call is audited as you, via MCP.
     """
-    if url is not None and has_password(url):
+    if url is not None and url.has_password:
         # The URL sits in the assistant's config file: never with a password, never echoed.
         raise ConfigError(INLINE_PASSWORD_REFUSED)
     configure_server_log(Path.home() / ".probeowl" / "owl-mcp.log")

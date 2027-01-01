@@ -7,7 +7,7 @@ import pytest
 
 from probeowl.cli import main as cli
 from probeowl.errors import ConfigError
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 
 URL = "postgresql+psycopg://probeowl:not-a-real-password@127.0.0.1:1/probeowl"
 LINE = (
@@ -24,7 +24,7 @@ def no_psycopg(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_a_missing_driver_names_the_extra_and_never_the_url(no_psycopg: None) -> None:
     with pytest.raises(ConfigError) as refused:
-        create_store_engine(URL)
+        create_store_engine(StoreUrl(URL))
     assert str(refused.value) == LINE
     assert "not-a-real-password" not in str(refused.value)
 

@@ -18,7 +18,7 @@ from probeowl.guards.breaker import CircuitBreaker
 from probeowl.model.check import LoadedApplication, load_applications
 from probeowl.model.connector import SqlConnector
 from probeowl.model.connector_status import BindingHealth, ConnectorStatus, PlanAccess
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 from probeowl.store.migrate import upgrade
 from tests.local_client import local_client
 from tests.test_read_routes import binding_values
@@ -248,7 +248,7 @@ def test_owl_check_warns_and_still_passes(
     applications: dict[str, LoadedApplication], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     url = f"sqlite:///{tmp_path / 'store.db'}"
-    upgrade(create_store_engine(url))
+    upgrade(create_store_engine(StoreUrl(url)))
     monkeypatch.setenv("PROBEOWL_STORE_URL", url)
     denied = Source(plans=(PlanAccess.DENIED, GRANT))
     real = ConnectorStatuses.__init__

@@ -13,7 +13,7 @@ from typer.testing import CliRunner
 from probeowl.cli import main as cli
 from probeowl.connectors.failures import driver_log_text, show_raw_driver_errors
 from probeowl.secrets import Secret
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 from probeowl.store.migrate import check_current
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
@@ -122,7 +122,7 @@ def test_store_init_creates_a_sqlite_store_and_can_run_again(tmp_path: Path) -> 
     for _ in range(2):
         result = owl("store", "init", "--url", url)
         assert result.exit_code == 0, result.output
-    engine = create_store_engine(url)
+    engine = create_store_engine(StoreUrl(url))
     check_current(engine)
     engine.dispose()
 

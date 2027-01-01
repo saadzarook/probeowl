@@ -29,8 +29,7 @@ from probeowl.model.run import Actor, ActorKind
 from probeowl.secrets import Secret, check_keychain
 from probeowl.store import migrate
 from probeowl.store.audit import AuditEvent, append_event
-from probeowl.store.engine import create_store_engine
-from probeowl.store.engine import store_url as parse_store_url
+from probeowl.store.engine import StoreUrl, create_store_engine
 from probeowl.store.tables import LOCAL_WORKSPACE
 
 HEADER = "# Written by owl connector add. Edit freely; `owl check <folder>` checks it.\n"
@@ -63,7 +62,7 @@ def add(
     run(config_path(config), application, default_store_url())
 
 
-def run(folder: Path, application: str | None, store_url: str) -> None:
+def run(folder: Path, application: str | None, store_url: StoreUrl) -> None:
     """Ask, write one file, then offer the connection test and the import."""
     typer.echo(
         "This adds a connector, or bindings to one, and saves passwords in your system keychain, "
@@ -215,11 +214,10 @@ def _write(folder: Path, change: _Change) -> None:
         ) from err
 
 
-def _store_problem(store_url: str) -> str | None:
+def _store_problem(store_url: StoreUrl) -> str | None:
     """Why the store cannot be used: missing, or not at this release. None when it can."""
-    parsed = parse_store_url(store_url)
-    sqlite_file = parsed.database if parsed.get_backend_name() == "sqlite" else None
-    if sqlite_file and not Path(sqlite_file).exists():
+    sqlite_file = store_url.sqlite_file
+    if sqlite_file is not None and not sqlite_file.exists():
         return "the store has no ProbeOwl tables yet; run: owl store init"
     engine = create_store_engine(store_url)
     try:
@@ -231,7 +229,7 @@ def _store_problem(store_url: str) -> str | None:
     return None
 
 
-def _usable_store(store_url: str) -> str | None:
+def _usable_store(store_url: StoreUrl) -> StoreUrl | None:
     """The store, if it exists and is at this release."""
     return store_url if _store_problem(store_url) is None else None
 
@@ -245,7 +243,7 @@ def _put_back(change: _Change) -> None:
 
 
 def _write_audited(
-    folder: Path, store_url: str, application: str, connector: str, change: _Change
+    folder: Path, store_url: StoreUrl, application: str, connector: str, change: _Change
 ) -> list[str]:
     """Write the file and save the passwords; kept only once their audit event commits (#273).
 
@@ -287,7 +285,7 @@ def _offer_import(
     app: LoadedApplication,
     connector: str,
     change: _Change,
-    store_url: str,
+    store_url: StoreUrl,
 ) -> str | None:
     """Offer the import; the environment still to import if none ran (None for REST)."""
     if change.kind == "rest":

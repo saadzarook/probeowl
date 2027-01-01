@@ -32,7 +32,7 @@ from probeowl.model.save_check import SaveCheck
 from probeowl.model.schema import SchemaSnapshot
 from probeowl.runbook_steps import RunbookSteps
 from probeowl.runs import RunService
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 from probeowl.store.migrate import upgrade
 from tests.test_store import run_data
 
@@ -88,7 +88,7 @@ def plan_check(app: LoadedApplication, sql: str, adapter: SqlAdapter) -> SaveChe
 @contextmanager
 def run_service(app: LoadedApplication, adapter: SqlAdapter, folder: Path) -> Iterator[RunService]:
     """The run service, with a store of its own and this adapter as its only connector."""
-    store: Engine = create_store_engine(f"sqlite:///{folder / 'store.db'}")
+    store: Engine = create_store_engine(StoreUrl(f"sqlite:///{folder / 'store.db'}"))
     upgrade(store)
     runs = RunService({APPLICATION: app}, store, opener=lambda connector, environment: adapter)
     try:

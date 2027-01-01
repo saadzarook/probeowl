@@ -19,6 +19,16 @@ scripts.
   When a driver refuses a connection, what ProbeOwl raises carries none of the driver's frames,
   and the driver's own error has the password taken out if it echoed it. The API, the config
   files and the keychain entries are as they were.
+- **The store's URL is a type that never prints its password** (#327). `PROBEOWL_STORE_URL` and
+  `--url` are read into it where they enter, and a password in it, in the login or as a query
+  parameter, shows as `***` however the URL is formatted. A `--url` that cannot be read and has
+  a login in it now also says that a password given that way is in your shell history and
+  should be changed, without repeating any of it; `owl mcp` says the same of an assistant's
+  config, and never starts. A SQLite store whose folder does not exist is one line, not a
+  traceback.
+- **A socket error is "the connection was refused or could not be made" on every database**
+  (#327). SQL Server and MariaDB raised the system's own error, which can name the host; they
+  now give the fixed line Oracle already gave, and log only the error's type.
 - **A REST API's rejected certificate and unknown host say so** (#327). Both read "the API did
   not answer", as a refused connection does. A rejected certificate now reads "the API's TLS
   certificate could not be verified", with what to do, and a host name that does not resolve

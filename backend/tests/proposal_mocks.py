@@ -19,7 +19,7 @@ from probeowl.api.models import StartRun
 from probeowl.model.check import load_applications
 from probeowl.proposals import propose
 from probeowl.runs import RunLimits, RunService
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 from probeowl.store.migrate import upgrade
 from tests.wallet_fakes import TOPUPS, Fake, ledger, payment, record, webhook
 
@@ -56,7 +56,7 @@ def proposal_mocks() -> str:
     before = dict(TOPUPS)
     TOPUPS.update(EXAMPLES)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
-        store = create_store_engine(f"sqlite:///{Path(folder) / 'store.db'}")
+        store = create_store_engine(StoreUrl(f"sqlite:///{Path(folder) / 'store.db'}"))
         try:
             upgrade(store)
             service = RunService(

@@ -17,7 +17,7 @@ from probeowl.model.check import LoadedApplication, load_applications
 from probeowl.model.connector import RestConnector, SqlConnector
 from probeowl.runs import RunLimits, RunService
 from probeowl.secrets import Secret
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 from probeowl.store.migrate import upgrade
 from tests.card_fakes import card_connectors
 from tests.hidden import hidden, hide_the_environments, shows_one
@@ -135,7 +135,7 @@ class Setup:
 
 @pytest.fixture
 def setup(tmp_path: Path) -> Iterator[Setup]:
-    store = create_store_engine(f"sqlite:///{tmp_path / 'store.db'}")
+    store = create_store_engine(StoreUrl(f"sqlite:///{tmp_path / 'store.db'}"))
     upgrade(store)
 
     def wallet_db(lookup: str, p: Mapping[str, object]) -> list[dict[str, Any]]:

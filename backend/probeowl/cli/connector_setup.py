@@ -18,7 +18,7 @@ from probeowl.errors import ConfigError, ProbeOwlError
 from probeowl.guards.breaker import CircuitBreaker
 from probeowl.model.check import LoadedApplication
 from probeowl.secrets import Secret, save_secret
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 
 TYPES = ("sqlserver", "oracle", "mariadb", "rest")
 DEFAULT_PORTS = {"sqlserver": 1433, "oracle": 1521, "mariadb": 3306}
@@ -219,7 +219,7 @@ def import_schema(
     application: str,
     connector: str,
     environment: str,
-    store: str,
+    store: StoreUrl,
 ) -> bool:
     """Import the connector's schema into the store; whether it was imported."""
     engine = create_store_engine(store)

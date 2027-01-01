@@ -22,7 +22,7 @@ from probeowl.store.audit import (
     list_events,
     list_recent_events,
 )
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 from probeowl.store.migrate import DIALECTS, VERSION_TABLE, _config, check_current, ddl, upgrade
 from probeowl.store.runs import get_run, list_runs, save_run
 from probeowl.store.schemas import latest_snapshot, latest_snapshots, save_snapshot
@@ -47,7 +47,7 @@ def store_url(request: pytest.FixtureRequest) -> Iterator[str | None]:
 
 @pytest.fixture
 def engine(store_url: str | None, tmp_path: Path) -> Iterator[Engine]:
-    store = create_store_engine(store_url or f"sqlite:///{tmp_path / 'store.db'}")
+    store = create_store_engine(StoreUrl(store_url or f"sqlite:///{tmp_path / 'store.db'}"))
     _drop_everything(store)
     upgrade(store)
     yield store
@@ -150,7 +150,7 @@ def test_every_table_starts_its_primary_key_with_workspace_id(engine: Engine) ->
 
 
 def test_check_current_before_and_after_init(tmp_path: Path) -> None:
-    store = create_store_engine(f"sqlite:///{tmp_path / 'new.db'}")
+    store = create_store_engine(StoreUrl(f"sqlite:///{tmp_path / 'new.db'}"))
     with pytest.raises(ConfigError, match="run: owl store init"):
         check_current(store)
     upgrade(store)
@@ -384,7 +384,7 @@ def test_two_sessions_writing_in_the_same_instant_are_listed_in_the_order_writte
     engine: Engine,
 ) -> None:
     # The store numbers the events, not each session: a second engine is a second session.
-    other = create_store_engine(engine.url.render_as_string(hide_password=False))
+    other = create_store_engine(StoreUrl(engine.url.render_as_string(hide_password=False)))
     try:
         for n, event in enumerate(same_instant(6)):
             with (engine if n % 2 == 0 else other).begin() as conn:
@@ -437,7 +437,7 @@ def test_upgrading_a_store_that_holds_events_keeps_them_and_numbers_the_next(
 def test_sqlite_events_stored_before_the_sequence_keep_their_order_and_come_first(
     tmp_path: Path,
 ) -> None:
-    store = create_store_engine(f"sqlite:///{tmp_path / 'old.db'}")
+    store = create_store_engine(StoreUrl(f"sqlite:///{tmp_path / 'old.db'}"))
     upgrade(store)
     old = same_instant(2)
     with store.begin() as conn:

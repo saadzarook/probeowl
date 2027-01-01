@@ -25,7 +25,7 @@ from probeowl.model.run import (
     RunStatus,
 )
 from probeowl.runs import RunService
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 from probeowl.store.migrate import upgrade
 from tests.local_client import local_client
 from tests.test_read_routes import binding_values
@@ -135,7 +135,7 @@ def _client(applications: dict[str, LoadedApplication], store: Engine) -> TestCl
 
 @pytest.fixture
 def store(tmp_path: Path) -> Engine:
-    engine = create_store_engine(f"sqlite:///{tmp_path}/store.db")
+    engine = create_store_engine(StoreUrl(f"sqlite:///{tmp_path}/store.db"))
     upgrade(engine)
     return engine
 

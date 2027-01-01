@@ -302,10 +302,17 @@ class SqlAdapter(ABC):
         the password taken out should the driver have echoed it. It carries no frame below this
         one and no earlier error. That holds for every error, not only the driver's own class:
         a driver can fail with an OSError or a ValueError while holding the password (#327).
+
+        An OSError is the socket's: a host that doesn't resolve, a connection reset. It is the
+        same fixed reason as any connection that can't be made, on every database, and never
+        the system's text, which names the host.
         """
         failed: Exception | None = None
         try:
             return self._connect()
+        except OSError as err:
+            log.warning("%s: %s", Failure.CONNECTION, type(err).__name__)
+            failed = ConnectorError(failure_message(Failure.CONNECTION, 0))
         except Exception as err:  # noqa: BLE001 - raised again below, cleaned; none swallowed
             scrub(err, self._password)
             failed = err.with_traceback(None)

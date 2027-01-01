@@ -44,6 +44,7 @@ from probeowl.cli.defaults import (
     ensure_default_store,
     ready_config_folder,
     setups_beside,
+    typed_store_url,
     warn_inline_password,
 )
 from probeowl.cli.inspect import inspect
@@ -77,9 +78,9 @@ from probeowl.store import migrate
 from probeowl.store.audit import AuditEvent, append_event
 from probeowl.store.engine import (
     UNREADABLE_STORE_URL,
+    StoreUrl,
     create_store_engine,
     store_failure,
-    store_url,
 )
 from probeowl.store.tables import LOCAL_WORKSPACE
 from probeowl.stored_masking import (
@@ -138,10 +139,13 @@ def _options(
     """ProbeOwl: validate production data across databases and APIs, safely."""
 
 
-StoreUrl = Annotated[
-    str | None,
+# Read into its type as the option is parsed: no command holds the URL as text (#327).
+StoreUrlOption = Annotated[
+    StoreUrl | None,
     typer.Option(
         "--url",
+        parser=typed_store_url,
+        metavar="TEXT",
         help=(
             f"SQLAlchemy URL of the store. Default: ${STORE_URL_VARIABLE}, else "
             "~/.probeowl/store.db. Use the variable for a URL with a password."
@@ -164,7 +168,7 @@ def serve(
             show_default=False,
         ),
     ] = None,
-    url: StoreUrl = None,
+    url: StoreUrlOption = None,
     web_origin: Annotated[
         list[str] | None,
         typer.Option(
@@ -273,7 +277,7 @@ def _serve(
     folder: Path,
     applications: dict[str, LoadedApplication],
     load: Callable[[Path], dict[str, LoadedApplication]],
-    store_url: str,
+    store_url: StoreUrl,
     store_created: bool,
     origins: list[str],
     plugins: Sequence[LoadedPlugin],
@@ -353,8 +357,8 @@ def _serve(
 
 def _plans_may_be_read() -> bool:
     # No store yet means no switch can be on, but asking would create an empty file here.
-    url = store_url(default_store_url())
-    if url.get_backend_name() == "sqlite" and url.database and not Path(url.database).exists():
+    file = default_store_url().sqlite_file
+    if file is not None and not file.exists():
         typer.echo("Plan access not checked: no store yet; run: owl store init", err=True)
         return False
     return True
@@ -414,7 +418,7 @@ def check(
 
 
 @app.command()
-def init(url: StoreUrl = None) -> None:
+def init(url: StoreUrlOption = None) -> None:
     """In the terminal, for scripts: a first application and connector, step by step.
 
     owl serve and the browser do the same setup.
@@ -426,7 +430,7 @@ def init(url: StoreUrl = None) -> None:
 
 
 @store_app.command("init")
-def store_init(url: StoreUrl = None) -> None:
+def store_init(url: StoreUrlOption = None) -> None:
     """Create ProbeOwl's tables in the store, or upgrade them to this release."""
     warn_inline_password(url)
     create_store(url or default_store_url())
@@ -460,7 +464,7 @@ def store_mask_pii(
     folder: Annotated[
         Path, typer.Argument(help="The config folder that says which identifiers are PII.")
     ],
-    url: StoreUrl = None,
+    url: StoreUrlOption = None,
     apply: Annotated[bool, typer.Option("--apply", help="Write the masked runs.")] = False,
 ) -> None:
     """Mask PII in stored runs: a PII key's subject, PII identifiers' values, and masked keys
@@ -529,7 +533,7 @@ def store_mask_pii(
 
 
 @store_app.command("upgrade")
-def store_upgrade(url: StoreUrl = None) -> None:
+def store_upgrade(url: StoreUrlOption = None) -> None:
     """Upgrade the store's tables to this release."""
     warn_inline_password(url)
     create_store(url or default_store_url())

@@ -18,7 +18,7 @@ from probeowl.model.check import load_applications
 from probeowl.model.connector_status import ConnectionTest
 from probeowl.secrets import Secret
 from probeowl.store.audit import AuditEvent, list_events
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 from probeowl.store.tables import LOCAL_WORKSPACE
 
 PASSWORD = "not-a-real-password-1"
@@ -385,7 +385,7 @@ def test_without_an_import_the_next_steps_say_how_to_import(
 
 
 def recorded(tmp_path: Path) -> list[AuditEvent]:
-    store = create_store_engine(f"sqlite:///{tmp_path / 'store.db'}")
+    store = create_store_engine(StoreUrl(f"sqlite:///{tmp_path / 'store.db'}"))
     try:
         with store.connect() as conn:
             return list_events(conn, LOCAL_WORKSPACE)

@@ -234,11 +234,17 @@ def test_an_error_that_is_not_the_drivers_own_leaves_no_trace_of_the_password(
     adapter_class, driver, _, _ = SAID[name]
     monkeypatch.setattr(driver, "connect", refusing(make_error, "connection reset by peer"))
     adapter = adapter_class(SQL_BINDING, Secret(VALUE), SqlLimits(statement_timeout_s=2))
-    # An adapter that counts the error as a connection failure says so in ProbeOwl's words.
-    expected = (OSError, RuntimeError, ConnectorError)
-    with caplog.at_level(logging.DEBUG), pytest.raises(expected) as raised:
+    with caplog.at_level(logging.DEBUG), pytest.raises((RuntimeError, ConnectorError)) as raised:
         adapter.lookup(LOOKUP, {"id": "tp_91f2c7"}, 1)
-    if not isinstance(raised.value, ConnectorError):
+    if make_error is os_error:
+        # The socket's error is a connection that can't be made, in the same line on every
+        # database, and its type is all the log says of it.
+        assert isinstance(raised.value, ConnectorError)
+        assert str(raised.value) == NOT_REACHED
+        assert "connection refused: ConnectionResetError" in caplog.text
+        assert adapter.unreachable() is not None
+        assert adapter.unreachable().message == NOT_REACHED  # type: ignore[union-attr]
+    else:
         # Raised as it was, with its reason still there and the password taken out of it.
         assert "connection reset by peer" in str(raised.value)
         assert "[redacted]" in str(raised.value)
