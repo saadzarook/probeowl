@@ -21,6 +21,7 @@ from probeowl.cli.defaults import (
 )
 from probeowl.connectors.failures import show_raw_driver_errors
 from probeowl.errors import ConfigError
+from probeowl.store.engine import StoreUrl
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 
@@ -135,7 +136,8 @@ def test_the_default_store_is_created_once(tmp_path: Path) -> None:
 def test_a_store_that_was_named_is_never_created_here(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert defaults.ensure_default_store(f"sqlite:///{tmp_path / 'given.db'}") is False
+    given = StoreUrl.of_sqlite_file(tmp_path / "given.db")
+    assert defaults.ensure_default_store(given) is False
     monkeypatch.setenv(STORE_URL_VARIABLE, f"sqlite:///{tmp_path / 'named.db'}")
     assert defaults.ensure_default_store(None) is False
     assert not (tmp_path / "given.db").exists() and not (tmp_path / "named.db").exists()
