@@ -278,14 +278,14 @@ def test_every_password_the_environment_hands_the_tests_is_registered(
         "PROBEOWL_NATIVE_RO_PASSWORD": "Pt-native-ro-x1",
         "MSSQL_PW": "Pt-mssql-pw-x1",
         "PROBEOWL_CONFIG": "C:/not/a/password",
-        "PATH": "C:/Windows",
+        "PROBEOWL_SERVER": "http://127.0.0.1:7878",
     }
     for name, value in given.items():
         monkeypatch.setenv(name, value)
     net.hide_the_environments()
     text = " ".join(given.values())
     assert net.hidden(text).count("***") == 8
-    assert "C:/not/a/password" in net.hidden(text) and "C:/Windows" in net.hidden(text)
+    assert "C:/not/a/password" in net.hidden(text) and "http://127.0.0.1:7878" in net.hidden(text)
     assert not any(
         value.startswith("Pt-") and value in net.hidden(text) for value in given.values()
     )
