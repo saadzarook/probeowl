@@ -9,6 +9,7 @@ error's text, not a traceback with every frame's locals, not the log.
 
 import ast
 import logging
+import ssl
 import traceback
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -84,15 +85,15 @@ def no_trace(error: BaseException, caplog: pytest.LogCaptureFixture) -> str:
 # --- The three SQL adapters: the driver's connect refuses --------------------------------------
 
 
-def refusing(make_error: Callable[[str], Exception]) -> Callable[..., Any]:
+def refusing(make_error: Callable[[str], Exception], said: str) -> Callable[..., Any]:
     """A driver's connect that fails as a real one can: holding what it was handed in its own
-    frame, and echoing the password in its error's text."""
+    frame, and echoing the password in its error's text, after what the driver said."""
 
     def connect(*args: Any, **kwargs: Any) -> Any:
         handed = {"args": args, "kwargs": kwargs}  # what a driver's own locals hold
         password = kwargs.get("password") or kwargs.get("PWD")
         assert password == VALUE, handed  # the driver did get it: the hand-over is real
-        raise make_error(f"login failed for probe_ro (using password: {password})")
+        raise make_error(f"{said} (for probe_ro, using password: {password})")
 
     return connect
 
@@ -101,51 +102,105 @@ def mssql_error(text: str) -> Exception:
     return mssql_python.OperationalError(driver_error=text, ddbc_error=f"[SQL Server] {text}")
 
 
+def mariadb_error(text: str) -> Exception:
+    code, _, said = text.partition(" ")
+    return pymysql.err.OperationalError(int(code), said)
+
+
 SQL_BINDING = SqlBinding(
     host="db.test.invalid", database="wallet", user="probe_ro", secret="env:PW"
 )
-ADAPTERS: list[tuple[type[SqlAdapter], Any, str, Callable[[str], Exception]]] = [
-    (SqlServerAdapter, mssql_python, "connect", mssql_error),
-    (MariaDbAdapter, pymysql, "connect", lambda text: pymysql.err.OperationalError(1045, text)),
-    (OracleAdapter, oracledb, "connect", lambda text: oracledb.DatabaseError(f"ORA-01017: {text}")),
+# The one line a person reads for each reason, as the real servers gave it with the scrubbing in.
+WRONG_PASSWORD = "authentication failed; check the login and password"
+NOT_REACHED = (
+    "the connection was refused or could not be made; check the database is up and the binding "
+    "is right"
+)
+TIMED_OUT = "the statement timed out after 2 s"
+UNTRUSTED = (
+    "the server's TLS certificate could not be verified; for a test server, choose Trust this "
+    "server's certificate under TLS and say why (trust_server_certificate in its file); "
+    "otherwise install a certificate signed by a trusted authority"
+)
+# What each driver says for each reason, in its own words: the text its failure is told by.
+SAID: dict[str, tuple[type[SqlAdapter], Any, Callable[[str], Exception], dict[str, str]]] = {
+    "sqlserver": (
+        SqlServerAdapter,
+        mssql_python,
+        mssql_error,
+        {
+            WRONG_PASSWORD: "Login failed for user 'probe_ro'.",
+            NOT_REACHED: "TCP Provider: No such host is known.",
+            TIMED_OUT: "Query timeout expired",
+            UNTRUSTED: "SSL Provider: certificate verify failed: self-signed certificate",
+        },
+    ),
+    "mariadb": (
+        MariaDbAdapter,
+        pymysql,
+        mariadb_error,
+        {
+            WRONG_PASSWORD: "1045 Access denied for user 'probe_ro'@'10.0.0.5'",
+            NOT_REACHED: "2003 Can't connect to MySQL server on 'db.test.invalid'",
+            TIMED_OUT: "1969 Query execution was interrupted (max_statement_time exceeded)",
+            UNTRUSTED: "2003 [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed",
+        },
+    ),
+    "oracle": (
+        OracleAdapter,
+        oracledb,
+        oracledb.DatabaseError,
+        {
+            WRONG_PASSWORD: "ORA-01017: invalid credential or not authorized; logon denied",
+            NOT_REACHED: "ORA-12545: Connect failed because target host or object does not exist",
+            TIMED_OUT: "DPY-4024: call timeout of 2000 ms exceeded",
+            UNTRUSTED: "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed",
+        },
+    ),
+}
+CASES = [
+    pytest.param(name, line, id=f"{name}, {label}")
+    for name in SAID
+    for label, line in (
+        ("wrong password", WRONG_PASSWORD),
+        ("host not found", NOT_REACHED),
+        ("timeout", TIMED_OUT),
+        ("rejected certificate", UNTRUSTED),
+    )
 ]
 
 
-@pytest.mark.parametrize(
-    ("adapter_class", "driver", "name", "make_error"),
-    ADAPTERS,
-    ids=["sqlserver", "mariadb", "oracle"],
-)
-def test_a_refused_connection_leaves_no_trace_of_the_password(
-    adapter_class: type[SqlAdapter],
-    driver: Any,
+@pytest.mark.parametrize(("name", "line"), CASES)
+def test_a_refused_connection_names_its_reason_and_leaves_no_trace_of_the_password(
     name: str,
-    make_error: Callable[[str], Exception],
+    line: str,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    monkeypatch.setattr(driver, name, refusing(make_error))
+    adapter_class, driver, make_error, said = SAID[name]
+    monkeypatch.setattr(driver, "connect", refusing(make_error, said[line]))
     adapter = adapter_class(SQL_BINDING, Secret(VALUE), SqlLimits(statement_timeout_s=2))
     with caplog.at_level(logging.DEBUG), pytest.raises(ConnectorError) as raised:
         adapter.lookup(LOOKUP, {"id": "tp_91f2c7"}, 1)
+    # The real reason, exactly, after the scrubbing: the password is gone and the reason is not.
+    assert str(raised.value) == line
     formatted = no_trace(raised.value, caplog)
-    # The error is the fixed reason for its kind, and the driver's frames are not in it.
+    # The driver's frames are not in what was raised, printed or not.
     assert "refusing.<locals>.connect" not in formatted
-    assert not any(
-        name.endswith("connect") and "refusing" in name for name, _ in frames_of(raised.value)
-    )
-    # The driver's text reached the log with the password taken out, not dropped whole.
-    assert "[redacted]" in caplog.text or "login failed" not in caplog.text
+    assert not any("refusing" in frame for frame, _ in frames_of(raised.value))
+    # The driver's words reached the log, for the person running owl serve, with the password
+    # taken out of them or masked with the values around it.
+    assert "[redacted]" in caplog.text or "[masked]" in caplog.text
     # The adapter still holds its password, as a Secret, for the next attempt.
     assert adapter._password == Secret(VALUE)
     clean(repr(vars(adapter)))
 
-    # The same through the two calls that answer instead of raising.
+    # The same reason through the call that answers instead of raising.
     caplog.clear()
     with caplog.at_level(logging.DEBUG):
         unreachable = adapter.unreachable()
         access = adapter.plan_access()
-    assert unreachable is not None
+    assert unreachable is not None and unreachable.message == line
     clean(repr(unreachable))
     clean(repr(access))
     clean(caplog.text)
@@ -158,39 +213,75 @@ def rest_adapter(handler: Callable[[httpx.Request], httpx.Response]) -> RestAdap
     return RestAdapter(
         RestBinding(base_url="https://payments.test.invalid/v1"),
         Secret(VALUE),
-        RestLimits(retries=0),
+        RestLimits(retries=0, timeout_s=2),
         transport=httpx.MockTransport(handler),
         sleep=lambda seconds: None,
     )
 
 
-def refuses(request: httpx.Request) -> httpx.Response:
+def sent_by(request: httpx.Request) -> str:
     sent = request.headers["Authorization"]  # what a transport's own locals hold
     assert sent == f"Bearer {VALUE}"  # the API did get it: the hand-over is real
-    raise httpx.ConnectError(f"could not connect, sending {sent}", request=request)
+    return sent
 
 
-def echoes(request: httpx.Request) -> httpx.Response:
-    sent = request.headers["Authorization"]
-    return httpx.Response(401, json={"error": f"bad credentials: {sent}", "token": VALUE})
+def wrong_token(request: httpx.Request) -> httpx.Response:
+    return httpx.Response(401, json={"error": f"bad credentials: {sent_by(request)}"})
 
 
-def errors(request: httpx.Request) -> httpx.Response:
-    return httpx.Response(500, text=f"upstream rejected {request.headers['Authorization']}")
+def server_error(request: httpx.Request) -> httpx.Response:
+    return httpx.Response(500, text=f"upstream rejected {sent_by(request)}")
 
 
-@pytest.mark.parametrize("handler", [refuses, echoes, errors], ids=["refused", "401", "500"])
-def test_a_failed_request_leaves_no_trace_of_the_token(
-    handler: Callable[[httpx.Request], httpx.Response], caplog: pytest.LogCaptureFixture
+def host_not_found(request: httpx.Request) -> httpx.Response:
+    raise httpx.ConnectError(f"getaddrinfo failed, sending {sent_by(request)}", request=request)
+
+
+def timeout(request: httpx.Request) -> httpx.Response:
+    raise httpx.ReadTimeout(f"timed out, sending {sent_by(request)}", request=request)
+
+
+def rejected_certificate(request: httpx.Request) -> httpx.Response:
+    sent = sent_by(request)
+    try:
+        raise ssl.SSLCertVerificationError(1, "[SSL: CERTIFICATE_VERIFY_FAILED] self-signed")
+    except ssl.SSLCertVerificationError as tls:
+        # As httpx does: its own error, with the TLS layer's behind it.
+        raise httpx.ConnectError(f"{tls}, sending {sent}", request=request) from tls
+
+
+REST_CASES = {
+    "wrong token": (
+        wrong_token,
+        "the API refused the credentials (HTTP 401); check the binding's secret",
+    ),
+    "host not found": (host_not_found, "the API did not answer"),
+    "timeout": (timeout, "the API did not answer within 2 s"),
+    "rejected certificate": (
+        rejected_certificate,
+        "the API's TLS certificate could not be verified; give the API a certificate signed by "
+        "an authority this machine trusts, or add its authority to this machine's trusted ones",
+    ),
+    "server error": (server_error, "the API answered HTTP 500"),
+}
+
+
+@pytest.mark.parametrize("case", REST_CASES, ids=list(REST_CASES))
+def test_a_failed_request_names_its_reason_and_leaves_no_trace_of_the_token(
+    case: str, caplog: pytest.LogCaptureFixture
 ) -> None:
+    handler, line = REST_CASES[case]
     adapter = rest_adapter(handler)
     with caplog.at_level(logging.DEBUG), pytest.raises(ConnectorError) as raised:
         adapter.lookup("GET /payments/{id}", {"id": "pay_7hq2m9"}, 1)
+    assert str(raised.value) == line
     no_trace(raised.value, caplog)
     clean(repr(vars(adapter)))
     caplog.clear()
     with caplog.at_level(logging.DEBUG):
-        clean(repr(adapter.unreachable()))
+        unreachable = adapter.unreachable()
+    assert unreachable is not None and unreachable.message == line
+    clean(repr(unreachable))
     clean(caplog.text)
     adapter.close()
 

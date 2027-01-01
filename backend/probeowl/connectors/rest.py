@@ -9,6 +9,7 @@ value URL-encoded in place, never pasted into the URL as text.
 import json
 import logging
 import re
+import ssl
 import threading
 import time
 import uuid
@@ -35,6 +36,11 @@ _RETRY_STATUSES = {429, 500, 502, 503, 504}
 # A dot, slash or backslash written encoded: the API may decode it after the path was checked.
 _ENCODED_SEPARATOR = re.compile(r"%(2e|2f|5c)", re.IGNORECASE)
 REDACTED = "[redacted]"
+# A REST binding has no way to trust a certificate by name: verifying is always on.
+UNTRUSTED_CERTIFICATE = (
+    "the API's TLS certificate could not be verified; give the API a certificate signed by an "
+    "authority this machine trusts, or add its authority to this machine's trusted ones"
+)
 
 
 @dataclass(frozen=True)
@@ -260,6 +266,9 @@ class RestAdapter:
         if isinstance(err, httpx.TimeoutException):
             seconds = f"{self._limits.timeout_s:g}"
             return Unreachable(Failure.TIMED_OUT, f"the API did not answer within {seconds} s")
+        if _certificate_refused(err):
+            # Its own reason: "did not answer" sends a person to the network, not the certificate.
+            return Unreachable(Failure.TLS_NOT_TRUSTED, UNTRUSTED_CERTIFICATE)
         return Unreachable(Failure.CONNECTION, "the API did not answer")
 
     def close(self) -> None:
@@ -356,6 +365,23 @@ def rest_guards(limits: RestLimits | None = None) -> list[str]:
         f"rate budget {limits.requests_per_minute} requests a minute",
         f"row ceiling {limits.row_ceiling}",
     ]
+
+
+def _certificate_refused(err: BaseException) -> bool:
+    """Whether a transport failure is the server's certificate failing verification.
+
+    httpx wraps the TLS layer's own error, so it is looked for behind the one raised.
+    """
+    seen: BaseException | None = err
+    for _ in range(6):
+        if seen is None:
+            return False
+        if isinstance(seen, ssl.SSLCertVerificationError) or "CERTIFICATE_VERIFY_FAILED" in str(
+            seen
+        ):
+            return True
+        seen = seen.__cause__ or seen.__context__
+    return False
 
 
 def _status_message(status: int) -> str:

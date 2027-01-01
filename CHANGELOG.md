@@ -19,6 +19,9 @@ scripts.
   When a driver refuses a connection, what ProbeOwl raises carries none of the driver's frames,
   and the driver's own error has the password taken out if it echoed it. The API, the config
   files and the keychain entries are as they were.
+- **A REST API's rejected certificate says so** (#327). It read "the API did not answer", the
+  same as a host that can't be reached. It now reads "the API's TLS certificate could not be
+  verified", with what to do. Verifying stays always on for a REST binding.
 - **A store URL that cannot be read is one line** (#327). A `$PROBEOWL_STORE_URL` or `--url`
   that is not a URL, has a port that is no number, or names a database or driver ProbeOwl does
   not know used to end in a traceback. It now stops with one fixed line saying the form a store
