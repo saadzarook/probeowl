@@ -11,6 +11,7 @@ from probeowl.connectors.failures import _MESSAGES
 from probeowl.guards.breaker import CircuitBreaker
 from probeowl.model.check import load_applications
 from probeowl.model.connector import RestConnector, SqlConnector
+from probeowl.secrets import Secret
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 HOST = "probeowl-no-such-host.invalid"  # .invalid never resolves (RFC 6761)
@@ -30,7 +31,7 @@ def test_a_sql_draft_that_cannot_connect_says_a_fixed_reason_without_the_host(ki
     connector = SqlConnector.model_validate(
         {"connector": "draft", "type": kind, "environments": {"uat": binding}}
     )
-    result = statuses().test_draft("card_access", connector, "uat", lambda ref: PASSWORD)
+    result = statuses().test_draft("card_access", connector, "uat", lambda ref: Secret(PASSWORD))
     assert result.reachable is False
     assert result.reason in FIXED, result.reason
     assert HOST not in (result.reason or "") and PASSWORD not in (result.reason or "")
@@ -44,6 +45,6 @@ def test_a_rest_draft_that_cannot_connect_says_why_without_the_host() -> None:
             "environments": {"uat": {"base_url": f"https://{HOST}"}},
         }
     )
-    result = statuses().test_draft("card_access", connector, "uat", lambda ref: PASSWORD)
+    result = statuses().test_draft("card_access", connector, "uat", lambda ref: Secret(PASSWORD))
     assert result.reachable is False
     assert result.reason is not None and HOST not in result.reason

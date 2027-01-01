@@ -9,7 +9,10 @@ a parameter's value, unless owl serve was started with --debug-driver-errors.
 import re
 from collections.abc import Iterable
 from enum import StrEnum
+from types import GetSetDescriptorType, MemberDescriptorType
 from typing import NamedTuple
+
+from probeowl.secrets import Secret
 
 MASKED = "[masked]"
 # To the end of the text when a quote is never closed: masking too much beats too little.
@@ -76,12 +79,73 @@ def show_raw_driver_errors(on: bool) -> None:
     _raw_driver_errors = on
 
 
-def driver_log_text(text: str, raw: str, password: str, parameters: Iterable[object] = ()) -> str:
+REDACTED = "[redacted]"
+
+
+def scrub(err: Exception, secret: Secret) -> None:
+    """Take a secret out of a driver error's own text, in place, wherever the error keeps it.
+
+    A driver may echo what it was handed in the error it raises: in its args, in an attribute,
+    or in an error object of its own inside either. ProbeOwl never repeats that text, but the
+    error itself stays reachable from the one raised in its place, so it is cleaned too (#327).
+    """
+    if not secret:
+        return
+    err.args = tuple(_scrubbed(arg, secret) for arg in err.args)
+    _scrub_attributes(err, secret)
+
+
+def _scrub_attributes(holder: object, secret: Secret) -> None:
+    for name in _attribute_names(holder):
+        try:
+            value = getattr(holder, name)
+            cleaned = _scrubbed(value, secret)
+            if cleaned is not value:
+                setattr(holder, name, cleaned)
+        except (AttributeError, TypeError):
+            continue  # unset or read-only: text the driver built from what was cleaned above
+
+
+def _attribute_names(holder: object) -> set[str]:
+    """The names a value keeps its own data under: its __dict__, and its classes' slots.
+
+    A built-in error keeps text in slots, outside __dict__ and outside args: an OSError's
+    strerror and filename are what str() of it prints.
+    """
+    names = set(getattr(holder, "__dict__", {}))
+    for cls in type(holder).__mro__:
+        names |= {
+            name
+            for name, member in vars(cls).items()
+            if isinstance(member, MemberDescriptorType | GetSetDescriptorType)
+            and not name.startswith("__")
+        }
+    return names - {"args"}
+
+
+def _scrubbed(value: object, secret: Secret) -> object:
+    if isinstance(value, str):
+        return secret.taken_out_of(value, REDACTED)
+    if isinstance(value, bytes):
+        # As text and back, byte for byte: a driver's bytes are not always valid UTF-8.
+        text = value.decode("utf-8", "surrogateescape")
+        return secret.taken_out_of(text, REDACTED).encode("utf-8", "surrogateescape")
+    if isinstance(value, tuple):
+        return tuple(_scrubbed(item, secret) for item in value)
+    if isinstance(value, list):
+        return [_scrubbed(item, secret) for item in value]
+    if not isinstance(value, int | float | bool | type(None)):
+        _scrub_attributes(value, secret)  # a driver's own error object, such as oracledb's
+    return value
+
+
+def driver_log_text(
+    text: str, raw: str, password: Secret, parameters: Iterable[object] = ()
+) -> str:
     """What the log may hold of a driver's error. A password never, even with the debug flag."""
     if _raw_driver_errors:
-        return raw.replace(password, "[redacted]") if password else raw
-    if password:
-        text = text.replace(password, "[redacted]")
+        return password.taken_out_of(raw, REDACTED)
+    text = password.taken_out_of(text, REDACTED)
     text = _QUOTED.sub(MASKED, text)
     for value in parameters:
         if value is not None and str(value):

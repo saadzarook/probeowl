@@ -9,6 +9,8 @@ value URL-encoded in place, never pasted into the URL as text.
 import json
 import logging
 import re
+import socket
+import ssl
 import threading
 import time
 import uuid
@@ -26,6 +28,7 @@ from probeowl.errors import ConnectorError, GuardViolation
 from probeowl.guards.result import cap_result
 from probeowl.guards.statement import ParameterValue
 from probeowl.model.connector import DEFAULT_ROW_CEILING, RestBinding
+from probeowl.secrets import Secret
 
 log = logging.getLogger(__name__)
 
@@ -34,6 +37,12 @@ _RETRY_STATUSES = {429, 500, 502, 503, 504}
 # A dot, slash or backslash written encoded: the API may decode it after the path was checked.
 _ENCODED_SEPARATOR = re.compile(r"%(2e|2f|5c)", re.IGNORECASE)
 REDACTED = "[redacted]"
+HOST_NOT_FOUND = "the API's host name could not be found; check the binding's URL"
+# A REST binding has no way to trust a certificate by name: verifying is always on.
+UNTRUSTED_CERTIFICATE = (
+    "the API's TLS certificate could not be verified; give the API a certificate signed by an "
+    "authority this machine trusts, or add its authority to this machine's trusted ones"
+)
 
 
 @dataclass(frozen=True)
@@ -165,7 +174,7 @@ class RestAdapter:
     def __init__(
         self,
         binding: RestBinding,
-        token: str | None,
+        token: Secret | None,
         limits: RestLimits | None = None,
         transport: httpx.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
@@ -175,12 +184,13 @@ class RestAdapter:
         self._budget = RateBudget(self._limits.requests_per_minute, sleep=sleep)
         # Every value that came from a secret, so it can be taken out of anything returned.
         self._secrets = [token] if token else []
-        headers = {"Accept": "application/json"}
-        if token:
-            headers["Authorization"] = f"Bearer {token}"
         self._client = httpx.Client(
             base_url=str(binding.base_url),
-            headers=headers,
+            # The token is handed over here and nowhere else: no variable of ours holds it (#327).
+            headers=httpx.Headers(
+                [("Accept", "application/json")]
+                + ([("Authorization", f"Bearer {token.reveal()}")] if token else [])
+            ),
             timeout=self._limits.timeout_s,
             # Always verify the server's certificate; a binding has no way to turn it off.
             verify=True,
@@ -258,6 +268,17 @@ class RestAdapter:
         if isinstance(err, httpx.TimeoutException):
             seconds = f"{self._limits.timeout_s:g}"
             return Unreachable(Failure.TIMED_OUT, f"the API did not answer within {seconds} s")
+        behind = _behind(err)
+        if any(
+            isinstance(cause, ssl.SSLCertVerificationError)
+            or "CERTIFICATE_VERIFY_FAILED" in str(cause)
+            for cause in behind
+        ):
+            # Its own reason: "did not answer" sends a person to the network, not the certificate.
+            return Unreachable(Failure.TLS_NOT_TRUSTED, UNTRUSTED_CERTIFICATE)
+        if any(isinstance(cause, socket.gaierror) for cause in behind):
+            # The name did not resolve: nothing was reached, so nothing could have answered.
+            return Unreachable(Failure.CONNECTION, HOST_NOT_FOUND)
         return Unreachable(Failure.CONNECTION, "the API did not answer")
 
     def close(self) -> None:
@@ -268,13 +289,17 @@ class RestAdapter:
         for attempt in range(self._limits.retries + 1):
             last = attempt == self._limits.retries
             self._budget.take(self._limits.max_wait_s)
+            unanswered: Unreachable | None = None
             try:
                 status, body, retry_after = self._send(request)
             except httpx.TransportError as err:
+                # Only a fixed reason is kept: the error's text and frames could carry the
+                # request, with its token, or the response.
+                unanswered = self._no_answer(err)
+            if unanswered is not None:
                 if last:
-                    # A fixed reason: the error's text could carry the request or the response,
-                    # and a chained exception would print it in any logged traceback.
-                    raise ConnectorError(self._no_answer(err).message) from None
+                    # Raised outside the handler, so the transport's error is not chained to it.
+                    raise ConnectorError(unanswered.message)
                 self._sleep(self._limits.backoff_s * 2**attempt)
                 continue
             if status == 404:
@@ -294,10 +319,23 @@ class RestAdapter:
             for chunk in response.iter_bytes():
                 body.extend(chunk)
                 if len(body) > self._limits.max_bytes:
-                    raise ConnectorError(
-                        f"the response is larger than {self._limits.max_bytes} bytes"
-                    )
-            return response.status_code, bytes(body), response.headers.get("Retry-After")
+                    break
+            chunk = b""
+            if len(body) > self._limits.max_bytes:
+                # Emptied first: an API can echo the token, and this frame is in the traceback.
+                body.clear()
+                raise ConnectorError(f"the response is larger than {self._limits.max_bytes} bytes")
+            # What an API echoes of the token never leaves this call.
+            return (
+                response.status_code,
+                self._without_secrets(bytes(body)),
+                response.headers.get("Retry-After"),
+            )
+
+    def _without_secrets(self, body: bytes) -> bytes:
+        for secret in self._secrets:
+            body = body.replace(secret.reveal().encode(), REDACTED.encode())
+        return body
 
     def _retry_wait(self, attempt: int, retry_after: str | None) -> float:
         wait = self._limits.backoff_s * 2**attempt
@@ -311,7 +349,7 @@ class RestAdapter:
         """value with every secret replaced, inside strings, lists and dicts."""
         if isinstance(value, str):
             for secret in self._secrets:
-                value = value.replace(secret, REDACTED)
+                value = value.replace(secret.reveal(), REDACTED)
             return value
         if isinstance(value, list):
             return [self._redact(item) for item in value]
@@ -337,6 +375,20 @@ def rest_guards(limits: RestLimits | None = None) -> list[str]:
         f"rate budget {limits.requests_per_minute} requests a minute",
         f"row ceiling {limits.row_ceiling}",
     ]
+
+
+def _behind(err: BaseException) -> list[BaseException]:
+    """A transport failure and the errors behind it, nearest first.
+
+    httpx wraps the error of the layer that failed (the TLS layer's, the resolver's), so the
+    reason is told by what is behind the one it raises, never by any of their texts.
+    """
+    found: list[BaseException] = []
+    seen: BaseException | None = err
+    while seen is not None and len(found) < 6:
+        found.append(seen)
+        seen = seen.__cause__ or seen.__context__
+    return found
 
 
 def _status_message(status: int) -> str:

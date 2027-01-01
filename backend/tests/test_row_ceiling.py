@@ -15,6 +15,7 @@ from probeowl.connectors.sql import SqlLimits
 from probeowl.guards.statement import GuardedQuery
 from probeowl.model.check import LoadedApplication, load_applications
 from probeowl.model.connector import ConnectorGuards, RestConnector, SqlBinding, SqlConnector
+from probeowl.secrets import Secret
 from tests.test_entity_save import Both
 
 EXAMPLES = Path(__file__).parents[2] / "examples"
@@ -131,7 +132,7 @@ def test_a_sql_lookup_below_the_ceiling_keeps_what_it_asked_for() -> None:
 
 
 def _rows_adapter(row_ceiling: int) -> Rows:
-    return Rows(sql_binding(), "pw", SqlLimits(row_ceiling=row_ceiling))
+    return Rows(sql_binding(), Secret("pw"), SqlLimits(row_ceiling=row_ceiling))
 
 
 def test_the_factory_gives_each_adapter_its_connectors_ceiling() -> None:
@@ -149,5 +150,5 @@ def test_the_factory_gives_each_adapter_its_connectors_ceiling() -> None:
             "environments": {"uat": {"base_url": "https://api.example/v1"}},
         }
     )
-    assert open_connector(sql, "uat", lambda r: "pw").guards()[-2] == "row ceiling 7"  # type: ignore[union-attr]
-    assert "row ceiling 8" in open_connector(rest, "uat", lambda r: "pw")._guards()  # type: ignore[union-attr]
+    assert open_connector(sql, "uat", lambda r: Secret("pw")).guards()[-2] == "row ceiling 7"  # type: ignore[union-attr]
+    assert "row ceiling 8" in open_connector(rest, "uat", lambda r: Secret("pw"))._guards()  # type: ignore[union-attr]

@@ -23,6 +23,8 @@ from testcontainers.community.oracle import OracleDbContainer
 from testcontainers.community.postgres import PostgresContainer
 from testcontainers.core.container import DockerContainer
 
+from tests.hidden import hide_url
+
 _CONTAINERS: dict[str, Callable[[], DockerContainer]] = {
     "postgresql": lambda: PostgresContainer("postgres:16", driver="psycopg"),
     # mssql-python is the SQL Server driver ProbeOwl uses (see docs/decisions.md).
@@ -69,6 +71,7 @@ def store_database_url(name: str) -> Iterator[str]:
     url = os.environ.get(variable)
     if url:
         check_test_database(url)
+        hide_url(url)  # its password is a real login's: no report shows it
         yield url
         return
     if os.environ.get("CI") != "true":
@@ -80,6 +83,7 @@ def store_database_url(name: str) -> Iterator[str]:
         if name == "oracle":
             _grant_session_view(container)
         url = container.get_connection_url()  # type: ignore[attr-defined]
+        hide_url(_for_sqlalchemy(url))
         yield _for_sqlalchemy(url)
 
 

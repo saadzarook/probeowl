@@ -14,6 +14,7 @@ from probeowl.connectors.failures import Failure, Unreachable
 from probeowl.connectors.rest import RateBudget, RestAdapter, RestLimits, build_request
 from probeowl.errors import ConnectorError, GuardViolation
 from probeowl.model import RestBinding
+from probeowl.secrets import Secret
 
 PAYMENT = {"id": "pay_7hq2m9", "status": "captured", "amount": "500.00", "currency": "USD"}
 
@@ -39,7 +40,7 @@ def adapter(
     recorded = sleeps if sleeps is not None else []
     return RestAdapter(
         RestBinding(base_url="http://127.0.0.1:8081/v1"),
-        token,
+        None if token is None else Secret(token),
         RestLimits(**limits),
         transport=httpx.MockTransport(api),
         sleep=recorded.append,
@@ -381,7 +382,7 @@ def test_tls_verification_is_always_on(monkeypatch: pytest.MonkeyPatch) -> None:
         return client(**kwargs)
 
     monkeypatch.setattr(httpx, "Client", recording_client)
-    RestAdapter(RestBinding(base_url="https://payments.example"), TOKEN).close()
+    RestAdapter(RestBinding(base_url="https://payments.example"), Secret(TOKEN)).close()
     assert created[0]["verify"] is True
     assert "TLS certificate verified" in adapter(Api(ok(PAYMENT)))._guards()
 

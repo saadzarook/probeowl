@@ -25,6 +25,7 @@ from probeowl.connectors.sql import SqlLimits
 from probeowl.demo import demo_home
 from probeowl.demo.data import ANCHOR, BUNDLED, fresh_copy
 from probeowl.errors import ConnectorError, GuardViolation
+from probeowl.secrets import Secret
 
 ENDLESS = "WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c) SELECT max(n) FROM c"
 WRITE = "INSERT INTO currencies (code, name, minor_units) VALUES ('XXX', 'none', 0)"
@@ -125,7 +126,7 @@ def test_a_binding_cannot_point_it_at_another_file(tmp_path: Path) -> None:
     )
     connector.environments["uat"] = pointed
 
-    def no_secret(reference: str) -> str:
+    def no_secret(reference: str) -> Secret:
         raise AssertionError("the demo's connector has no secret to read")
 
     opened = open_connector(connector, "uat", no_secret)

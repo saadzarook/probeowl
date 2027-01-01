@@ -12,6 +12,7 @@ from typer.testing import CliRunner
 
 from probeowl.cli import main as cli
 from probeowl.connectors.failures import driver_log_text, show_raw_driver_errors
+from probeowl.secrets import Secret
 from probeowl.store.engine import create_store_engine
 from probeowl.store.migrate import check_current
 
@@ -199,11 +200,11 @@ def test_debug_driver_errors_is_off_unless_asked_for_and_warns(
     quiet = owl("serve", "--config", str(EXAMPLES), "--url", url)
     assert quiet.exit_code == 0 and "debug-driver-errors" not in quiet.output
     assert log_in_a_temporary_folder.exists()
-    assert driver_log_text("value 'x'", "value 'x'", "pw") == "value [masked]"
+    assert driver_log_text("value 'x'", "value 'x'", Secret("pw")) == "value [masked]"
     loud = owl("serve", "--config", str(EXAMPLES), "--url", url, "--debug-driver-errors")
     assert loud.exit_code == 0
     assert "warning: --debug-driver-errors is on" in loud.output
-    assert driver_log_text("value 'x'", "value 'x'", "pw") == "value 'x'"
+    assert driver_log_text("value 'x'", "value 'x'", Secret("pw")) == "value 'x'"
 
 
 def test_serve_binds_to_localhost_with_runs(

@@ -14,6 +14,7 @@ from probeowl.guards.dialects import MARIADB, ORACLE, SQLSERVER, DialectRules
 from probeowl.guards.statement import GuardedQuery, count_query, prepare
 from probeowl.model import SqlBinding
 from probeowl.model.schema import TableSchema
+from probeowl.secrets import Secret
 
 LOOKUP = "SELECT card_id FROM cards WHERE visitor_profile_id = :v ORDER BY card_id"
 
@@ -43,7 +44,7 @@ class Fake(SqlAdapter):
 
     def __init__(self, count_fails: bool = False):
         binding = SqlBinding(host="db", database="access", user="ro", secret="env:PW")
-        super().__init__(binding, "pw")
+        super().__init__(binding, Secret("pw"))
         self.count_fails = count_fails
         self.sent: list[str] = []
 
@@ -125,7 +126,7 @@ class Unreachable(Fake):
         self._binding = SqlBinding(
             host="wallet-sql-ro.corp", database="wallet", user="sa", secret="env:PW"
         )
-        self._password = "hunter2"
+        self._password = Secret("hunter2")
         self.error = error
 
     def _connect(self) -> Any:

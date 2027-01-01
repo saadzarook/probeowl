@@ -21,6 +21,7 @@ from probeowl.model.check import load_applications
 from probeowl.model.connector import RestConnector, SqlConnector
 from probeowl.reload import ConfigReloader
 from probeowl.runs import RunService
+from probeowl.secrets import Secret, SecretReader
 from probeowl.setup_writes import SetupWrites
 from probeowl.store.audit import list_events
 from probeowl.store.engine import create_store_engine
@@ -79,11 +80,11 @@ class Setup:
         self.failure = Failure.CONNECTION
 
         def draft_opener(
-            connector: SqlConnector | RestConnector, env: str, secrets: Callable[[str], str]
+            connector: SqlConnector | RestConnector, env: str, secrets: SecretReader
         ) -> Source:
             reference = connector.environments[env].secret
             if reference is not None:
-                self.secrets_seen.append(secrets(reference))
+                self.secrets_seen.append(secrets(reference).reveal())
             return Source(self.reason, self.failure)
 
         statuses = ConnectorStatuses(
@@ -386,7 +387,9 @@ def test_a_draft_that_fails_says_the_fixed_reason(setup: Setup) -> None:
 def test_a_draft_uses_the_saved_password_only_when_asked(
     setup: Setup, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(probeowl.setup_writes, "resolve_secret", lambda ref: f"saved for {ref}")
+    monkeypatch.setattr(
+        probeowl.setup_writes, "resolve_secret", lambda ref: Secret(f"saved for {ref}")
+    )
     url = "/api/applications/card_access/connectors/test-draft"
     response = setup.api.post(url, json=draft(password=None, use_saved_password=True))
     assert response.status_code == 200, response.text
@@ -468,7 +471,9 @@ def test_a_saved_binding_is_tested_as_saved_with_the_new_password(
     setup: Setup, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Never the keychain: the password given is the one tried, and nothing is saved.
-    monkeypatch.setattr(probeowl.setup_writes, "resolve_secret", lambda ref: "the saved one")
+    monkeypatch.setattr(
+        probeowl.setup_writes, "resolve_secret", lambda ref: Secret("the saved one")
+    )
     response = setup.api.post(DRAFT_URL, json=new_password())
     assert response.status_code == 200, response.text
     assert response.json()["reachable"] is True

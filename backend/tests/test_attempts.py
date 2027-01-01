@@ -7,6 +7,7 @@ import pytest
 
 from probeowl.attempts import MAX_ATTEMPTS, AttemptLimit
 from probeowl.errors import TOO_MANY_ATTEMPTS, TooManyAttempts
+from probeowl.secrets import Secret
 from tests.test_setup_writes import DRAFT_URL, Setup, draft, new_password
 from tests.test_setup_writes import setup as setup  # the fixture: the examples behind setup routes
 
@@ -106,7 +107,8 @@ def test_change_passwords_test_is_limited_too(setup: Setup) -> None:
 def test_the_saved_password_is_not_limited(setup: Setup, monkeypatch: pytest.MonkeyPatch) -> None:
     import probeowl.setup_writes
 
-    monkeypatch.setattr(probeowl.setup_writes, "resolve_secret", lambda ref: "the saved one")
+    saved = Secret("the saved one")
+    monkeypatch.setattr(probeowl.setup_writes, "resolve_secret", lambda ref: saved)
     body = draft(password=None, use_saved_password=True)
     assert {r.status_code for r in tried(setup, body, MAX_ATTEMPTS + 3)} == {200}
 

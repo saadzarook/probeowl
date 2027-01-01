@@ -16,6 +16,7 @@ from probeowl.errors import ConfigError
 from probeowl.guide import GUIDE_URL
 from probeowl.model.check import load_applications
 from probeowl.model.connector_status import ConnectionTest
+from probeowl.secrets import Secret
 from probeowl.store.audit import AuditEvent, list_events
 from probeowl.store.engine import create_store_engine
 from probeowl.store.tables import LOCAL_WORKSPACE
@@ -29,8 +30,8 @@ class Keychain:
     def __init__(self) -> None:
         self.saved: dict[tuple[str, str], str] = {}
 
-    def save(self, service: str, username: str, value: str) -> None:
-        self.saved[(service, username)] = value
+    def save(self, service: str, username: str, value: Secret) -> None:
+        self.saved[(service, username)] = value.reveal()
 
 
 @pytest.fixture

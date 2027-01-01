@@ -106,17 +106,20 @@ class SqlServerAdapter(SqlAdapter):
             # connect(timeout=) is the login timeout, as in pyodbc; the statement timeout is
             # the connection's `timeout` property, which defaults to none at all.
             connection = mssql_python.connect(
-                connection_string(self._binding, self._password),
+                connection_string(self._binding),
                 autocommit=True,
                 timeout=LOGIN_TIMEOUT_S,
+                # Handed over here and nowhere else: as its own argument, which the driver
+                # quotes itself, so no string ProbeOwl builds ever holds the password (#327).
+                PWD=self._password.reveal(),
             )
-        except ConnectionStringParseError as err:
+        except ConnectionStringParseError:
             # Not a driver Error: the binding's values do not form a connection string. The
-            # parser's text may echo values, the password among them, so it is not repeated.
+            # parser's text echoes values, so it is not repeated, nor kept as this one's cause.
             raise ConfigError(
                 "the binding does not form a valid SQL Server connection string; "
                 "check its host, port, database and user"
-            ) from err
+            ) from None
         connection.timeout = self._limits.statement_timeout_s
         cursor = connection.cursor()
         cursor.execute(_SESSION)
@@ -311,13 +314,16 @@ def _type(name: str, length: int | None, precision: int | None, scale: int | Non
     return name
 
 
-def connection_string(binding: SqlBinding, password: str) -> str:
-    """Build an mssql-python connection string for a binding."""
+def connection_string(binding: SqlBinding) -> str:
+    """An mssql-python connection string for a binding: everything but the password.
+
+    The password is never part of a string built here: the adapter hands it to the driver as
+    an argument of its own.
+    """
     parts = {
         "Server": f"{binding.host},{binding.port or DEFAULT_PORT}",
         "Database": binding.database,
         "UID": binding.user,
-        "PWD": password,
         # Always encrypted: the model refuses encrypt: false for SQL Server.
         "Encrypt": "yes",
         "TrustServerCertificate": "yes" if binding.trust_server_certificate else "no",

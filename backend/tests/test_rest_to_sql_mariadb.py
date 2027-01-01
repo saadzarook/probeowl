@@ -17,6 +17,7 @@ from probeowl.connectors.factory import open_connector
 from probeowl.engine.runner import run_probe
 from probeowl.model import Entity, Outcome, Probe, RunStatus
 from probeowl.model.connector import RestConnector, SqlConnector
+from probeowl.secrets import Secret
 from tests.store_databases import store_database_url
 
 pytestmark = pytest.mark.database
@@ -50,12 +51,16 @@ def api() -> Iterator[str]:
 
 
 @pytest.fixture
-def ledger() -> Iterator[tuple[dict[str, Any], str, str]]:
+def ledger() -> Iterator[tuple[dict[str, Any], Secret, str]]:
     """A ledger table of the test's own: the binding, its password and the table's name."""
     with store_database_url("mariadb") as url:
         parsed = make_url(url)
         host, port = parsed.host or "127.0.0.1", parsed.port or 3306
-        user, password, database = parsed.username or "", parsed.password or "", parsed.database
+        user, password, database = (
+            parsed.username or "",
+            Secret(parsed.password or ""),
+            parsed.database,
+        )
         assert database is not None
         table = f"ledger_{uuid.uuid4().hex[:8]}"
         binding = {
@@ -67,7 +72,7 @@ def ledger() -> Iterator[tuple[dict[str, Any], str, str]]:
             "trust_server_certificate": True,
         }
         conn = pymysql.connect(
-            host=host, port=port, user=user, password=password, database=database
+            host=host, port=port, user=user, password=password.reveal(), database=database
         )
         try:
             with conn.cursor() as cursor:
@@ -87,7 +92,7 @@ def ledger() -> Iterator[tuple[dict[str, Any], str, str]]:
 
 
 def test_mariadb_a_ledger_is_looked_up_by_the_id_a_rest_api_returned(
-    api: str, ledger: tuple[dict[str, Any], str, str]
+    api: str, ledger: tuple[dict[str, Any], Secret, str]
 ) -> None:
     binding, password, table = ledger
     entity = Entity.model_validate(

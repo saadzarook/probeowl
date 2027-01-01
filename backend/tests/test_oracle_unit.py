@@ -12,6 +12,7 @@ from probeowl.connectors.oracle import OracleAdapter
 from probeowl.connectors.sql import SqlLimits
 from probeowl.errors import ConfigError, GuardViolation, MissingGrant
 from probeowl.model import SqlBinding
+from probeowl.secrets import Secret
 
 
 def binding(**changes: Any) -> SqlBinding:
@@ -64,7 +65,7 @@ def connect_with(
 
 
 def test_connects_in_thin_mode_to_the_service(monkeypatch: pytest.MonkeyPatch) -> None:
-    _, kwargs = connect_with(monkeypatch, OracleAdapter(binding(), "pw"))
+    _, kwargs = connect_with(monkeypatch, OracleAdapter(binding(), Secret("pw")))
     assert kwargs == {
         "user": "probeowl_ro",
         "password": "pw",
@@ -79,15 +80,15 @@ def test_connects_in_thin_mode_to_the_service(monkeypatch: pytest.MonkeyPatch) -
 
 
 def test_the_call_timeout_is_set_in_milliseconds(monkeypatch: pytest.MonkeyPatch) -> None:
-    adapter = OracleAdapter(binding(), "pw", SqlLimits(statement_timeout_s=3))
+    adapter = OracleAdapter(binding(), Secret("pw"), SqlLimits(statement_timeout_s=3))
     connection, _ = connect_with(monkeypatch, adapter)
     assert connection.call_timeout == 3000
 
 
 def test_the_binding_schema_becomes_current_schema(monkeypatch: pytest.MonkeyPatch) -> None:
-    connection, _ = connect_with(monkeypatch, OracleAdapter(binding(), "pw"))
+    connection, _ = connect_with(monkeypatch, OracleAdapter(binding(), Secret("pw")))
     assert connection.current_schema == "LEDGER"
-    connection, _ = connect_with(monkeypatch, OracleAdapter(binding(schema=None), "pw"))
+    connection, _ = connect_with(monkeypatch, OracleAdapter(binding(schema=None), Secret("pw")))
     assert connection.current_schema is None
 
 
@@ -96,11 +97,11 @@ def test_a_schema_that_is_not_a_plain_name_is_a_config_error(
     monkeypatch: pytest.MonkeyPatch, schema: str
 ) -> None:
     with pytest.raises(ConfigError, match="not a plain Oracle name"):
-        connect_with(monkeypatch, OracleAdapter(binding(schema=schema), "pw"))
+        connect_with(monkeypatch, OracleAdapter(binding(schema=schema), Secret("pw")))
 
 
 def test_session_guards_name_the_schema_and_the_timeout() -> None:
-    assert OracleAdapter(binding(), "pw")._session_guards() == [
+    assert OracleAdapter(binding(), Secret("pw"))._session_guards() == [
         "readers never wait for writers (multi-version reads)",
         "call timeout 2 s",
         "ALTER SESSION DISABLE PARALLEL QUERY",
@@ -110,7 +111,7 @@ def test_session_guards_name_the_schema_and_the_timeout() -> None:
 
 
 def test_the_guard_runs_before_any_connection() -> None:
-    adapter = OracleAdapter(binding(host="no-such-host.invalid"), "pw")
+    adapter = OracleAdapter(binding(host="no-such-host.invalid"), Secret("pw"))
     with pytest.raises(GuardViolation, match="locking clause"):
         adapter.lookup("SELECT * FROM ledger_entries WHERE txn_id = :id FOR UPDATE", {"id": "x"}, 1)
     with pytest.raises(GuardViolation, match="database links"):
@@ -128,18 +129,18 @@ def test_the_guard_runs_before_any_connection() -> None:
     ],
 )
 def test_driver_errors_have_a_category(message: str, expected: Failure) -> None:
-    assert OracleAdapter(binding(), "pw")._classify(oracledb.Error(message)) is expected
+    assert OracleAdapter(binding(), Secret("pw"))._classify(oracledb.Error(message)) is expected
 
 
 def test_every_connection_disables_parallel_query(monkeypatch: pytest.MonkeyPatch) -> None:
-    connection, _ = connect_with(monkeypatch, OracleAdapter(binding(), "pw"))
+    connection, _ = connect_with(monkeypatch, OracleAdapter(binding(), Secret("pw")))
     assert connection.executed[0] == "ALTER SESSION DISABLE PARALLEL QUERY"
 
 
 def test_every_connection_sets_the_time_zone_never_this_machines(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    adapter = OracleAdapter(binding(), "pw")
+    adapter = OracleAdapter(binding(), Secret("pw"))
     connection, _ = connect_with(monkeypatch, adapter)
     assert connection.executed[1:] == [
         "ALTER SESSION SET TIME_ZONE = DBTIMEZONE",
@@ -147,14 +148,16 @@ def test_every_connection_sets_the_time_zone_never_this_machines(
     ]
     # Once connected, evidence says the zone the session got.
     assert "TIME_ZONE +00:00 (the database's own)" in adapter._session_guards()
-    connection, _ = connect_with(monkeypatch, OracleAdapter(binding(time_zone="+04:00"), "pw"))
+    connection, _ = connect_with(
+        monkeypatch, OracleAdapter(binding(time_zone="+04:00"), Secret("pw"))
+    )
     assert "ALTER SESSION SET TIME_ZONE = '+04:00'" in connection.executed
 
 
 def test_trust_server_certificate_still_connects_over_tcps(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    adapter = OracleAdapter(binding(trust_server_certificate=True), "pw")
+    adapter = OracleAdapter(binding(trust_server_certificate=True), Secret("pw"))
     _, kwargs = connect_with(monkeypatch, adapter)
     assert kwargs["protocol"] == "tcps"
     assert kwargs["ssl_server_dn_match"] is False
@@ -162,7 +165,7 @@ def test_trust_server_certificate_still_connects_over_tcps(
 
 
 def test_encrypt_false_connects_over_plain_tcp(monkeypatch: pytest.MonkeyPatch) -> None:
-    adapter = OracleAdapter(binding(encrypt=False, encrypt_reason="local container"), "pw")
+    adapter = OracleAdapter(binding(encrypt=False, encrypt_reason="local container"), Secret("pw"))
     _, kwargs = connect_with(monkeypatch, adapter)
     assert kwargs["protocol"] == "tcp"
     assert "ssl_context" not in kwargs
@@ -179,11 +182,11 @@ def test_encrypt_false_connects_over_plain_tcp(monkeypatch: pytest.MonkeyPatch) 
     ],
 )
 def test_tls_failures_have_their_own_category(message: str, expected: Failure) -> None:
-    assert OracleAdapter(binding(), "pw")._classify(oracledb.Error(message)) is expected
+    assert OracleAdapter(binding(), Secret("pw"))._classify(oracledb.Error(message)) is expected
 
 
 def test_a_connection_failure_without_tls_is_not_about_tls() -> None:
-    adapter = OracleAdapter(binding(encrypt=False), "pw")
+    adapter = OracleAdapter(binding(encrypt=False), Secret("pw"))
     failure = adapter._classify(oracledb.Error("DPY-6005: cannot connect to database."))
     assert failure is Failure.CONNECTION
 
@@ -199,7 +202,7 @@ def test_a_connection_failure_without_tls_is_not_about_tls() -> None:
     ],
 )
 def test_a_refused_sys_view_names_the_grant_it_needs(refusal: str, grant: str | None) -> None:
-    adapter = OracleAdapter(binding(), "pw")
+    adapter = OracleAdapter(binding(), Secret("pw"))
     assert adapter._missing_grant(Exception(refusal)) == grant
     error = adapter._error(Exception(refusal))
     if grant is None:

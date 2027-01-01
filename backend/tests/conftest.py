@@ -16,9 +16,11 @@ from probeowl.guards.breaker import CircuitBreaker
 from probeowl.model.check import LoadedApplication, load_applications
 from probeowl.model.connector import RestConnector, SqlConnector
 from probeowl.runs import RunLimits, RunService
+from probeowl.secrets import Secret
 from probeowl.store.engine import create_store_engine
 from probeowl.store.migrate import upgrade
 from tests.card_fakes import card_connectors
+from tests.hidden import hidden, hide_the_environments, shows_one
 from tests.local_client import local_client
 from tests.plan_fakes import Plans
 from tests.wallet_fakes import Fake, ledger, payment, record, webhook
@@ -26,16 +28,49 @@ from tests.wallet_fakes import Fake, ledger, payment, record, webhook
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 
 
+hide_the_environments()
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) -> Iterator[None]:
+    """Take the test logins' passwords out of a report before it is printed (#327).
+
+    A failing assertion prints its values, and a traceback its fixtures: a database test's are
+    real logins. The Secret type keeps ProbeOwl's own from being printed; this is the net for a
+    value a test still holds as text.
+    """
+    outcome = yield
+    redact_report(outcome.get_result())  # type: ignore[attr-defined]
+
+
+def redact_report(report: pytest.TestReport) -> None:
+    """Replace any registered password in a report's failure text and captured output."""
+    if isinstance(report.longrepr, tuple):
+        # A skipped test's: its file, line and reason, which pytest needs kept as three.
+        report.longrepr = tuple(  # type: ignore[assignment]
+            hidden(part) if isinstance(part, str) else part for part in report.longrepr
+        )
+    elif report.longrepr is not None and shows_one(str(report.longrepr)):
+        # As text: the structured form keeps the value in places this cannot reach.
+        report.longrepr = hidden(str(report.longrepr))
+    report.sections = [(name, hidden(content)) for name, content in report.sections]
+
+
 class MemoryKeychain:
-    """Stands in for this machine's keychain: an entry exists until a test says otherwise."""
+    """Stands in for this machine's keychain: an entry exists until a test says otherwise.
+
+    It holds the values as text, as a keychain does, so a test can say what was saved; what it
+    hands back is a Secret, as the real functions' is.
+    """
 
     def __init__(self) -> None:
         self.entries: dict[tuple[str, str], str] = {}
         self.absent: set[tuple[str, str]] = set()  # entries a test removed or never had
         self.every_entry_saved = True  # unless a test sets up the keychain it wants
 
-    def read(self, service: str, username: str) -> str | None:
-        return self.entries.get((service, username))
+    def read(self, service: str, username: str) -> Secret | None:
+        value = self.entries.get((service, username))
+        return None if value is None else Secret(value)
 
     def saved(self, ref: str) -> bool:
         entry = secrets.keychain_entry(ref)
@@ -43,8 +78,8 @@ class MemoryKeychain:
             return True
         return self.every_entry_saved and entry not in self.absent
 
-    def save(self, service: str, username: str, value: str) -> None:
-        self.entries[(service, username)] = value
+    def save(self, service: str, username: str, value: Secret) -> None:
+        self.entries[(service, username)] = value.reveal()
         self.absent.discard((service, username))
 
     def delete(self, service: str, username: str) -> None:

@@ -13,7 +13,7 @@ from sqlalchemy.exc import ArgumentError
 
 from probeowl.errors import ConfigError
 from probeowl.store import migrate
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import create_store_engine, store_url
 
 STORE_URL_VARIABLE = "PROBEOWL_STORE_URL"
 CONFIG_VARIABLE = "PROBEOWL_CONFIG"
@@ -41,7 +41,7 @@ def has_password(url: str) -> bool:
     """Whether a store URL carries a password, as user:password@ or as a query parameter."""
     try:
         parsed = make_url(url)
-    except ArgumentError:
+    except (ArgumentError, ValueError):  # ValueError: a port that is not a number
         return "@" in url  # unreadable, with credentials of some kind: treated as holding one
     if parsed.password:
         return True
@@ -264,7 +264,7 @@ def ensure_default_store(url: str | None) -> bool:
 
 def create_store(url: str) -> None:
     """Create ProbeOwl's tables in the store, or upgrade them to this release."""
-    parsed = make_url(url)
+    parsed = store_url(url)
     if parsed.get_backend_name() == "sqlite" and parsed.database:
         _prepare_sqlite_file(Path(parsed.database))
     engine = create_store_engine(url)

@@ -31,6 +31,7 @@ from probeowl.model.check import load_applications
 from probeowl.model.connector_status import PlanAccess
 from probeowl.model.run import Outcome
 from probeowl.model.save_check import CheckStatus
+from probeowl.secrets import Secret
 from tests import native_safety as safety
 from tests.listing_checks import CAP, list_newest, listing_sql, plan_verdict
 from tests.store_databases import check_test_database, store_database_url
@@ -51,10 +52,10 @@ ADMIN_URL = "PROBEOWL_TEST_MARIADB_ADMIN_URL"
 @dataclass(frozen=True)
 class Database:
     binding: SqlBinding
-    password: str
+    password: Secret
     table: str
     admin_user: str
-    admin_password: str
+    admin_password: Secret
 
     def writer(self) -> Any:
         """The tests' own session, for setup, cleanup and holding locks."""
@@ -62,7 +63,7 @@ class Database:
             host=self.binding.host,
             port=self.binding.port or 3306,
             user=self.admin_user,
-            password=self.admin_password,
+            password=self.admin_password.reveal(),
             database=self.binding.database,
         )
 
@@ -84,12 +85,12 @@ def database() -> Iterator[Database]:
             # The container's certificate is self-signed.
             trust_server_certificate=True,
         )
-        password = parsed.password or ""
+        password = Secret(parsed.password or "")
         admin_user, admin_password = binding.user, password
         if os.environ.get(ADMIN_URL):
             check_test_database(os.environ[ADMIN_URL])
             admin_url = make_url(os.environ[ADMIN_URL])
-            admin_user, admin_password = admin_url.username or "", admin_url.password or ""
+            admin_user, admin_password = admin_url.username or "", Secret(admin_url.password or "")
         db = Database(
             binding, password, f"cards_{uuid.uuid4().hex[:8]}", admin_user, admin_password
         )
@@ -331,7 +332,7 @@ def test_mariadb_probeowl_connects_with_no_global_privilege(database: Database) 
 def test_mariadb_a_wrong_password_is_a_connector_error_without_the_password(
     database: Database,
 ) -> None:
-    adapter = MariaDbAdapter(database.binding, "Wrong-s3cret-pw")
+    adapter = MariaDbAdapter(database.binding, Secret("Wrong-s3cret-pw"))
     with pytest.raises(ConnectorError) as failure:
         adapter.lookup("SELECT 1 AS one", {}, 1)
     assert "Wrong-s3cret-pw" not in str(failure.value)
@@ -525,7 +526,9 @@ def test_mariadb_the_drift_flag_reads_a_real_import(database: Database) -> None:
 def test_mariadb_test_connection_says_a_refused_login_and_never_where(database: Database) -> None:
     app = safety.application("mariadb", database.binding, [])
     reached = safety.connection_test(app, database.adapter())
-    refused = safety.connection_test(app, MariaDbAdapter(database.binding, "Wrong-s3cret-pw"))
+    refused = safety.connection_test(
+        app, MariaDbAdapter(database.binding, Secret("Wrong-s3cret-pw"))
+    )
     assert (reached.reachable, reached.reason) == (True, None)
     assert not refused.reachable
     assert refused.reason == "authentication failed; check the login and password"

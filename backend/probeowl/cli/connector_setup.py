@@ -17,7 +17,7 @@ from probeowl.connector_status import ConnectorStatuses
 from probeowl.errors import ConfigError, ProbeOwlError
 from probeowl.guards.breaker import CircuitBreaker
 from probeowl.model.check import LoadedApplication
-from probeowl.secrets import save_secret, without_line_break
+from probeowl.secrets import Secret, save_secret
 from probeowl.store.engine import create_store_engine
 
 TYPES = ("sqlserver", "oracle", "mariadb", "rest")
@@ -68,7 +68,7 @@ def ask_type() -> str:
 
 def ask_binding(
     connector: dict[str, Any],
-    passwords: dict[str, str],
+    passwords: dict[str, Secret],
     env: str,
     production: bool,
     previous: dict[str, Any],
@@ -85,11 +85,11 @@ def ask_binding(
 
 def _ask_sql(
     connector: dict[str, Any],
-    passwords: dict[str, str],
+    passwords: dict[str, Secret],
     env: str,
     production: bool,
     previous: dict[str, Any],
-) -> tuple[dict[str, Any], str | None]:
+) -> tuple[dict[str, Any], Secret | None]:
     kind = connector["type"]
     name = connector["connector"]
     binding: dict[str, Any] = {
@@ -133,8 +133,8 @@ def _ask_sql(
 
 
 def _ask_rest(
-    connector: dict[str, Any], passwords: dict[str, str], env: str, previous: dict[str, Any]
-) -> tuple[dict[str, Any], str | None]:
+    connector: dict[str, Any], passwords: dict[str, Secret], env: str, previous: dict[str, Any]
+) -> tuple[dict[str, Any], Secret | None]:
     while True:
         url = ask_text("    Base URL", previous.get("base_url"))
         if url.startswith(("http://", "https://")):
@@ -149,8 +149,8 @@ def _ask_rest(
 
 
 def _ask_password(
-    name: str, passwords: dict[str, str], env: str, what: str = "Password"
-) -> str | None:
+    name: str, passwords: dict[str, Secret], env: str, what: str = "Password"
+) -> Secret | None:
     """The password to save for this binding; None to keep the one saved under its name."""
     where = f"{KEYCHAIN_SERVICE}/{name}.{env}"
     # Another application's connector of the same id shares this name: never overwrite unasked.
@@ -165,12 +165,14 @@ def _ask_password(
     earlier = next(iter(passwords.values()), None)
     hint = "; Enter for the same as before" if earlier is not None else ""
     while True:
-        value = str(
-            typer.prompt(
-                f"    {what} (hidden; saved to the keychain as {where}{hint})",
-                default="",
-                hide_input=True,
-                show_default=False,
+        value = Secret(
+            str(
+                typer.prompt(
+                    f"    {what} (hidden; saved to the keychain as {where}{hint})",
+                    default="",
+                    hide_input=True,
+                    show_default=False,
+                )
             )
         )
         if value:
@@ -179,12 +181,12 @@ def _ask_password(
             return earlier
 
 
-def save_passwords(connector: str, passwords: dict[str, str]) -> list[str]:
+def save_passwords(connector: str, passwords: dict[str, Secret]) -> list[str]:
     """Save each environment's password in the keychain; the entries' names."""
     saved = []
     for env, password in passwords.items():
         username = f"{connector}.{env}"
-        save_secret(KEYCHAIN_SERVICE, username, without_line_break(password))
+        save_secret(KEYCHAIN_SERVICE, username, password.without_line_break())
         saved.append(f"{KEYCHAIN_SERVICE}/{username}")
     return saved
 

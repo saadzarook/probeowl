@@ -26,6 +26,7 @@ from probeowl.guards.dialects import ORACLE
 from probeowl.guards.statement import GuardedQuery, ParameterValue
 from probeowl.model.connector import SqlBinding
 from probeowl.model.schema import TableSchema
+from probeowl.secrets import Secret
 
 log = logging.getLogger(__name__)
 
@@ -103,7 +104,7 @@ class OracleAdapter(SqlAdapter):
     plan_denied = ("ORA-00942", "ORA-01031", "ORA-16000")
     plan_trial = "SELECT 1 AS one FROM dual"
 
-    def __init__(self, binding: SqlBinding, password: str, limits: SqlLimits | None = None):
+    def __init__(self, binding: SqlBinding, password: Secret, limits: SqlLimits | None = None):
         super().__init__(binding, password, limits)
         self._time_zone: str | None = None  # the session's, once connected
 
@@ -112,7 +113,7 @@ class OracleAdapter(SqlAdapter):
         try:
             connection = oracledb.connect(
                 user=self._binding.user,
-                password=self._password,
+                password=self._password.reveal(),
                 host=self._binding.host,
                 port=self._binding.port or DEFAULT_PORT,
                 service_name=self._binding.database,

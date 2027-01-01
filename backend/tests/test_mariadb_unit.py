@@ -12,6 +12,7 @@ from probeowl.connectors.mariadb import MariaDbAdapter
 from probeowl.connectors.sql import SqlLimits
 from probeowl.errors import GuardViolation
 from probeowl.model import SqlBinding
+from probeowl.secrets import Secret
 
 
 def binding(**changes: Any) -> SqlBinding:
@@ -58,7 +59,7 @@ def test_connects_with_timeouts_and_never_with_several_statements_at_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _, kwargs = connect_with(
-        monkeypatch, MariaDbAdapter(binding(), "pw", SqlLimits(statement_timeout_s=3))
+        monkeypatch, MariaDbAdapter(binding(), Secret("pw"), SqlLimits(statement_timeout_s=3))
     )
     assert kwargs["host"] == "access-ro"
     assert kwargs["port"] == 3306
@@ -72,7 +73,7 @@ def test_connects_with_timeouts_and_never_with_several_statements_at_once(
 
 
 def test_each_session_setting_runs_on_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
-    connection, _ = connect_with(monkeypatch, MariaDbAdapter(binding(), "pw"))
+    connection, _ = connect_with(monkeypatch, MariaDbAdapter(binding(), Secret("pw")))
     assert connection.executed == [
         "SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED, READ ONLY",
         "SET SESSION max_statement_time = 2",
@@ -82,7 +83,7 @@ def test_each_session_setting_runs_on_its_own(monkeypatch: pytest.MonkeyPatch) -
 
 
 def test_session_guards_for_evidence() -> None:
-    assert MariaDbAdapter(binding(), "pw")._session_guards() == [
+    assert MariaDbAdapter(binding(), Secret("pw"))._session_guards() == [
         "READ COMMITTED, READ ONLY",
         "max_statement_time 2 s",
         "lock_wait_timeout 1 s",
@@ -101,7 +102,7 @@ def test_session_guards_for_evidence() -> None:
     ],
 )
 def test_the_guard_runs_before_any_connection(sql: str, match: str) -> None:
-    adapter = MariaDbAdapter(binding(host="no-such-host.invalid"), "pw")
+    adapter = MariaDbAdapter(binding(host="no-such-host.invalid"), Secret("pw"))
     with pytest.raises(GuardViolation, match=match):
         adapter.lookup(sql, {"id": "C204518"}, 1)
 
@@ -118,13 +119,13 @@ def test_the_guard_runs_before_any_connection(sql: str, match: str) -> None:
 )
 def test_driver_errors_have_a_category(code: int, expected: Failure) -> None:
     error = pymysql.err.OperationalError(code, "server message")
-    assert MariaDbAdapter(binding(), "pw")._classify(error) is expected
+    assert MariaDbAdapter(binding(), Secret("pw"))._classify(error) is expected
 
 
 def test_tls_is_required_and_the_certificate_verified_by_default(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _, kwargs = connect_with(monkeypatch, MariaDbAdapter(binding(), "pw"))
+    _, kwargs = connect_with(monkeypatch, MariaDbAdapter(binding(), Secret("pw")))
     # Any of these makes PyMySQL require TLS; without them it only prefers it.
     assert kwargs["ssl_verify_cert"] is True
     assert kwargs["ssl_verify_identity"] is True
@@ -132,7 +133,7 @@ def test_tls_is_required_and_the_certificate_verified_by_default(
 
 
 def test_trust_server_certificate_still_requires_tls(monkeypatch: pytest.MonkeyPatch) -> None:
-    adapter = MariaDbAdapter(binding(trust_server_certificate=True), "pw")
+    adapter = MariaDbAdapter(binding(trust_server_certificate=True), Secret("pw"))
     _, kwargs = connect_with(monkeypatch, adapter)
     context = kwargs["ssl"]
     assert isinstance(context, ssl.SSLContext)
@@ -141,7 +142,7 @@ def test_trust_server_certificate_still_requires_tls(monkeypatch: pytest.MonkeyP
 
 
 def test_encrypt_false_turns_tls_off(monkeypatch: pytest.MonkeyPatch) -> None:
-    adapter = MariaDbAdapter(binding(encrypt=False, encrypt_reason="local container"), "pw")
+    adapter = MariaDbAdapter(binding(encrypt=False, encrypt_reason="local container"), Secret("pw"))
     _, kwargs = connect_with(monkeypatch, adapter)
     assert kwargs["ssl_disabled"] is True
     assert not any(key.startswith("ssl_verify") or key == "ssl" for key in kwargs)
@@ -161,4 +162,4 @@ def test_encrypt_false_turns_tls_off(monkeypatch: pytest.MonkeyPatch) -> None:
     ],
 )
 def test_tls_failures_have_their_own_category(error: Exception, expected: Failure) -> None:
-    assert MariaDbAdapter(binding(), "pw")._classify(error) is expected
+    assert MariaDbAdapter(binding(), Secret("pw"))._classify(error) is expected

@@ -26,6 +26,7 @@ from probeowl.cli import main as cli
 from probeowl.config_folder import ConfigFolder
 from probeowl.model.check import check_folder, load_applications
 from probeowl.runs import RunService
+from probeowl.secrets import Secret
 from probeowl.store.engine import create_store_engine
 from tests.local_client import local_client
 from tests.store_databases import store_database_url
@@ -34,7 +35,7 @@ pytestmark = pytest.mark.database
 
 
 @pytest.fixture
-def mariadb() -> Iterator[tuple[str, int, str, str, str, str]]:
+def mariadb() -> Iterator[tuple[str, int, str, str, Secret, str]]:
     """The test database with its own visitor and cards tables.
 
     Yields host, port, database, user, password and the tables' suffix.
@@ -42,11 +43,20 @@ def mariadb() -> Iterator[tuple[str, int, str, str, str, str]]:
     with store_database_url("mariadb") as url:
         parsed = make_url(url)
         host, port = parsed.host or "127.0.0.1", parsed.port or 3306
-        user, password, database = parsed.username or "", parsed.password or "", parsed.database
+        user, password, database = (
+            parsed.username or "",
+            Secret(parsed.password or ""),
+            parsed.database,
+        )
         assert database is not None
         suffix = uuid.uuid4().hex[:8]
         conn = pymysql.connect(
-            host=host, port=port, user=user, password=password, database=database, autocommit=True
+            host=host,
+            port=port,
+            user=user,
+            password=password.reveal(),
+            database=database,
+            autocommit=True,
         )
         try:
             with conn.cursor() as cursor:
@@ -134,12 +144,12 @@ def finished(api: Any, run_id: str) -> dict[str, Any]:
 
 
 def test_a_wizard_entity_is_checked_on_real_plans_saved_and_inspected(
-    mariadb: tuple[str, int, str, str, str, str],
+    mariadb: tuple[str, int, str, str, Secret, str],
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     host, port, database, user, password, suffix = mariadb
-    keychain: dict[str, str] = {}
+    keychain: dict[str, Secret] = {}
     monkeypatch.setattr(init_wizard, "check_keychain", lambda: None)
     monkeypatch.setattr(
         connector_setup, "save_secret", lambda s, u, v: keychain.__setitem__(f"{s}/{u}", v)
@@ -150,7 +160,7 @@ def test_a_wizard_entity_is_checked_on_real_plans_saved_and_inspected(
     folder = tmp_path / "probeowl"
     answers = [
         str(folder), "access", "", "access-team", "uat", "none", "",
-        "mariadb", "access_db", host, str(port), database, user, password,
+        "mariadb", "access_db", host, str(port), database, user, password.reveal(),
         "n", "y", "y", "self-signed test certificate",
         "y", "n", "n",  # create the store; no connection test; no import
     ]  # fmt: skip

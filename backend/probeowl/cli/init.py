@@ -16,7 +16,6 @@ from typing import Any
 
 import typer
 import yaml
-from sqlalchemy.engine import make_url
 
 from probeowl.cli import connector_setup as setup
 from probeowl.errors import ConfigError
@@ -25,9 +24,9 @@ from probeowl.model.application import Application
 from probeowl.model.check import LoadedApplication, load_applications
 from probeowl.model.connector import RestConnector, SqlConnector
 from probeowl.model.run import Actor, ActorKind
-from probeowl.secrets import check_keychain
+from probeowl.secrets import Secret, check_keychain
 from probeowl.store.audit import AuditEvent, append_event
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import create_store_engine, store_url
 from probeowl.store.tables import LOCAL_WORKSPACE
 
 HEADER = "# Written by owl init. Edit freely; `owl check <folder>` checks it.\n"
@@ -41,7 +40,7 @@ class Answers:
     application: dict[str, Any]
     connector: dict[str, Any]
     # By environment; never written to a file.
-    passwords: dict[str, str] = field(default_factory=dict)
+    passwords: dict[str, Secret] = field(default_factory=dict)
 
     @property
     def name(self) -> str:
@@ -243,4 +242,4 @@ def _next_steps(answers: Answers, saved: list[str], import_in: str | None) -> No
 
 
 def _shown(url: str) -> str:
-    return make_url(url).render_as_string(hide_password=True)
+    return store_url(url).render_as_string(hide_password=True)

@@ -34,6 +34,7 @@ from probeowl.guards.dialects import SQLITE
 from probeowl.guards.statement import GuardedQuery
 from probeowl.model.connector import ConnectorGuards, SqlBinding, SqlConnector
 from probeowl.model.schema import TableSchema
+from probeowl.secrets import Secret
 
 
 def demo_data_file() -> Path:
@@ -86,12 +87,12 @@ class DemoAdapter(SqlAdapter):
     needs_secret = False
 
     @classmethod
-    def for_binding(cls, binding: SqlBinding, password: str, limits: SqlLimits) -> "DemoAdapter":
+    def for_binding(cls, binding: SqlBinding, password: Secret, limits: SqlLimits) -> "DemoAdapter":
         """The demo's copy, whatever the binding says: a binding cannot point this elsewhere."""
         return cls(limits)
 
     def __init__(self, limits: SqlLimits | None = None):
-        super().__init__(_NO_BINDING, "", limits)
+        super().__init__(_NO_BINDING, Secret(""), limits)
         self._deadline = math.inf
 
     def _connect(self) -> Any:

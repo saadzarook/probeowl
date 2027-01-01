@@ -149,6 +149,16 @@ terminal, and you shouldn't either: pipe what a keychain read returns to `Set-Cl
 uv run python ../dev/native/passwords.py copy ro            # the read-only seed login's password
 ```
 
+To rotate a test login's password, as after one was shown somewhere it shouldn't be: put a new
+one in the keychain, then run the script that makes that login, which sets the keychain's
+password on a login that exists. Neither prints it.
+
+```sh
+uv run python ../dev/native/passwords.py rotate test_mssql_admin   # or another test_ login
+eval "$(uv run python ../dev/native/passwords.py env)"
+bash ../dev/native/create_test_users.sh mssql                      # the server it named
+```
+
 `verify.sh --first-run` saves passwords to the real keychain through the page, under test-only
 names (`probeowl/probeowl_test_*`). It removes exactly those after the run, and at its start it
 removes any that a run killed hard left behind, logging each name it removes, never a value

@@ -13,8 +13,7 @@ from typing import Annotated
 import typer
 import uvicorn
 from sqlalchemy import Connection, Engine
-from sqlalchemy.engine import make_url
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import ArgumentError, DBAPIError
 
 from probeowl import demo as demo_data
 from probeowl.api.app import DEFAULT_PORT, create_app
@@ -76,7 +75,12 @@ from probeowl.server_log import configure_server_log, default_log_file
 from probeowl.setup_writes import SetupWrites
 from probeowl.store import migrate
 from probeowl.store.audit import AuditEvent, append_event
-from probeowl.store.engine import create_store_engine, store_failure
+from probeowl.store.engine import (
+    UNREADABLE_STORE_URL,
+    create_store_engine,
+    store_failure,
+    store_url,
+)
 from probeowl.store.tables import LOCAL_WORKSPACE
 from probeowl.stored_masking import (
     mask_stored_runs,
@@ -88,6 +92,9 @@ HOST = "127.0.0.1"  # never anything else by default; see AGENTS.md
 WEB_ORIGINS_VARIABLE = "PROBEOWL_WEB_ORIGINS"
 
 app = typer.Typer(
+    # A fault's traceback never lists local variables: one of them can be the store URL, with
+    # its password (#327). Typer's default, said here so that it cannot change unnoticed.
+    pretty_exceptions_show_locals=False,
     help=(
         "ProbeOwl: validate production data across databases and APIs, safely.\n\n"
         "New here? Run owl demo: invented data bundled with ProbeOwl, so it needs no database, "
@@ -98,7 +105,7 @@ app = typer.Typer(
         "owl serve --config <folder> first. "
         "They reach it at $PROBEOWL_SERVER, else http://127.0.0.1:7878 (--server to change). "
         "check, store and connector add read the folder and the store themselves."
-    )
+    ),
 )
 store_app = typer.Typer(help="Create and inspect ProbeOwl's own store.")
 app.add_typer(store_app, name="store")
@@ -346,7 +353,7 @@ def _serve(
 
 def _plans_may_be_read() -> bool:
     # No store yet means no switch can be on, but asking would create an empty file here.
-    url = make_url(default_store_url())
+    url = store_url(default_store_url())
     if url.get_backend_name() == "sqlite" and url.database and not Path(url.database).exists():
         typer.echo("Plan access not checked: no store yet; run: owl store init", err=True)
         return False
@@ -546,6 +553,12 @@ def main() -> None:
     except ProbeOwlError as err:
         typer.echo(f"error: {err}", err=True)
         raise SystemExit(1) from err
+    except ArgumentError:
+        # SQLAlchemy is only the store's, and this is its word for a store URL it cannot read:
+        # not a URL, a port that is no number, a database or a driver it does not know. One
+        # fixed line: its own text can quote the URL, and the URL can hold a password (#327).
+        typer.echo(f"error: {UNREADABLE_STORE_URL}", err=True)
+        raise SystemExit(1) from None
     except DBAPIError as err:
         # SQLAlchemy is only the store's: a store that is down or refuses the login is one
         # line, never the driver's text. Anything else is a fault to show as it is (#226).

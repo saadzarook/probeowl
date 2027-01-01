@@ -14,7 +14,7 @@ from keyring.errors import KeyringLocked, PasswordSetError
 
 from probeowl import secrets
 from probeowl.errors import ConfigError, KeychainUnavailable
-from probeowl.secrets import check_keychain, resolve_secret, save_secret
+from probeowl.secrets import Secret, check_keychain, resolve_secret, save_secret
 
 BACKEND = Path(__file__).resolve().parents[1]
 ENTRIES: dict[tuple[str, str], str] = {}  # what SystemKeychain holds, cleared for each test
@@ -93,7 +93,7 @@ def use(monkeypatch: pytest.MonkeyPatch, entries: dict[tuple[str, str], str]) ->
 
 def test_env_reference_resolves(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PROBEOWL_TEST_PW", "from-env")
-    assert resolve_secret("env:PROBEOWL_TEST_PW") == "from-env"
+    assert resolve_secret("env:PROBEOWL_TEST_PW") == Secret("from-env")
 
 
 def test_missing_env_variable_is_a_config_error(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -106,7 +106,7 @@ def test_keyring_reference_resolves_from_the_system_keychain(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     use(monkeypatch, {("probeowl", "wallet-prod"): "from-keychain"})
-    assert resolve_secret("keyring:probeowl/wallet-prod") == "from-keychain"
+    assert resolve_secret("keyring:probeowl/wallet-prod") == Secret("from-keychain")
     assert SystemKeychain.asked == [("probeowl", "wallet-prod")]
 
 
@@ -149,7 +149,7 @@ def test_a_failed_write_is_refused_and_nothing_is_written_anywhere_else(
     monkeypatch.setattr(keyring, "get_keyring", lambda: ChainerBackend())
     keychain_class(monkeypatch, "FailingKeychain")
     with pytest.raises(KeychainUnavailable, match="could not be written") as failure:
-        save_secret("probeowl", "wallet_db.prod", "s3cret")
+        save_secret("probeowl", "wallet_db.prod", Secret("s3cret"))
     assert "s3cret" not in str(failure.value)
     assert file.entries == {}
     assert ENTRIES == {}
@@ -160,7 +160,7 @@ def test_with_only_file_backends_saving_is_refused(monkeypatch: pytest.MonkeyPat
     with pytest.raises(KeychainUnavailable, match="no system keychain on this machine"):
         check_keychain()
     with pytest.raises(KeychainUnavailable, match="no system keychain on this machine"):
-        save_secret("probeowl", "wallet_db.prod", "s3cret")
+        save_secret("probeowl", "wallet_db.prod", Secret("s3cret"))
     assert FileKeyring.entries == {}
 
 
@@ -184,7 +184,7 @@ def test_a_platform_with_no_known_keychain_has_none(monkeypatch: pytest.MonkeyPa
 
 def test_python_keyring_backend_is_ignored(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PYTHON_KEYRING_BACKEND", f"{__name__}.FileKeyring")
-    save_secret("probeowl", "wallet_db.prod", "s3cret")
+    save_secret("probeowl", "wallet_db.prod", Secret("s3cret"))
     assert ENTRIES == {("probeowl", "wallet_db.prod"): "s3cret"}
     assert FileKeyring.entries == {}
 
@@ -264,6 +264,6 @@ def test_error_never_contains_the_secret(monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 def test_owl_init_saves_a_password_in_the_system_keychain(monkeypatch: pytest.MonkeyPatch) -> None:
-    save_secret("probeowl", "wallet_db.prod", "s3cret")
+    save_secret("probeowl", "wallet_db.prod", Secret("s3cret"))
     assert ENTRIES == {("probeowl", "wallet_db.prod"): "s3cret"}
-    assert resolve_secret("keyring:probeowl/wallet_db.prod") == "s3cret"
+    assert resolve_secret("keyring:probeowl/wallet_db.prod") == Secret("s3cret")

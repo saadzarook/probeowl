@@ -3,6 +3,8 @@
 
     init        generate the test logins' passwords, keeping any that exist
     set <name>  ask for an admin password: mssql_admin, mariadb_admin or postgresql_admin
+    rotate <name>  a new password for one test login, in the keychain; then run the script it
+                names, which sets it on the database login. Never printed.
     env         print the ones that exist as shell exports, for verify.sh to read
     copy <name> put one on the clipboard, to paste into a database tool; never printed
 
@@ -31,6 +33,17 @@ GENERATED = (
     "rw",
 )
 ASKED = ("mssql_admin", "mariadb_admin", "postgresql_admin")
+# The test logins create_test_users.sh makes, and the server each is on. That script sets the
+# keychain's password on a login that exists, so a rotation is: rotate here, then run it.
+ROTATED = {
+    "test_mssql": "mssql",
+    "test_mssql_admin": "mssql",
+    "test_mariadb": "mariadb",
+    "test_mariadb_admin": "mariadb",
+    "test_oracle": "oracle",
+    "test_oracle_admin": "oracle",
+    "test_postgresql": "postgresql",
+}
 TEST_USER = "probeowl_test"
 POSTGRES_PORT = 5432
 
@@ -54,6 +67,20 @@ def init() -> None:
             print(f"{name}: generated")
         else:
             print(f"{name}: kept")
+
+
+def rotate(name: str) -> None:
+    """Replace one test login's password in the keychain with a new one, and say what sets it."""
+    server = ROTATED.get(name)
+    if server is None:
+        sys.exit(
+            f"name one of: {', '.join(ROTATED)}. The seed logins (ro, rw) and the admin "
+            "passwords are not rotated here."
+        )
+    # The value goes from the generator to the keychain and is held nowhere else.
+    keyring.set_password(SERVICE, name, _generated())
+    print(f"{name}: a new password is in the keychain; the old one no longer is")
+    print(f"now set it on the login: bash dev/native/create_test_users.sh {server}")
 
 
 def set_admin(name: str) -> None:
@@ -169,6 +196,8 @@ def main() -> None:
             init()
         case ["set", name]:
             set_admin(name)
+        case ["rotate", name]:
+            rotate(name)
         case ["copy", name]:
             copy(name)
         case ["env"]:

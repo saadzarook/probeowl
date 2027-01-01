@@ -11,7 +11,7 @@ store's database file byte for byte. ProbeOwl has no traces to scan.
 
 import logging
 import shutil
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -25,6 +25,7 @@ from probeowl.guards.breaker import CircuitBreaker
 from probeowl.model.connector import RestConnector, SqlConnector
 from probeowl.reload import ConfigReloader
 from probeowl.secret_writes import SecretWrites
+from probeowl.secrets import Secret, SecretReader
 from probeowl.server_log import configure_server_log
 from probeowl.setup_writes import SetupWrites
 from probeowl.store.audit import list_events
@@ -83,10 +84,10 @@ def test_a_known_password_is_never_in_a_response_a_log_the_audit_or_the_store(
     runs = setup.service()
 
     def draft_opener(
-        connector: SqlConnector | RestConnector, env: str, secrets: Callable[[str], str]
+        connector: SqlConnector | RestConnector, env: str, secrets: SecretReader
     ) -> Refusing:
         reference = connector.environments[env].secret
-        assert reference is not None and secrets(reference) == TEST_PASSWORD  # it was used
+        assert reference is not None and secrets(reference) == Secret(TEST_PASSWORD)  # it was used
         return Refusing()
 
     statuses = ConnectorStatuses(

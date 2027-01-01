@@ -54,7 +54,7 @@ from probeowl.model.setup import (
     StoreInfo,
 )
 from probeowl.reload import ConfigReloader
-from probeowl.secrets import check_keychain, resolve_secret
+from probeowl.secrets import Secret, SecretReader, check_keychain, resolve_secret
 from probeowl.store.audit import AuditEvent, append_event
 from probeowl.store.tables import LOCAL_WORKSPACE
 
@@ -224,9 +224,9 @@ class SetupWrites:
             else _valid(SqlConnector, document)
         )
         if "secret" not in binding:
-            secrets: Callable[[str], str] = _no_secret
+            secrets: SecretReader = _no_secret
         elif body.password is not None:
-            secrets = _given(body.password.get_secret_value())
+            secrets = _given(Secret(body.password.get_secret_value()))
         elif body.use_saved_password:
             secrets = resolve_secret
         else:
@@ -263,7 +263,7 @@ class SetupWrites:
                 "give the new password to test",
                 {"password": "required when no binding is given"},
             )
-        secrets = _given(body.password.get_secret_value())
+        secrets = _given(Secret(body.password.get_secret_value()))
         self._attempts.attempt((application, body.connector, body.environment))
         return self._statuses.test_draft(application, existing, body.environment, secrets)
 
@@ -380,14 +380,14 @@ def _valid[M: ProbeOwlModel](model: type[M], document: dict[str, Any]) -> M:
         raise RequestError(f"{first[0]}: {first[1]}", fields) from None
 
 
-def _given(password: str) -> Callable[[str], str]:
+def _given(password: Secret) -> SecretReader:
     """The password typed for a draft, whatever its binding's reference names."""
 
-    def secret(_reference: str) -> str:
+    def secret(_reference: str) -> Secret:
         return password
 
     return secret
 
 
-def _no_secret(reference: str) -> str:
+def _no_secret(reference: str) -> Secret:
     raise ConfigError(f"no secret is needed here, but {reference} was asked for")
