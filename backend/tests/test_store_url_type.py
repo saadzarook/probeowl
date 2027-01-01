@@ -210,3 +210,16 @@ def test_nothing_in_probeowl_takes_a_store_url_as_text(tmp_path: Path) -> None:
     # The check itself finds one.
     (tmp_path / "store_tools.py").write_text("def open_store(url: str) -> None: ...\n")
     assert plain_text_store_urls(tmp_path) == ["store_tools.py:1 open_store(url)"]
+
+
+def test_the_release_scripts_read_their_store_url_into_the_type() -> None:
+    # Nothing type-checks backend/ci, and the exit checks are its only run: a script there that
+    # hands create_store_engine text fails only in a native run.
+    handed_text: list[str] = []
+    for path in sorted((BACKEND / "ci").glob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not (isinstance(node, ast.Call) and ast.unparse(node.func) == "create_store_engine"):
+                continue
+            if not ast.unparse(node.args[0]).startswith("StoreUrl"):
+                handed_text.append(f"{path.name}:{node.lineno}")
+    assert handed_text == []

@@ -14,7 +14,7 @@ from typing import Any
 import httpx
 
 from probeowl.store.audit import list_events
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 from probeowl.store.tables import LOCAL_WORKSPACE
 
 API = "http://127.0.0.1:7878/api"
@@ -106,7 +106,7 @@ def main() -> None:
     print(copied)
     if not copied.startswith("-- WRITE · UAT"):
         fail("the copy has no header")
-    with create_store_engine(sys.argv[1]).connect() as conn:
+    with create_store_engine(StoreUrl(sys.argv[1])).connect() as conn:
         audit = [
             event
             for event in list_events(conn, LOCAL_WORKSPACE)
