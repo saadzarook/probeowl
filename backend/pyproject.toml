@@ -22,7 +22,7 @@ dependencies = [
     "sqlglot>=25",
     # Upper bounds are the newest tested: uv tool install resolves fresh, not from uv.lock, and
     # Typer 0.29 changed how prompts take click types (#248). Raise them after the wheel check passes.
-    "typer>=0.12,<0.30",
+    "typer>=0.12,<0.31",
     # Through uvicorn and typer; bounded to what the release check has run.
     "click>=8.1,<9",
     "uvicorn>=0.30",
