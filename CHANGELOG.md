@@ -8,6 +8,14 @@ scripts.
 
 ## [Unreleased]
 
+### Added
+
+- **The PyPI page says what ProbeOwl is** (#340). The package's page had no description and
+  almost no details. It now carries a description written for someone deciding whether to
+  install it (`backend/PYPI.md`), links to the site, the guide, the source, the changelog, the
+  issues and the security policy, and its classifiers and keywords. The release's wheel check
+  runs `twine check --strict` and checks the page has each of them, with no email address.
+
 ### Changed
 
 - **A password or token is a type that nothing can print** (#327). Inside ProbeOwl a connector's

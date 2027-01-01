@@ -2,7 +2,8 @@
 # The release check for the wheel as users install it: build it, `uv tool install` it into a clean
 # tool environment (a fresh resolution, not uv.lock), then run owl init end to end for two cases
 # (UAT only with no Production; prod and uat), owl --version, owl check, owl serve's first page, and
-# owl demo to its first result (backend/ci/demo_exit_check.py).
+# owl demo to its first result (backend/ci/demo_exit_check.py). Before installing, it checks what
+# PyPI will show for the wheel: twine check --strict, and dev/release/pypi_page.py.
 #
 #     bash dev/release/wheel_check.sh [port]      from a checkout; port defaults to 7992
 #
@@ -32,6 +33,11 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 echo "== build"
 (cd "$REPO/backend" && uv build --wheel -o "$WORK/dist" >"$WORK/build.log" 2>&1) || { tail -20 "$WORK/build.log"; fail "the wheel did not build"; }
 WHEEL=$(ls "$WORK"/dist/*.whl)
+
+echo "== the PyPI page: the description renders, and it has its links, classifiers and no email (#340)"
+# twine is what PyPI's own upload runs: --strict fails on a warning, such as Markdown it can't render.
+(cd "$REPO/backend" && uv run --quiet twine check --strict "$WHEEL") || fail "twine check --strict"
+(cd "$REPO/backend" && uv run --quiet python -I "$REPO/dev/release/pypi_page.py" "$WHEEL") || fail "the PyPI page"
 
 echo "== uv tool install (fresh resolution)"
 # Exactly as a user gets it.
