@@ -9,6 +9,7 @@ value URL-encoded in place, never pasted into the URL as text.
 import json
 import logging
 import re
+import socket
 import ssl
 import threading
 import time
@@ -36,6 +37,7 @@ _RETRY_STATUSES = {429, 500, 502, 503, 504}
 # A dot, slash or backslash written encoded: the API may decode it after the path was checked.
 _ENCODED_SEPARATOR = re.compile(r"%(2e|2f|5c)", re.IGNORECASE)
 REDACTED = "[redacted]"
+HOST_NOT_FOUND = "the API's host name could not be found; check the binding's URL"
 # A REST binding has no way to trust a certificate by name: verifying is always on.
 UNTRUSTED_CERTIFICATE = (
     "the API's TLS certificate could not be verified; give the API a certificate signed by an "
@@ -266,9 +268,17 @@ class RestAdapter:
         if isinstance(err, httpx.TimeoutException):
             seconds = f"{self._limits.timeout_s:g}"
             return Unreachable(Failure.TIMED_OUT, f"the API did not answer within {seconds} s")
-        if _certificate_refused(err):
+        behind = _behind(err)
+        if any(
+            isinstance(cause, ssl.SSLCertVerificationError)
+            or "CERTIFICATE_VERIFY_FAILED" in str(cause)
+            for cause in behind
+        ):
             # Its own reason: "did not answer" sends a person to the network, not the certificate.
             return Unreachable(Failure.TLS_NOT_TRUSTED, UNTRUSTED_CERTIFICATE)
+        if any(isinstance(cause, socket.gaierror) for cause in behind):
+            # The name did not resolve: nothing was reached, so nothing could have answered.
+            return Unreachable(Failure.CONNECTION, HOST_NOT_FOUND)
         return Unreachable(Failure.CONNECTION, "the API did not answer")
 
     def close(self) -> None:
@@ -367,21 +377,18 @@ def rest_guards(limits: RestLimits | None = None) -> list[str]:
     ]
 
 
-def _certificate_refused(err: BaseException) -> bool:
-    """Whether a transport failure is the server's certificate failing verification.
+def _behind(err: BaseException) -> list[BaseException]:
+    """A transport failure and the errors behind it, nearest first.
 
-    httpx wraps the TLS layer's own error, so it is looked for behind the one raised.
+    httpx wraps the error of the layer that failed (the TLS layer's, the resolver's), so the
+    reason is told by what is behind the one it raises, never by any of their texts.
     """
+    found: list[BaseException] = []
     seen: BaseException | None = err
-    for _ in range(6):
-        if seen is None:
-            return False
-        if isinstance(seen, ssl.SSLCertVerificationError) or "CERTIFICATE_VERIFY_FAILED" in str(
-            seen
-        ):
-            return True
+    while seen is not None and len(found) < 6:
+        found.append(seen)
         seen = seen.__cause__ or seen.__context__
-    return False
+    return found
 
 
 def _status_message(status: int) -> str:

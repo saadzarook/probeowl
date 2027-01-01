@@ -9,6 +9,7 @@ error's text, not a traceback with every frame's locals, not the log.
 
 import ast
 import logging
+import socket
 import ssl
 import traceback
 from collections.abc import Callable, Iterator
@@ -234,7 +235,20 @@ def server_error(request: httpx.Request) -> httpx.Response:
 
 
 def host_not_found(request: httpx.Request) -> httpx.Response:
-    raise httpx.ConnectError(f"getaddrinfo failed, sending {sent_by(request)}", request=request)
+    sent = sent_by(request)
+    try:
+        raise socket.gaierror(11001, "getaddrinfo failed")
+    except socket.gaierror as unresolved:
+        # As httpx does: its own error, with the resolver's behind it.
+        raise httpx.ConnectError(f"{unresolved}, sending {sent}", request=request) from unresolved
+
+
+def refused(request: httpx.Request) -> httpx.Response:
+    sent = sent_by(request)
+    try:
+        raise ConnectionRefusedError(10061, "No connection could be made")
+    except ConnectionRefusedError as closed:
+        raise httpx.ConnectError(f"{closed}, sending {sent}", request=request) from closed
 
 
 def timeout(request: httpx.Request) -> httpx.Response:
@@ -255,7 +269,11 @@ REST_CASES = {
         wrong_token,
         "the API refused the credentials (HTTP 401); check the binding's secret",
     ),
-    "host not found": (host_not_found, "the API did not answer"),
+    "host not found": (
+        host_not_found,
+        "the API's host name could not be found; check the binding's URL",
+    ),
+    "connection refused": (refused, "the API did not answer"),
     "timeout": (timeout, "the API did not answer within 2 s"),
     "rejected certificate": (
         rejected_certificate,
