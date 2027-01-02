@@ -13,7 +13,7 @@ from probeowl.catalog.service import CatalogService
 from probeowl.config_folder import ConfigFolder
 from probeowl.model.check import check_folder, load_applications
 from probeowl.store.audit import list_events
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 from probeowl.store.migrate import upgrade
 from probeowl.store.tables import LOCAL_WORKSPACE
 from tests.audit_fails import audit_fails
@@ -41,7 +41,7 @@ class Folder:
     def __init__(self, tmp_path: Path):
         self.root = tmp_path / "config"
         shutil.copytree(EXAMPLES, self.root)
-        self.store = create_store_engine(f"sqlite:///{tmp_path / 'store.db'}")
+        self.store = create_store_engine(StoreUrl(f"sqlite:///{tmp_path / 'store.db'}"))
         upgrade(self.store)
         self.applications = load_applications(self.root)
         catalog = CatalogService(

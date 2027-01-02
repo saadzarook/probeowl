@@ -31,7 +31,7 @@ from probeowl.model.check import check_folder, load_applications
 from probeowl.reload import ConfigReloader
 from probeowl.runs import RunService
 from probeowl.secrets import Secret
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 from tests.local_client import local_client
 from tests.store_databases import store_database_url
 
@@ -102,7 +102,7 @@ def test_init_import_then_the_tables_are_listed_and_confirming_writes_the_catalo
 
     # owl serve, as it is built for this folder.
     applications = load_applications(folder)
-    engine = create_store_engine(store)
+    engine = create_store_engine(StoreUrl(store))
     api = local_client(
         create_app(catalog=CatalogService(applications, engine, folder=ConfigFolder(folder)))
     )
@@ -180,7 +180,7 @@ def test_a_second_connector_added_with_owl_connector_add_is_reached_and_imported
 
     applications = load_applications(folder)
     assert set(applications["access"].connectors) == {"access_db", "visits_db"}
-    engine = create_store_engine(store)
+    engine = create_store_engine(StoreUrl(store))
     api = local_client(
         create_app(catalog=CatalogService(applications, engine, folder=ConfigFolder(folder)))
     )
@@ -216,7 +216,7 @@ def test_a_connector_added_while_owl_serve_runs_is_loaded_by_a_reload_and_reache
     assert CliRunner().invoke(cli.app, ["init"], input="\n".join(first) + "\n").exit_code == 0
 
     # owl serve, as it is built for this folder, running from here on.
-    engine = create_store_engine(store)
+    engine = create_store_engine(StoreUrl(store))
     runs = RunService(load_applications(folder), engine)
     statuses = ConnectorStatuses(runs.applications, CircuitBreaker(), runs.kill.reason)
     reloader = ConfigReloader(folder, ConfigFolder(folder), runs)

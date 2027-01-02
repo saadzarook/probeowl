@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from probeowl.drafting.server import create_server
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 from probeowl.store.migrate import upgrade
 
 CONTRACT_PATH = Path(__file__).resolve().parents[3] / "contracts" / "mcp-tools.json"
@@ -21,7 +21,7 @@ CONTRACT_PATH = Path(__file__).resolve().parents[3] / "contracts" / "mcp-tools.j
 def build_contract() -> str:
     """The tools as the server lists them, as stable JSON."""
     with tempfile.TemporaryDirectory() as folder:
-        store = create_store_engine(f"sqlite:///{Path(folder) / 'store.db'}")
+        store = create_store_engine(StoreUrl.of_sqlite_file(Path(folder) / "store.db"))
         try:
             upgrade(store)
             listed = asyncio.run(create_server({}, store, "probeowl").list_tools())

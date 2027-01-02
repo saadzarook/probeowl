@@ -16,7 +16,7 @@ from probeowl.cli import main as cli
 from probeowl.errors import ConfigError, NotFoundError, ProbeOwlError
 from probeowl.model.check import load_applications
 from probeowl.store import migrate
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 from probeowl.store.tables import audit_events
 from tests.audit_fails import audit_fails
 from tests.conftest import MemoryKeychain
@@ -31,7 +31,7 @@ def folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     shutil.copytree(EXAMPLES, copy)
     url = f"sqlite:///{tmp_path / 'store.db'}"
     monkeypatch.setenv("PROBEOWL_STORE_URL", url)
-    store = create_store_engine(url)  # a store at this release: every change is audited
+    store = create_store_engine(StoreUrl(url))  # a store at this release: every change is audited
     migrate.upgrade(store)
     store.dispose()
     return copy
@@ -282,7 +282,7 @@ class Catalog:
 def test_with_a_store_it_is_audited_and_the_import_is_offered(
     folder: Path, keychain: dict[str, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    store = create_store_engine(f"sqlite:///{tmp_path / 'store.db'}")
+    store = create_store_engine(StoreUrl(f"sqlite:///{tmp_path / 'store.db'}"))
     migrate.upgrade(store)
     monkeypatch.setattr(connector_setup, "CatalogService", Catalog)
     result = add(folder, [*NEW_MARIADB, "y"])  # import in uat: yes
@@ -302,7 +302,7 @@ def test_with_a_store_it_is_audited_and_the_import_is_offered(
 def test_with_a_store_whose_audit_cannot_be_written_nothing_is_written_or_saved(
     folder: Path, keychain: dict[str, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    store = create_store_engine(f"sqlite:///{tmp_path / 'store.db'}")
+    store = create_store_engine(StoreUrl(f"sqlite:///{tmp_path / 'store.db'}"))
     migrate.upgrade(store)
     audit_fails(monkeypatch, connector_cli, "connector_added")
     result = add(folder, NEW_MARIADB)
@@ -317,7 +317,7 @@ def test_with_a_store_whose_audit_cannot_be_written_nothing_is_written_or_saved(
 def test_a_password_that_cannot_be_saved_puts_the_file_back_and_records_nothing(
     folder: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    store = create_store_engine(f"sqlite:///{tmp_path / 'store.db'}")
+    store = create_store_engine(StoreUrl(f"sqlite:///{tmp_path / 'store.db'}"))
     migrate.upgrade(store)
 
     def refused(service: str, username: str, value: str) -> None:

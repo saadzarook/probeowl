@@ -25,7 +25,7 @@ from probeowl.model import Run
 from probeowl.model.check import LoadedApplication, load_applications
 from probeowl.model.schema import ColumnSchema, SchemaSnapshot, TableSchema
 from probeowl.store.audit import list_events
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 from probeowl.store.migrate import upgrade
 from probeowl.store.runs import save_run
 from probeowl.store.schemas import save_snapshot
@@ -58,7 +58,7 @@ class Mcp:
         shutil.copytree(EXAMPLES, self.folder)
         self._realistic(monkeypatch)
         self.applications: dict[str, LoadedApplication] = load_applications(self.folder)
-        self.store: Engine = create_store_engine(f"sqlite:///{tmp_path / 'store.db'}")
+        self.store: Engine = create_store_engine(StoreUrl(f"sqlite:///{tmp_path / 'store.db'}"))
         upgrade(self.store)
         self.server = create_server(self.applications, self.store, str(self.folder), plans=plans)
 
@@ -473,9 +473,9 @@ def test_owl_mcp_refuses_a_store_url_with_a_password_and_never_echoes_it(
     ["postgresql+psycopg://probeowl@store.example/probeowl", "sqlite:///C:/store/store.db"],
 )
 def test_a_store_url_without_a_password_is_accepted(url: str) -> None:
-    from probeowl.cli.defaults import has_password
+    from probeowl.store.engine import StoreUrl
 
-    assert has_password(url) is False
+    assert StoreUrl(url).has_password is False
 
 
 # --- A refused or failing call's audit event: fixed reasons, never the draft (#80) -------------

@@ -23,7 +23,7 @@ from probeowl.plugins.registry import (
     unknown_plugins_message,
 )
 from probeowl.store.audit import list_events
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 from probeowl.store.migrate import upgrade
 from probeowl.store.tables import LOCAL_WORKSPACE
 from tests.conftest import Setup
@@ -242,7 +242,7 @@ def test_a_plugin_that_is_off_must_still_have_a_good_manifest(
 @pytest.fixture
 def serve_setup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     url = f"sqlite:///{tmp_path / 'store.db'}"
-    upgrade(create_store_engine(url))
+    upgrade(create_store_engine(StoreUrl(url)))
     monkeypatch.setenv("PROBEOWL_STORE_URL", url)
     monkeypatch.setattr(cli, "default_log_file", lambda: tmp_path / "owl.log")
     settings = tmp_path / "plugins.yaml"

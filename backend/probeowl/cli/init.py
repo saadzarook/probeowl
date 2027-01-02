@@ -26,7 +26,7 @@ from probeowl.model.connector import RestConnector, SqlConnector
 from probeowl.model.run import Actor, ActorKind
 from probeowl.secrets import Secret, check_keychain
 from probeowl.store.audit import AuditEvent, append_event
-from probeowl.store.engine import create_store_engine, store_url
+from probeowl.store.engine import StoreUrl, create_store_engine
 from probeowl.store.tables import LOCAL_WORKSPACE
 
 HEADER = "# Written by owl init. Edit freely; `owl check <folder>` checks it.\n"
@@ -53,7 +53,7 @@ class Answers:
         return str(self.connector["connector"])
 
 
-def run(store_url: str, create_store: Callable[[str], None]) -> None:
+def run(store_url: StoreUrl, create_store: Callable[[StoreUrl], None]) -> None:
     """Ask; create the store; write the folder and passwords, audited; offer the test and import."""
     typer.echo(
         "This writes a config folder and saves passwords in your system keychain, never in a file."
@@ -61,7 +61,7 @@ def run(store_url: str, create_store: Callable[[str], None]) -> None:
     check_keychain()  # before any question: a machine without a keychain cannot finish
     answers = ask()
     # Before anything is written: every setup is recorded in the store's audit.
-    if not typer.confirm(f"Create the store at {_shown(store_url)}?", default=True):
+    if not typer.confirm(f"Create the store at {store_url}?", default=True):
         raise ConfigError(
             "nothing was written: ProbeOwl records every setup change in its store; without one "
             "it can't set up. Run owl init again and create it, or use another store with "
@@ -124,7 +124,9 @@ def ask() -> Answers:
     return answers
 
 
-def _write_audited(answers: Answers, store: str) -> tuple[list[str], dict[str, LoadedApplication]]:
+def _write_audited(
+    answers: Answers, store: StoreUrl
+) -> tuple[list[str], dict[str, LoadedApplication]]:
     """Save the passwords and write the folder, kept only once audited (#276).
 
     The event is written first, in a transaction that commits last: if a password, a file, the
@@ -239,7 +241,3 @@ def _next_steps(answers: Answers, saved: list[str], import_in: str | None) -> No
     typer.echo("Next:")
     for number, step in enumerate(steps, start=1):
         typer.echo(f"  {number}. {step}")
-
-
-def _shown(url: str) -> str:
-    return store_url(url).render_as_string(hide_password=True)

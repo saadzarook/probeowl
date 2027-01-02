@@ -14,7 +14,7 @@ from probeowl.errors import unknown_application
 from probeowl.model.check import LoadedApplication, load_applications
 from probeowl.model.connector import RestConnector
 from probeowl.runs import RunService
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 from probeowl.store.migrate import upgrade
 from tests.local_client import local_client
 
@@ -30,7 +30,7 @@ def applications() -> dict[str, LoadedApplication]:
 
 @pytest.fixture
 def client(tmp_path: Path, applications: dict[str, LoadedApplication]) -> Iterator[TestClient]:
-    store = create_store_engine(f"sqlite:///{tmp_path / 'store.db'}")
+    store = create_store_engine(StoreUrl(f"sqlite:///{tmp_path / 'store.db'}"))
     upgrade(store)
     yield local_client(create_app(RunService(applications, store, actor_name="s.khan")))
     store.dispose()

@@ -23,7 +23,7 @@ from probeowl import demo
 from probeowl.demo.data import fresh_copy
 from probeowl.errors import ConfigError
 from probeowl.store import migrate
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 
 HOST = "127.0.0.1"  # never anything else; see AGENTS.md
 _START_S = 10.0
@@ -41,9 +41,9 @@ class DemoHome:
         return self.root / "config"
 
     @property
-    def store_url(self) -> str:
+    def store_url(self) -> StoreUrl:
         """Its own SQLite store."""
-        return f"sqlite:///{self.root / 'store.db'}"
+        return StoreUrl.of_sqlite_file(self.root / "store.db")
 
     @property
     def log_file(self) -> Path:

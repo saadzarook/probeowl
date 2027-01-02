@@ -8,12 +8,10 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import typer
 import yaml
-from sqlalchemy.engine import make_url
-from sqlalchemy.exc import ArgumentError
 
 from probeowl.errors import ConfigError
 from probeowl.store import migrate
-from probeowl.store.engine import create_store_engine, store_url
+from probeowl.store.engine import StoreUrl, create_store_engine
 
 STORE_URL_VARIABLE = "PROBEOWL_STORE_URL"
 CONFIG_VARIABLE = "PROBEOWL_CONFIG"
@@ -34,29 +32,39 @@ INLINE_PASSWORD_REFUSED = (
 INLINE_PASSWORD_WARNING = (
     "the store URL contains a password; keep it in PROBEOWL_STORE_URL, not on the command line"
 )
-_PASSWORD_PARAMETERS = {"password", "pwd", "passwd"}
 
 
-def has_password(url: str) -> bool:
-    """Whether a store URL carries a password, as user:password@ or as a query parameter."""
-    try:
-        parsed = make_url(url)
-    except (ArgumentError, ValueError):  # ValueError: a port that is not a number
-        return "@" in url  # unreadable, with credentials of some kind: treated as holding one
-    if parsed.password:
-        return True
-    return any(key.lower() in _PASSWORD_PARAMETERS for key in parsed.query)
+# For a --url that cannot be read, so cannot be checked for a password, but has a login part.
+TYPED_PASSWORD_NOTE = (
+    "If it held a password, that password is now in your shell history: change it, and keep "
+    "the URL in PROBEOWL_STORE_URL, not on the command line."
+)
+CONFIGURED_PASSWORD_NOTE = (
+    "If it held a password, that password is in the assistant's config in plain text: change "
+    "it, and keep the URL in PROBEOWL_STORE_URL."
+)
 
 
-def warn_inline_password(url: str | None) -> None:
+def typed_store_url(text: str) -> StoreUrl:
+    """A store URL given as --url on the command line."""
+    return StoreUrl(text, if_it_held_a_login=TYPED_PASSWORD_NOTE)
+
+
+def configured_store_url(text: str) -> StoreUrl:
+    """A store URL given as --url to owl mcp, which an assistant's config file holds."""
+    return StoreUrl(text, if_it_held_a_login=CONFIGURED_PASSWORD_NOTE)
+
+
+def warn_inline_password(url: StoreUrl | None) -> None:
     """Warn, never echoing the URL, when --url holds a password. It still runs (v0.3: #72)."""
-    if url is not None and has_password(url):
+    if url is not None and url.has_password:
         typer.echo(f"warning: {INLINE_PASSWORD_WARNING}", err=True)
 
 
-def default_store_url() -> str:
+def default_store_url() -> StoreUrl:
     """The store URL from PROBEOWL_STORE_URL, or a SQLite file in ~/.probeowl."""
-    return os.environ.get(STORE_URL_VARIABLE) or f"sqlite:///{default_store_path()}"
+    # Read into its type in one step: the variable's text is kept in no name here.
+    return StoreUrl(os.environ.get(STORE_URL_VARIABLE) or f"sqlite:///{default_store_path()}")
 
 
 @dataclass(frozen=True)
@@ -247,7 +255,7 @@ def unsuitable_for_config(
     return None
 
 
-def ensure_default_store(url: str | None) -> bool:
+def ensure_default_store(url: StoreUrl | None) -> bool:
     """Create the default SQLite store if no URL was given and it does not exist yet.
 
     Whether it was created now. A store named by --url or PROBEOWL_STORE_URL is never
@@ -258,15 +266,14 @@ def ensure_default_store(url: str | None) -> bool:
         return False
     if default_store_path().exists():
         return False
-    create_store(f"sqlite:///{default_store_path()}")
+    create_store(StoreUrl.of_sqlite_file(default_store_path()))
     return True
 
 
-def create_store(url: str) -> None:
+def create_store(url: StoreUrl) -> None:
     """Create ProbeOwl's tables in the store, or upgrade them to this release."""
-    parsed = store_url(url)
-    if parsed.get_backend_name() == "sqlite" and parsed.database:
-        _prepare_sqlite_file(Path(parsed.database))
+    if url.sqlite_file is not None:
+        _prepare_sqlite_file(url.sqlite_file)
     engine = create_store_engine(url)
     try:
         before, head = migrate.revisions(engine)
@@ -274,8 +281,7 @@ def create_store(url: str) -> None:
     finally:
         engine.dispose()
     # A SQLite store as its file, which a URL would show percent-encoded on Windows.
-    shown = parsed.database if parsed.get_backend_name() == "sqlite" else None
-    typer.echo(f"Store ready: {shown or parsed.render_as_string(hide_password=True)}")
+    typer.echo(f"Store ready: {url.sqlite_file or url}")
     if before is not None and before != head:
         # What an upgrade changed, and what it leaves for the person to do (#214).
         typer.echo(f"Upgraded its schema from {before} to {head}. Runs stored before are kept.")

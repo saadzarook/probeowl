@@ -4,11 +4,11 @@
 import sys
 
 from probeowl.store.audit import list_events
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 from probeowl.store.tables import LOCAL_WORKSPACE
 
-store_url, run_id = sys.argv[1], sys.argv[2]
-engine = create_store_engine(store_url)
+run_id = sys.argv[2]
+engine = create_store_engine(StoreUrl(sys.argv[1]))
 with engine.connect() as conn:
     events = {event.action: event for event in list_events(conn, LOCAL_WORKSPACE, run_id)}
 engine.dispose()

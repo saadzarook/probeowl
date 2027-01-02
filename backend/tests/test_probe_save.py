@@ -16,7 +16,7 @@ from probeowl.connectors.plan import Access, PlanStep
 from probeowl.model.check import check_folder, load_applications
 from probeowl.runs import RunService
 from probeowl.store.audit import list_events
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 from probeowl.store.migrate import upgrade
 from probeowl.store.tables import LOCAL_WORKSPACE
 from tests.audit_fails import audit_fails
@@ -47,7 +47,7 @@ class Folder:
         shutil.copytree(EXAMPLES, self.root)
         self.path = self.root / "wallet" / "probes" / "topup_completed.yaml"
         self.text = self.path.read_text(encoding="utf-8")
-        self.store = create_store_engine(f"sqlite:///{tmp_path / 'store.db'}")
+        self.store = create_store_engine(StoreUrl(f"sqlite:///{tmp_path / 'store.db'}"))
         upgrade(self.store)
         self.applications = load_applications(self.root)
         self.plans = plans or Plans()

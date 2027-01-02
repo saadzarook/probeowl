@@ -27,7 +27,7 @@ from probeowl.config_folder import ConfigFolder
 from probeowl.model.check import check_folder, load_applications
 from probeowl.runs import RunService
 from probeowl.secrets import Secret
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 from tests.local_client import local_client
 from tests.store_databases import store_database_url
 
@@ -168,7 +168,7 @@ def test_a_wizard_entity_is_checked_on_real_plans_saved_and_inspected(
 
     # owl serve, as it is built for this folder, with the plan check on the real database.
     applications = load_applications(folder)
-    engine = create_store_engine(store)
+    engine = create_store_engine(StoreUrl(store))
     runs = RunService(applications, engine)
     writes = ProbeWrites(applications, engine, ConfigFolder(folder))
     api = local_client(create_app(runs, probes=writes))

@@ -24,7 +24,7 @@ from probeowl.runs import RunService
 from probeowl.secrets import Secret, SecretReader
 from probeowl.setup_writes import SetupWrites
 from probeowl.store.audit import list_events
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 from probeowl.store.migrate import upgrade
 from probeowl.store.tables import LOCAL_WORKSPACE
 from tests.audit_fails import audit_fails
@@ -71,7 +71,7 @@ class Setup:
     def __init__(self, tmp_path: Path, keychain: Callable[[], None] = lambda: None):
         self.root = tmp_path / "config"
         shutil.copytree(EXAMPLES, self.root)
-        self.store = create_store_engine(f"sqlite:///{tmp_path / 'store.db'}")
+        self.store = create_store_engine(StoreUrl(f"sqlite:///{tmp_path / 'store.db'}"))
         upgrade(self.store)
         self.applications = load_applications(self.root)
         self.runs = RunService(self.applications, self.store, actor_name="s.khan")
