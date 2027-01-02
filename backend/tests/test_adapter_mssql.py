@@ -8,7 +8,7 @@ import os
 import time
 import uuid
 import xml.etree.ElementTree as ET
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -636,26 +636,69 @@ def test_mssql_a_login_without_showplan_is_told_the_grant(server: Server) -> Non
     assert login not in message
 
 
-def _drop_login(cursor: Any, login: str) -> None:
-    """End the session the pool keeps for login, then drop it; say which grant is missing."""
+# KILL returns before the session has gone: how long a drop is tried again for (#332).
+DROP_WAIT_S = 5.0
+_STILL_SIGNED_IN = "currently logged in"
+# A session that went between being listed and being ended, and a login that may not end one.
+_NOTHING_TO_END = ("is not an active process ID", "permission to use the KILL statement")
+
+
+def _drop_login(
+    cursor: Any,
+    login: str,
+    *,
+    wait_s: float = DROP_WAIT_S,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> None:
+    """End the session the pool keeps for login, then drop it, waiting for the session to go.
+
+    A failure says which it was: the session did not end in time, or the grant to end it is
+    missing.
+    """
+    deadline = clock() + wait_s
+    while True:
+        _end_sessions(cursor, login)
+        try:
+            cursor.execute(f"DROP LOGIN {login}")
+            return
+        except mssql_python.ProgrammingError as err:
+            if _STILL_SIGNED_IN not in str(err):
+                raise
+        if clock() >= deadline:
+            break
+        sleep(0.2)
+    pytest.fail(_why_still_signed_in(cursor, login, wait_s))
+
+
+def _end_sessions(cursor: Any, login: str) -> None:
     # Without VIEW SERVER PERFORMANCE STATE the session cannot be seen, so nothing is ended.
-    _server_view(
-        cursor,
-        "DECLARE @kill nvarchar(max) = ''; "
-        "SELECT @kill += 'KILL ' + CAST(session_id AS varchar(10)) + ';' "
-        f"FROM sys.dm_exec_sessions WHERE login_name = '{login}'; "
-        "EXEC (@kill);",
-    )
     try:
-        cursor.execute(f"DROP LOGIN {login}")
+        _server_view(
+            cursor,
+            "DECLARE @kill nvarchar(max) = ''; "
+            "SELECT @kill += 'KILL ' + CAST(session_id AS varchar(10)) + ';' "
+            f"FROM sys.dm_exec_sessions WHERE login_name = '{login}'; "
+            "EXEC (@kill);",
+        )
     except mssql_python.ProgrammingError as err:
-        if "currently logged in" in str(err):
-            pytest.fail(
-                f"{login} is still signed in, so it cannot be dropped: the test login needs "
-                "ALTER ANY CONNECTION to end its session; natively, run "
-                "dev/native/create_test_users.sh mssql"
-            )
-        raise
+        if not any(text in str(err) for text in _NOTHING_TO_END):
+            raise
+
+
+def _why_still_signed_in(cursor: Any, login: str, wait_s: float) -> str:
+    cursor.execute("SELECT HAS_PERMS_BY_NAME(NULL, NULL, 'ALTER ANY CONNECTION')")
+    row = cursor.fetchone()
+    remove = "natively, run dev/native/create_test_users.sh mssql"
+    if row is None or row[0] != 1:
+        return (
+            f"{login} is still signed in, so it cannot be dropped: the test login needs "
+            f"ALTER ANY CONNECTION to end its session; {remove}"
+        )
+    return (
+        f"{login} is still signed in {wait_s:g} s after its session was ended, so it was not "
+        f"dropped; to remove it, {remove}"
+    )
 
 
 def test_mssql_an_unreachable_server_says_why_but_not_where(server: Server) -> None:
