@@ -61,3 +61,11 @@ jobs:
         run: |
           sudo apt-get install -y --no-install-recommends faketime
           bash dev/release/same_wheel.sh
+      - name: The wheel on each newer Python (#341)
+        # Installs the wheel on 3.13, 3.14 and 3.15 in turn and runs the same check, with the
+        # demo's exit check. The script fails if uv installed it on another version.
+        if: steps.changed.outputs.run == 'true'
+        run: |
+          for python in 3.13 3.14 3.15; do
+            PROBEOWL_WHEEL_PYTHON=$python bash dev/release/wheel_check.sh
+          done
