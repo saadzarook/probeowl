@@ -87,7 +87,7 @@ def problem(
     redactor: Redactor = request.app.state.redactor
     body = Problem(
         type=problem_type,
-        title=HTTPStatus(status).phrase,
+        title=status_title(status),
         status=status,
         detail=redactor.text(detail) if detail is not None else None,
         instance=request.url.path,
@@ -189,6 +189,21 @@ def _declare_local_only(schema: dict[str, Any]) -> None:
                 operation["security"] = [{"ProbeOwlRequest": []}]
 
 
+# Python renamed these in 3.13, to RFC 9110's names. A problem's title and the contract say the
+# RFC's name on every Python, not the interpreter's (#341).
+_RFC_9110_TITLES = {
+    413: "Content Too Large",
+    414: "URI Too Long",
+    416: "Range Not Satisfiable",
+    422: "Unprocessable Content",
+}
+
+
+def status_title(status: int) -> str:
+    """The name of an HTTP status, the same on every Python version."""
+    return _RFC_9110_TITLES.get(status) or HTTPStatus(status).phrase
+
+
 def _use_problem_details(schema: dict[str, Any]) -> None:
     # FastAPI documents errors as application/json and 422 as its own shape; the
     # handlers above return problem details, so the contract must say so.
@@ -197,6 +212,9 @@ def _use_problem_details(schema: dict[str, Any]) -> None:
         for operation in operations.values():
             for code, response in operation["responses"].items():
                 if code[0] in "45":
+                    # FastAPI fills an undescribed response with this Python's name for it.
+                    if response.get("description") == HTTPStatus(int(code)).phrase:
+                        response["description"] = status_title(int(code))
                     response["content"] = {
                         "application/problem+json": {
                             "schema": {"$ref": "#/components/schemas/Problem"}

@@ -280,7 +280,7 @@ function brokenBy(application: string, entity: string, text: string, probes: Rec
 
 function refused(instance: string, failed: SaveCheck[]) {
   const errors = failed.map((c) => ({ field: c.location ? `${c.check}: ${c.location}` : c.check, message: c.message, check: c.check, ...(c.location ? { location: c.location } : {}) }));
-  return answer({ type: "about:blank", title: "Unprocessable Entity", status: 422, detail: `the draft does not pass its save checks: ${failed[0]?.message ?? ""}`, instance, errors });
+  return answer({ type: "about:blank", title: "Unprocessable Content", status: 422, detail: `the draft does not pass its save checks: ${failed[0]?.message ?? ""}`, instance, errors });
 }
 
 /** A draft test run is polled under this probe name. */

@@ -8,6 +8,7 @@ values or its output; the log (~/.probeowl/owl-mcp.log) holds the same.
 """
 
 import getpass
+import inspect
 import logging
 from collections.abc import Callable
 from typing import TypeVar
@@ -40,6 +41,7 @@ INSTRUCTIONS = (
 )
 
 T = TypeVar("T")
+F = TypeVar("F", bound=Callable[..., object])
 
 
 def create_server(
@@ -53,6 +55,15 @@ def create_server(
     server = MCPServer(name="probeowl", instructions=INSTRUCTIONS)
     person = actor_name or getpass.getuser()
     actor = Actor(kind=ActorKind.AGENT, name=f"{person} via MCP", on_behalf_of=person)
+
+    def tool(function: F) -> F:
+        # The description is the docstring with its indentation taken off here: Python itself
+        # does that only from 3.13, and an assistant reads the same text on every version (#341).
+        described = inspect.cleandoc(function.__doc__ or "")
+        registered: F = server.tool(
+            annotations=READ_ONLY, structured_output=True, description=described
+        )(function)
+        return registered
 
     def audited(
         tool: str,
@@ -88,24 +99,24 @@ def create_server(
         log.info("mcp %s %s: %s", tool, details["kind"] or "", "ok" if ok else outcome["reason"])
         return result
 
-    @server.tool(annotations=READ_ONLY, structured_output=True)
+    @tool
     def drafting_guide(kind: DraftKind) -> tools.DraftingGuide:
         """How to draft one kind of file: where it goes, its required fields, the rules and the
         save checks' common findings."""
         return audited("drafting_guide", kind, None, lambda: tools.drafting_guide(kind))
 
-    @server.tool(annotations=READ_ONLY, structured_output=True)
+    @tool
     def template(kind: DraftKind) -> tools.Template:
         """A file of this kind to start from: placeholders only, its secret a keyring: reference."""
         return audited("template", kind, None, lambda: tools.template(kind))
 
-    @server.tool(annotations=READ_ONLY, structured_output=True)
+    @tool
     def examples(kind: DraftKind, name: str | None = None) -> tools.Examples:
         """The bundled examples of this kind, or the one named. A connector's host, port,
         database, login, URL and secret are placeholders."""
         return audited("examples", kind, None, lambda: tools.examples(kind, name))
 
-    @server.tool(annotations=READ_ONLY, structured_output=True)
+    @tool
     def check_draft(
         kind: DraftKind,
         text: str,
@@ -126,7 +137,7 @@ def create_server(
             environment,
         )
 
-    @server.tool(annotations=READ_ONLY, structured_output=True)
+    @tool
     def list_config(application: str | None = None) -> tools.ConfigList:
         """The loaded configuration by names, titles and kinds: applications, environments,
         entities, probes, connectors and runbooks. Never where a connector points."""
@@ -134,7 +145,7 @@ def create_server(
             "list_config", None, application, lambda: tools.list_config(applications, application)
         )
 
-    @server.tool(annotations=READ_ONLY, structured_output=True)
+    @tool
     def schema(application: str, connector: str, environment: str) -> tools.Schema:
         """A connector's tables as last imported, with the catalog's labels and column roles.
         Names and types only: never rows or values."""

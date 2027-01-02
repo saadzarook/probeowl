@@ -7,7 +7,7 @@
         "open_world_hint": false,
         "read_only_hint": true
       },
-      "description": "The save checks on a draft, after a scan for credentials. It writes nothing. Findings\n        name a credential's kind and line, never its value; the draft's text is not repeated.\n        environment: where plans are read, when owl mcp was started with --plan-checks.",
+      "description": "The save checks on a draft, after a scan for credentials. It writes nothing. Findings\nname a credential's kind and line, never its value; the draft's text is not repeated.\nenvironment: where plans are read, when owl mcp was started with --plan-checks.",
       "input_schema": {
         "$defs": {
           "DraftKind": {
@@ -193,7 +193,7 @@
         "open_world_hint": false,
         "read_only_hint": true
       },
-      "description": "How to draft one kind of file: where it goes, its required fields, the rules and the\n        save checks' common findings.",
+      "description": "How to draft one kind of file: where it goes, its required fields, the rules and the\nsave checks' common findings.",
       "input_schema": {
         "$defs": {
           "DraftKind": {
@@ -305,7 +305,7 @@
         "open_world_hint": false,
         "read_only_hint": true
       },
-      "description": "The bundled examples of this kind, or the one named. A connector's host, port,\n        database, login, URL and secret are placeholders.",
+      "description": "The bundled examples of this kind, or the one named. A connector's host, port,\ndatabase, login, URL and secret are placeholders.",
       "input_schema": {
         "$defs": {
           "DraftKind": {
@@ -411,7 +411,7 @@
         "open_world_hint": false,
         "read_only_hint": true
       },
-      "description": "The loaded configuration by names, titles and kinds: applications, environments,\n        entities, probes, connectors and runbooks. Never where a connector points.",
+      "description": "The loaded configuration by names, titles and kinds: applications, environments,\nentities, probes, connectors and runbooks. Never where a connector points.",
       "input_schema": {
         "properties": {
           "application": {
@@ -670,7 +670,7 @@
         "open_world_hint": false,
         "read_only_hint": true
       },
-      "description": "A connector's tables as last imported, with the catalog's labels and column roles.\n        Names and types only: never rows or values.",
+      "description": "A connector's tables as last imported, with the catalog's labels and column roles.\nNames and types only: never rows or values.",
       "input_schema": {
         "properties": {
           "application": {

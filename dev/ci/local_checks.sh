@@ -28,7 +28,7 @@ step "backend: lint"
 uv run ruff check . ../scripts ../plugins
 uv run ruff format --check . ../scripts ../plugins
 step "backend: types"
-uv run mypy probeowl tests ../plugins
+uv run mypy probeowl tests ../plugins ci
 step "backend: examples"
 uv run owl check ../examples --no-connect
 if [ -n "$FAST" ]; then

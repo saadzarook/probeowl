@@ -15,9 +15,20 @@ scripts.
   install it (`backend/PYPI.md`), links to the site, the guide, the source, the changelog, the
   issues and the security policy, and its classifiers and keywords. The release's wheel check
   runs `twine check --strict` and checks the page has each of them, with no email address.
+- **Python 3.13, 3.14 and 3.15** (#341). ProbeOwl installs on 3.12 and later; the checks ran
+  on 3.12 only. The backend suite and the release's wheel check, with the demo's exit check,
+  now run on each of the three newer versions too, and the PyPI page lists a version only while
+  its checks pass.
 
 ### Changed
 
+- **The same answers on every Python** (#341). Python 3.13 renamed four HTTP statuses, so an
+  error's `title` followed the interpreter: 422 was "Unprocessable Entity" on 3.12 and
+  "Unprocessable Content" on 3.13 and later, which the contract did not say. The title and the
+  contract now carry RFC 9110's names on every version: "Unprocessable Content" for 422 and
+  "Content Too Large" for 413. A script that matches an error by its `title` should match its
+  `status`. The descriptions of five `owl mcp` tools also lose the stray spaces Python 3.12
+  left after each line break.
 - **A password or token is a type that nothing can print** (#327). Inside ProbeOwl a connector's
   secret is held as a `Secret` from the moment it is read from the keychain or the environment
   until it is handed to a database driver, a request's header or the keychain. Its text in any

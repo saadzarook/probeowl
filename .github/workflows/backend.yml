@@ -30,14 +30,32 @@ jobs:
           uv run ruff format --check . ../scripts ../plugins
       - name: Types
         # ../plugins on the command line: mypy reads the plugins' source, not the installed copy,
-        # which has no py.typed.
-        run: uv run mypy probeowl tests ../plugins
+        # which has no py.typed. ci: the release scripts, which nothing else checks (#341).
+        run: uv run mypy probeowl tests ../plugins ci
       - name: Examples
         run: uv run owl check ../examples --no-connect
       - name: Tests
         # The store on other databases runs in its own job below. Guards are
         # safety-critical: the plan requires at least 85% coverage on guards/.
         run: uv run pytest -m "not database" --cov=probeowl/guards --cov-fail-under=85
+
+  newer-python:
+    # requires-python is >=3.12 with no upper limit: the suite on each newer Python a user may
+    # install on. A version keeps its classifier only while this passes (#341).
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.13", "3.14", "3.15"]
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --locked --python ${{ matrix.python }}
+      - name: Tests on Python ${{ matrix.python }}
+        run: uv run --python ${{ matrix.python }} pytest -m "not database"
 
   store-databases:
     # The store must migrate and round-trip on every database a team may choose, and each

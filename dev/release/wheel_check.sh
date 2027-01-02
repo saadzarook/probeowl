@@ -13,6 +13,8 @@
 set -u
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 PORT=${1:-7992}
+# The Python the wheel is installed on: 3.12 unless CI names a newer one (#341).
+PYTHON=${PROBEOWL_WHEEL_PYTHON:-3.12}
 command -v uv >/dev/null || export PATH="$PATH:$(cygpath -u "${APPDATA:-}" 2>/dev/null)/Python/Python314/Scripts"
 command -v uv >/dev/null || { echo "uv is not on PATH" >&2; exit 1; }
 if netstat -an 2>/dev/null | grep -q "127.0.0.1:$PORT .*LISTEN"; then echo "port $PORT is busy" >&2; exit 1; fi
@@ -25,6 +27,12 @@ stop() {
   for pid in ${pids[@]+"${pids[@]}"}; do
     win=$(cat "/proc/$pid/winpid" 2>/dev/null) && taskkill //F //T //PID "$win" >/dev/null 2>&1
     kill "$pid" 2>/dev/null
+  done
+  # A server takes a moment to go. The check run again straight after, as CI does for each newer
+  # Python, needs both ports: wait until nothing listens on them (#341).
+  for _ in $(seq 30); do
+    netstat -an 2>/dev/null | grep -qE "127\.0\.0\.1:($PORT|$((PORT + 1))) .*LISTEN" || break
+    sleep 0.5
   done
 }
 trap stop EXIT
@@ -39,11 +47,14 @@ echo "== the PyPI page: the description renders, and it has its links, classifie
 (cd "$REPO/backend" && uv run --quiet twine check --strict "$WHEEL") || fail "twine check --strict"
 (cd "$REPO/backend" && uv run --quiet python -I "$REPO/dev/release/pypi_page.py" "$WHEEL") || fail "the PyPI page"
 
-echo "== uv tool install (fresh resolution)"
+echo "== uv tool install on Python $PYTHON (fresh resolution)"
 # Exactly as a user gets it.
-uv tool install --python 3.12 "$WHEEL" >"$WORK/install.log" 2>&1 || { cat "$WORK/install.log"; fail "uv tool install"; }
+uv tool install --python "$PYTHON" "$WHEEL" >"$WORK/install.log" 2>&1 || { cat "$WORK/install.log"; fail "uv tool install"; }
 TOOL="$UV_TOOL_DIR/probeowl"
 PY="$TOOL/Scripts/python.exe"; [ -x "$PY" ] || PY="$TOOL/bin/python"
+# uv takes another Python when the one asked for is missing: the check must not pass on it.
+ran=$("$PY" -I -c 'import sys; print("%d.%d" % sys.version_info[:2])' | tr -d '\r')
+[ "$ran" = "$PYTHON" ] || fail "the wheel was installed on Python $ran, not $PYTHON"
 OWL="$UV_TOOL_BIN_DIR/owl"; [ -x "$OWL.exe" ] && OWL="$OWL.exe"
 "$PY" -c "from importlib.metadata import version as v; print('resolved: typer', v('typer'), 'click', v('click'), 'probeowl', v('probeowl'))"
 

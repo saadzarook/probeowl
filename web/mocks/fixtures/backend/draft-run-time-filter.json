@@ -1,6 +1,6 @@
 {
   "type": "about:blank",
-  "title": "Unprocessable Entity",
+  "title": "Unprocessable Content",
   "status": 422,
   "detail": "the draft does not pass its save checks: 'payment.amount == record.amount' reads payment, not a location of topup; its locations are record",
   "instance": "/api/applications/wallet/probes/test-runs",
