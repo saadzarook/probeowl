@@ -10,7 +10,9 @@ import ast
 import pickle
 import sys
 import traceback
+from collections.abc import Iterator
 from pathlib import Path
+from types import FrameType
 from typing import Any
 
 import pytest
@@ -33,7 +35,11 @@ PIECES = (VALUE, VALUE[:12], VALUE[-12:])
 IN_LOGIN = f"postgresql+psycopg://probeowl:{VALUE}@db7.internal.test:5432/probeowl"
 IN_QUERY = f"mariadb+pymysql://probeowl@db7.internal.test/probeowl?password={VALUE}&charset=utf8mb4"
 # A port that is no number: it cannot be read, so it cannot be checked for a password.
+# The passphrase of a TLS client key, which psycopg takes as a query parameter.
+IN_TLS_KEY = f"postgresql+psycopg://probeowl@db7.internal.test/probeowl?sslkey=client.key&sslpassword={VALUE}"
 UNREADABLE = f"postgresql+psycopg://probeowl:{VALUE}@db7.internal.test:port/probeowl"
+# In parts, so that no frame holds the whole text but the one that puts it together.
+UNREADABLE_PARTS = ("postgresql+psycopg://probeowl:", VALUE, "@db7.internal.test:port/probeowl")
 BACKEND = Path(__file__).resolve().parents[1]
 
 
@@ -43,7 +49,9 @@ def clean(text: str) -> str:
     return text
 
 
-@pytest.mark.parametrize("text", [IN_LOGIN, IN_QUERY])
+@pytest.mark.parametrize(
+    "text", [IN_LOGIN, IN_QUERY, IN_TLS_KEY], ids=["login", "query", "sslpassword"]
+)
 def test_no_form_of_a_store_url_shows_its_password(text: str) -> None:
     url = StoreUrl(text)
     assert url.has_password
@@ -95,6 +103,50 @@ def test_a_url_that_cannot_be_read_is_refused_without_any_of_it() -> None:
             assert "text" not in step.tb_frame.f_locals
             clean(repr(step.tb_frame.f_locals))
         step = step.tb_next
+
+
+def every_frame_of(error: BaseException) -> Iterator[FrameType]:
+    """Each frame reachable from an error: its own traceback's, and its causes' and contexts'."""
+    seen: set[int] = set()
+    waiting: list[BaseException] = [error]
+    while waiting:
+        current = waiting.pop()
+        if id(current) in seen:
+            continue
+        seen.add(id(current))
+        step = current.__traceback__
+        while step is not None:
+            yield step.tb_frame
+            step = step.tb_next
+        waiting += [e for e in (current.__cause__, current.__context__) if e is not None]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [["serve", "--port", "7899"], ["store", "init"], ["store", "upgrade"], ["init"], ["mcp"]],
+)
+def test_an_unreadable_url_typed_as_an_option_is_in_no_frame_of_what_owl_raises(
+    command: list[str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The real path: owl's entry point, Typer's parsing of --url, typed_store_url, StoreUrl.
+    # While it is parsed, click's own frames hold the text as typed. What owl raises in the end
+    # carries none of them: not in its traceback, and not as a cause or a context.
+    monkeypatch.setattr(sys, "argv", ["owl", *command, "--url", "".join(UNREADABLE_PARTS)])
+    with pytest.raises(SystemExit) as stopped:
+        cli.main()
+    assert stopped.value.code == 1
+    assert stopped.value.__cause__ is None and stopped.value.__context__ is None
+    frames = list(every_frame_of(stopped.value))
+    assert any(frame.f_code.co_name == "main" for frame in frames)
+    for frame in frames:
+        if frame.f_code is sys._getframe().f_code:
+            continue  # this test's own frame, which typed it
+        clean(repr(frame.f_locals))
+        assert "db7.internal.test" not in repr(frame.f_locals)
+    said = capsys.readouterr().err
+    assert UNREADABLE_STORE_URL in said
+    clean(said)
+    assert "Traceback" not in said
 
 
 def test_the_variable_is_read_straight_into_the_type(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -210,6 +262,44 @@ def test_nothing_in_probeowl_takes_a_store_url_as_text(tmp_path: Path) -> None:
     # The check itself finds one.
     (tmp_path / "store_tools.py").write_text("def open_store(url: str) -> None: ...\n")
     assert plain_text_store_urls(tmp_path) == ["store_tools.py:1 open_store(url)"]
+
+
+def takers_of_the_url_itself(folder: Path) -> list[str]:
+    """Each function that calls _engine_url(), which hands over the URL with its password."""
+    found: list[str] = []
+    for path in sorted(folder.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for function in ast.walk(tree):
+            if not isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef):
+                continue
+            for node in ast.walk(function):
+                if (
+                    isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Attribute)
+                    and node.func.attr == "_engine_url"
+                ):
+                    found.append(f"{path.relative_to(folder).as_posix()} {function.name}")
+        # Anywhere else it is named, such as handed on uncalled or read with getattr.
+        source = path.read_text(encoding="utf-8")
+        calls = sum(
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "_engine_url"
+            for node in ast.walk(tree)
+        )
+        definitions = source.count("def _engine_url(")
+        if source.count("_engine_url") != calls + definitions:
+            found.append(f"{path.relative_to(folder).as_posix()} names it without calling it")
+    return found
+
+
+def test_only_create_store_engine_is_handed_the_url_itself(tmp_path: Path) -> None:
+    assert takers_of_the_url_itself(BACKEND / "probeowl") == ["store/engine.py create_store_engine"]
+    assert takers_of_the_url_itself(BACKEND / "ci") == []
+    # The check itself finds another caller, and a name handed on uncalled.
+    (tmp_path / "a.py").write_text("def show(url):\n    print(url._engine_url())\n")
+    (tmp_path / "b.py").write_text("def show(url):\n    return getattr(url, '_engine_url')\n")
+    assert takers_of_the_url_itself(tmp_path) == ["a.py show", "b.py names it without calling it"]
 
 
 def test_the_release_scripts_read_their_store_url_into_the_type() -> None:

@@ -26,7 +26,7 @@ import oracledb
 import pymysql
 import pytest
 
-from probeowl.connectors.failures import scrub
+from probeowl.connectors.failures import Failure, scrub
 from probeowl.connectors.mariadb import MariaDbAdapter
 from probeowl.connectors.oracle import OracleAdapter
 from probeowl.connectors.rest import RestAdapter, RestLimits
@@ -217,10 +217,43 @@ def os_error(text: str) -> Exception:
     return OSError(errno.ECONNRESET, text, f"C:/drivers/{text}")
 
 
+def socket_timeout(text: str) -> Exception:
+    return TimeoutError(errno.ETIMEDOUT, text, f"C:/drivers/{text}")
+
+
+def certificate_not_verified(text: str) -> Exception:
+    return ssl.SSLCertVerificationError(1, f"[SSL: CERTIFICATE_VERIFY_FAILED] {text}")
+
+
+def no_tls(text: str) -> Exception:
+    return ssl.SSLError(1, f"[SSL: WRONG_VERSION_NUMBER] {text}")
+
+
+NOT_OFFERED = (
+    "the connection could not be made over TLS; check the server offers it, or choose No TLS "
+    "and say why (encrypt: false in its file)"
+)
+# A socket's error, the one line it becomes and what the log says of it: its category and type.
+SOCKETS: dict[Callable[[str], Exception], tuple[str, str, Failure]] = {
+    os_error: (NOT_REACHED, "connection refused: ConnectionResetError", Failure.CONNECTION),
+    socket_timeout: (TIMED_OUT, "timed out: TimeoutError", Failure.TIMED_OUT),
+    certificate_not_verified: (
+        UNTRUSTED,
+        "TLS certificate not trusted: SSLCertVerificationError",
+        Failure.TLS_NOT_TRUSTED,
+    ),
+    no_tls: (NOT_OFFERED, "TLS not offered: SSLError", Failure.TLS_NOT_OFFERED),
+}
 NOT_THE_DRIVERS = [
     pytest.param(name, make, id=f"{name}, {label}")
     for name in SAID
-    for label, make in (("an OSError", os_error), ("a RuntimeError", RuntimeError))
+    for label, make in (
+        ("an OSError", os_error),
+        ("a TimeoutError", socket_timeout),
+        ("an ssl certificate error", certificate_not_verified),
+        ("any other ssl.SSLError", no_tls),
+        ("a RuntimeError", RuntimeError),
+    )
 ]
 
 
@@ -238,14 +271,17 @@ def test_an_error_that_is_not_the_drivers_own_leaves_no_trace_of_the_password(
     adapter = adapter_class(SQL_BINDING, Secret(VALUE), SqlLimits(statement_timeout_s=2))
     with caplog.at_level(logging.DEBUG), pytest.raises((RuntimeError, ConnectorError)) as raised:
         adapter.lookup(LOOKUP, {"id": "tp_91f2c7"}, 1)
-    if make_error is os_error:
-        # The socket's error is a connection that can't be made, in the same line on every
-        # database, and its type is all the log says of it.
+    if make_error in SOCKETS:
+        # The socket's error is the one line for what it is, the same on every database: a
+        # timeout and a rejected certificate are told apart from a connection that can't be
+        # made. Its category and type are all the log says of it.
+        line, logged, failure = SOCKETS[make_error]
         assert isinstance(raised.value, ConnectorError)
-        assert str(raised.value) == NOT_REACHED
-        assert "connection refused: ConnectionResetError" in caplog.text
-        assert adapter.unreachable() is not None
-        assert adapter.unreachable().message == NOT_REACHED  # type: ignore[union-attr]
+        assert str(raised.value) == line
+        assert logged in caplog.text
+        unreachable = adapter.unreachable()
+        assert unreachable is not None
+        assert (unreachable.failure, unreachable.message) == (failure, line)
     else:
         # Raised as it was, with its reason still there and the password taken out of it.
         assert "connection reset by peer" in str(raised.value)

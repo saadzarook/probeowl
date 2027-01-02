@@ -552,22 +552,25 @@ def store_ddl(
 def main() -> None:
     """Run `owl`, turning ProbeOwl errors into a message and exit code 1."""
     plain_unless_coloured()  # before any output: Typer's help and errors honour NO_COLOR
+    refused: str | None = None
     try:
         app()
     except ProbeOwlError as err:
-        typer.echo(f"error: {err}", err=True)
-        raise SystemExit(1) from err
+        # Its message, and not the error itself: the frames it passed through on the way here
+        # are click's, and they hold what was typed, such as a --url that could not be read
+        # (#327). The exit below is raised outside this handler, so it carries none of them.
+        refused = str(err)
     except ArgumentError:
         # SQLAlchemy is only the store's, and this is its word for a store URL it cannot read:
         # not a URL, a port that is no number, a database or a driver it does not know. One
         # fixed line: its own text can quote the URL, and the URL can hold a password (#327).
-        typer.echo(f"error: {UNREADABLE_STORE_URL}", err=True)
-        raise SystemExit(1) from None
+        refused = UNREADABLE_STORE_URL
     except DBAPIError as err:
         # SQLAlchemy is only the store's: a store that is down or refuses the login is one
         # line, never the driver's text. Anything else is a fault to show as it is (#226).
-        line = store_failure(err)
-        if line is None:
+        refused = store_failure(err)
+        if refused is None:
             raise
-        typer.echo(f"error: {line}", err=True)
-        raise SystemExit(1) from err
+    if refused is not None:
+        typer.echo(f"error: {refused}", err=True)
+        raise SystemExit(1)

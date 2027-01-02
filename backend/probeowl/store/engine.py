@@ -28,8 +28,8 @@ UNREADABLE_STORE_URL = (
 
 # Something between :// and @: a login, and perhaps its password.
 _LOGIN = re.compile(r"://[^@]+@")
-# Query parameters some drivers take a password in.
-_PASSWORD_PARAMETERS = {"password", "pwd", "passwd"}
+# Query parameters some drivers take a password in; sslpassword is a TLS key's passphrase.
+_PASSWORD_PARAMETERS = {"password", "pwd", "passwd", "sslpassword"}
 HIDDEN = "***"
 
 
@@ -109,7 +109,7 @@ class StoreUrl:
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, StoreUrl):
             return NotImplemented
-        return self.__url == other._engine_url()
+        return self.__url == other.__url
 
     def __reduce__(self) -> NoReturn:
         raise TypeError("a store URL is never pickled or copied to another process")

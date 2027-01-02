@@ -220,6 +220,8 @@ class SqlAdapter(ABC):
                 self._connection = self._open()
         except self._driver_error() as err:
             return Unreachable(self._classify(err), self._safe(err))
+        except SocketFailure as err:
+            return Unreachable(err.failure, str(err))
         except ProbeOwlError as err:
             # Raised by ProbeOwl itself while connecting, with a message of its own.
             return Unreachable(Failure.UNKNOWN, str(err))
@@ -303,21 +305,33 @@ class SqlAdapter(ABC):
         one and no earlier error. That holds for every error, not only the driver's own class:
         a driver can fail with an OSError or a ValueError while holding the password (#327).
 
-        An OSError is the socket's: a host that doesn't resolve, a connection reset. It is the
-        same fixed reason as any connection that can't be made, on every database, and never
-        the system's text, which names the host.
+        An OSError is the socket's, and it gets the fixed reason of what it is, the same on
+        every database: a timeout, a certificate that was rejected, TLS that could not be
+        agreed, or else a connection that can't be made (a host that doesn't resolve, a reset).
+        Never the system's text, which names the host; the log gets the error's type only.
         """
         failed: Exception | None = None
         try:
             return self._connect()
+        # The narrower ones first: TimeoutError and ssl.SSLError are both OSErrors.
+        except TimeoutError as err:
+            failed = self._socket_failure(Failure.TIMED_OUT, err)
+        except ssl.SSLCertVerificationError as err:
+            failed = self._socket_failure(Failure.TLS_NOT_TRUSTED, err)
+        except ssl.SSLError as err:
+            failed = self._socket_failure(Failure.TLS_NOT_OFFERED, err)
         except OSError as err:
-            log.warning("%s: %s", Failure.CONNECTION, type(err).__name__)
-            failed = ConnectorError(failure_message(Failure.CONNECTION, 0))
+            failed = self._socket_failure(Failure.CONNECTION, err)
         except Exception as err:  # noqa: BLE001 - raised again below, cleaned; none swallowed
             scrub(err, self._password)
             failed = err.with_traceback(None)
             failed.__cause__ = failed.__context__ = None
         raise failed
+
+    def _socket_failure(self, failure: Failure, err: OSError) -> ConnectorError:
+        """The error a socket's failure becomes: its fixed reason, with nothing of the socket's."""
+        log.warning("%s: %s", failure, type(err).__name__)
+        return SocketFailure(failure, failure_message(failure, self._limits.statement_timeout_s))
 
     def _safe(self, err: Exception, parameters: Iterable[object] = ()) -> str:
         """What a response may say about a driver failure; the log gets a masked form of it."""
@@ -388,6 +402,14 @@ class SqlAdapter(ABC):
     @abstractmethod
     def _classify(self, err: Exception) -> Failure:
         """Which failure the driver's error is."""
+
+
+class SocketFailure(ConnectorError):
+    """A connection the socket failed, with the fixed category of why."""
+
+    def __init__(self, failure: Failure, message: str) -> None:
+        super().__init__(message)
+        self.failure = failure
 
 
 class LagUnknown(ProbeOwlError):
