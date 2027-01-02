@@ -28,6 +28,12 @@ stop() {
     win=$(cat "/proc/$pid/winpid" 2>/dev/null) && taskkill //F //T //PID "$win" >/dev/null 2>&1
     kill "$pid" 2>/dev/null
   done
+  # A server takes a moment to go. The check run again straight after, as CI does for each newer
+  # Python, needs both ports: wait until nothing listens on them (#341).
+  for _ in $(seq 30); do
+    netstat -an 2>/dev/null | grep -qE "127\.0\.0\.1:($PORT|$((PORT + 1))) .*LISTEN" || break
+    sleep 0.5
+  done
 }
 trap stop EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
