@@ -37,6 +37,7 @@ def metadata(description: str | None = None, **changed: str | None) -> str:
         ("Version", PROJECT["version"]),
         *[("Project-URL", f"{label}, {url}") for label, url in PROJECT["urls"].items()],
         ("Author", PROJECT["authors"][0]["name"]),
+        ("Requires-Python", PROJECT["requires-python"]),
         ("License-Expression", PROJECT["license"]),
         ("Keywords", ",".join(PROJECT["keywords"])),
         *[("Classifier", classifier) for classifier in PROJECT["classifiers"]],
@@ -76,6 +77,17 @@ LONG = "ProbeOwl validates production data across databases and APIs, safely. " 
         ({}, "", "no description"),
         ({}, "# ProbeOwl\n\nShort.", "no description"),
         ({"Keywords": None}, None, "no keywords"),
+        ({"Requires_Python": None}, None, "Requires-Python names no lowest Python version"),
+        (
+            {"Requires_Python": ">=3.11"},
+            None,
+            "the lowest Python classifier is 3.12, but Requires-Python starts at 3.11",
+        ),
+        (
+            {"Requires_Python": ">=3.13"},
+            None,
+            "the lowest Python classifier is 3.12, but Requires-Python starts at 3.13",
+        ),
         ({"License_Expression": None}, None, "the licence is not"),
         ({"Author_email": "Someone <someone@example.org>"}, None, "Author-email is set"),
         ({"Author": "Someone <someone@example.org>"}, None, "an email address"),
@@ -119,6 +131,19 @@ def test_each_classifier_is_needed(classifier: str) -> None:
     text = metadata()
     kept = [line for line in text.splitlines() if line != f"Classifier: {classifier}"]
     assert page.problems("\n".join(kept)) == [f"no classifier: {classifier}"]
+
+
+def test_a_newer_python_may_be_listed_above_the_lowest() -> None:
+    text = metadata().replace(
+        "Classifier: Programming Language :: Python :: 3.12",
+        "Classifier: Programming Language :: Python :: 3.12\n"
+        "Classifier: Programming Language :: Python :: 3.13",
+    )
+    assert page.problems(text) == []
+
+
+def test_the_project_installs_on_3_12_and_later_with_no_upper_limit() -> None:
+    assert PROJECT["requires-python"] == ">=3.12"
 
 
 def test_the_metadata_names_no_email_address() -> None:

@@ -33,6 +33,8 @@ _TARGET = re.compile(r"""\]\(\s*<?([^)\s>]+)|(?:src|href)\s*=\s*["']([^"']+)""")
 _AUTOLINK = re.compile(r"<(https?://[^>\s]+)>")
 _IMAGE = re.compile(r"""!\[[^\]]*\]\(\s*<?([^)\s>]+)|<img[^>]*\bsrc\s*=\s*["']([^"']+)""")
 _AT_A_REF = re.compile(re.escape(REPOSITORY) + r"/(?:blob|tree|raw)/([^/]+)/")
+_VERSION_CLASSIFIER = re.compile(r"Programming Language :: Python :: 3\.(\d+)$")
+_LOWEST_PYTHON = re.compile(r">=\s*3\.(\d+)")
 
 
 def problems(metadata: str) -> list[str]:
@@ -56,6 +58,20 @@ def problems(metadata: str) -> list[str]:
     for classifier in CLASSIFIERS:
         if classifier not in (message.get_all("Classifier") or []):
             found.append(f"no classifier: {classifier}")
+    # The lowest Python the page lists is the lowest one that can install it.
+    listed = [
+        int(match[1])
+        for classifier in message.get_all("Classifier") or []
+        if (match := _VERSION_CLASSIFIER.match(classifier))
+    ]
+    lowest = _LOWEST_PYTHON.search(message["Requires-Python"] or "")
+    if lowest is None:
+        found.append("Requires-Python names no lowest Python version")
+    elif listed and min(listed) != int(lowest[1]):
+        found.append(
+            f"the lowest Python classifier is 3.{min(listed)}, "
+            f"but Requires-Python starts at 3.{lowest[1]}"
+        )
     if message["License-Expression"] != "Apache-2.0":
         found.append("the licence is not the expression Apache-2.0")
     if not message["Keywords"]:
