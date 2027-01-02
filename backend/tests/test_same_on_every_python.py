@@ -14,7 +14,7 @@ import pytest
 
 from probeowl.api.app import status_title
 from probeowl.drafting.server import create_server
-from probeowl.store.engine import create_store_engine
+from probeowl.store.engine import StoreUrl, create_store_engine
 from probeowl.store.migrate import upgrade
 
 
@@ -37,7 +37,7 @@ def test_any_other_status_keeps_its_name(status: int) -> None:
 
 
 def test_no_tool_description_carries_its_docstrings_indentation(tmp_path: Path) -> None:
-    store = create_store_engine(f"sqlite:///{tmp_path / 'store.db'}")
+    store = create_store_engine(StoreUrl.of_sqlite_file(tmp_path / "store.db"))
     try:
         upgrade(store)
         tools = asyncio.run(create_server({}, store, "probeowl").list_tools())
