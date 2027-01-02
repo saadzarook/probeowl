@@ -130,14 +130,15 @@ def test_each_link_is_needed(label: str) -> None:
 def test_each_classifier_is_needed(classifier: str) -> None:
     text = metadata()
     kept = [line for line in text.splitlines() if line != f"Classifier: {classifier}"]
-    assert page.problems("\n".join(kept)) == [f"no classifier: {classifier}"]
+    # Without 3.12 the lowest one listed is also no longer where Requires-Python starts.
+    assert f"no classifier: {classifier}" in page.problems("\n".join(kept))
 
 
 def test_a_newer_python_may_be_listed_above_the_lowest() -> None:
     text = metadata().replace(
         "Classifier: Programming Language :: Python :: 3.12",
         "Classifier: Programming Language :: Python :: 3.12\n"
-        "Classifier: Programming Language :: Python :: 3.13",
+        "Classifier: Programming Language :: Python :: 3.16",
     )
     assert page.problems(text) == []
 
