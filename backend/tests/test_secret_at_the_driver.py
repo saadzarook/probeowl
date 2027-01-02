@@ -8,6 +8,7 @@ error's text, not a traceback with every frame's locals, not the log.
 """
 
 import ast
+import errno
 import logging
 import re
 import socket
@@ -212,7 +213,8 @@ def test_a_refused_connection_names_its_reason_and_leaves_no_trace_of_the_passwo
 
 def os_error(text: str) -> Exception:
     # Its text is kept in a slot (strerror), outside args and __dict__: str() prints that.
-    return OSError(10054, text, f"C:/drivers/{text}")
+    # A reset connection has its own number on each system; the error is the same kind on all.
+    return OSError(errno.ECONNRESET, text, f"C:/drivers/{text}")
 
 
 NOT_THE_DRIVERS = [
