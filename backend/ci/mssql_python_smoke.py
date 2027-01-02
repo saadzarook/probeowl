@@ -37,5 +37,8 @@ while True:
 
 cursor = connection.cursor()
 cursor.execute("SELECT @@VERSION")
-print(f"Connected with mssql-python: {cursor.fetchone()[0].splitlines()[0]}")
+row = cursor.fetchone()
+if row is None:
+    sys.exit("SQL Server returned no row for SELECT @@VERSION")
+print(f"Connected with mssql-python: {row[0].splitlines()[0]}")
 connection.close()

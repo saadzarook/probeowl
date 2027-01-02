@@ -89,7 +89,7 @@ CI runs them on every pull request. A pull request merges on GitHub once the req
 on its latest commit, and once a maintainer has approved it if it touches a protected path.
 
 Before you push, run what CI's check jobs run, with the same commands: lint, types (`mypy probeowl
-tests ../plugins`, as CI), examples, unit tests, the web client and mocks, and the UI tests:
+tests ../plugins ci`, as CI), examples, unit tests, the web client and mocks, and the UI tests:
 
 ```sh
 bash dev/ci/local_checks.sh          # as CI's check and web-check jobs
