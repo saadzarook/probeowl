@@ -33,7 +33,8 @@ web app is built from `web/`, which an sdist of `backend/` would not carry.
 On `develop`, with everything for the release merged:
 
 1. **Version.** `version` in `backend/pyproject.toml` is the release's. `$VERSION` (above) is
-   read from it, and the web app's sidebar reads the same value.
+   read from it, and the web app's sidebar reads the same value. The GitHub links in
+   `backend/PYPI.md`, which PyPI shows as the project's page, name the same `v$VERSION`.
 2. **CHANGELOG.** Its section is complete, and its heading has the date:
    `## [$VERSION] - <date>`, such as `## [0.2.1] - 2026-11-20`. `[Unreleased]` stays above it,
    empty.
@@ -125,7 +126,18 @@ errors in the console, and its search finds "replica". Stop it, then remove both
 
 Then the release check, on the same commit: `bash dev/release/wheel_check.sh` installs the wheel
 with `uv tool install` and a fresh resolution, runs `owl init` for a personal and a Production
-setup, `owl --version`, `owl check` and `owl serve`, and passes. CI runs the same check (the
+setup, `owl --version`, `owl check` and `owl serve`, and passes. Before installing, it checks
+what PyPI will show for the wheel:
+
+- `twine check --strict`: the description renders, with no warning;
+- `dev/release/pypi_page.py`: a Markdown description, the six links (Homepage, Documentation,
+  Source, Changelog, Issues, Security policy), the classifiers, no email address, every link
+  and image in the description absolute, and its GitHub links at this release's tag.
+
+The description is `backend/PYPI.md`. Its GitHub links name the release's tag, so the version
+bump in step 1 changes `v<old>` to `v<new>` in it; the check fails until it does.
+
+CI runs the same check (the
 `wheel` workflow) on every pull request that changes what goes in the wheel (packaging, the CLI,
 the build hooks, the web app's and the guide's dependencies) and on every push to `main`.
 
